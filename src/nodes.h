@@ -9,10 +9,16 @@
 typedef union {
     Part part;
     Part object[SWORD_PARTS];
+    ShadedImage shaded;
+    const Palette *palette;
+    Image image;
 } Value;
 
-// Every input the node has must be given. Returns false if this kind of node
-// can't run yet.
+// Every input the node has must be given. Returns false if memory runs out.
+// The caller must free the output with value_free, even after a failure.
 bool node_run(const Node *node, const Value *const inputs[NODE_MAX_INPUTS], Value *output);
+
+// Kind is the kind of node that made the value.
+void value_free(NodeKind kind, Value *value);
 
 #endif
