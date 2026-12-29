@@ -15,7 +15,7 @@ add_library(options INTERFACE)
 
 add_library(engine STATIC
   src/draw.c src/image.c src/png.c src/point.c src/shape.c
-  src/sword.c)
+  src/surface.c src/sword.c)
 target_include_directories(engine PUBLIC src)
 target_link_libraries(engine PUBLIC options)
 
@@ -77,3 +77,8 @@ add_executable(sword_test tests/sword_test.c)
 target_link_libraries(sword_test PRIVATE engine)
 target_compile_definitions(sword_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
 add_test(NAME sword COMMAND sword_test)
+
+add_executable(surface_test tests/surface_test.c)
+target_link_libraries(surface_test PRIVATE engine)
+target_compile_definitions(surface_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
+add_test(NAME surface COMMAND surface_test)
