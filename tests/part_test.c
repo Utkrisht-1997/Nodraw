@@ -24,18 +24,12 @@ static bool has_color(const Image *image, int x, int y, Color expected)
 
 static void draw_sword(Image *image, Sword sword, double x, const Palette *palette)
 {
-    const Surface surfaces[SWORD_PARTS] = {
-        {SURFACE_RIDGE, 0}, {SURFACE_BEVEL, 1}, {SURFACE_ROUND, 1.5}, {SURFACE_ROUND, 2.5},
-    };
-    const Material materials[SWORD_PARTS] = {
-        MATERIAL_STEEL, MATERIAL_GOLD, MATERIAL_LEATHER, MATERIAL_GOLD,
-    };
-    Shape shapes[SWORD_PARTS];
-    sword_shapes(sword, shapes);
+    Part parts[SWORD_PARTS];
+    sword_parts(sword, parts);
     for (int i = 0; i < SWORD_PARTS; i++) {
-        const Shape turned = shape_rotate(shapes[i], (Point){0, 0}, 45);
-        const Part part = {shape_move(turned, x, 16), surfaces[i], materials[i]};
-        part_draw(image, &part, TOP_LEFT, palette);
+        const Shape turned = shape_rotate(parts[i].shape, (Point){0, 0}, 45);
+        parts[i].shape = shape_move(turned, x, 16);
+        part_draw(image, &parts[i], TOP_LEFT, palette);
     }
 }
 

@@ -60,20 +60,22 @@ static void check_joined(void)
     Shape parts[SWORD_PARTS];
     sword_shapes(classic, parts);
 
-    // The parts are 26 + 2 + 8 + 5 = 41 long, so they reach from -20.5 to 20.5.
+    // 26 + 2 + 8 + 5 = 41, minus an overlap of 0.5, reaches from -20.25 to 20.25.
     bool solid = true;
-    for (double y = -20.4; y < 20.5; y += 0.1) {
+    for (double y = -20.2; y < 20.25; y += 0.1) {
         int touching = 0;
         for (int i = 0; i < SWORD_PARTS; i++) {
             touching += shape_contains(&parts[i], (Point){0, y});
         }
-        solid = solid && touching == 1;
+        solid = solid && touching >= 1;
     }
-    check(solid, "the parts join without gaps or overlaps");
+    check(solid, "the parts join without gaps");
+    check(shape_contains(&parts[3], (Point){1.4, 15.8}), "the pommel covers the handle's corner");
+    check(!shape_contains(&parts[1], (Point){0, 5.7}), "the guard does not overlap the blade");
     check(has_half_width(&parts[1], 6.5, 5.5), "the guard is below the blade");
 
     const Shape turned = shape_rotate(parts[0], (Point){0, 0}, 90);
-    check(shape_contains(&turned, (Point){20.4, 0}), "turned 90 degrees, the tip points right");
+    check(shape_contains(&turned, (Point){20.1, 0}), "turned 90 degrees, the tip points right");
 }
 
 int main(void)
