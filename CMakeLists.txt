@@ -14,7 +14,8 @@ set(CMAKE_C_EXTENSIONS OFF)
 add_library(options INTERFACE)
 
 add_library(engine STATIC
-  src/draw.c src/image.c src/png.c src/point.c src/shape.c)
+  src/draw.c src/image.c src/png.c src/point.c src/shape.c
+  src/sword.c)
 target_include_directories(engine PUBLIC src)
 target_link_libraries(engine PUBLIC options)
 
@@ -71,3 +72,8 @@ add_executable(draw_test tests/draw_test.c)
 target_link_libraries(draw_test PRIVATE engine)
 target_compile_definitions(draw_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
 add_test(NAME draw COMMAND draw_test)
+
+add_executable(sword_test tests/sword_test.c)
+target_link_libraries(sword_test PRIVATE engine)
+target_compile_definitions(sword_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
+add_test(NAME sword COMMAND sword_test)

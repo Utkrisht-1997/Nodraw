@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "sword.h"
+
+#include <math.h>
+
+static Shape rectangle(double width, double height)
+{
+    const double half = width / 2;
+    return (Shape){{{-half, 0}, {half, 0}, {half, height}, {-half, height}}, 4};
+}
+
+Shape blade_shape(Blade blade)
+{
+    // A tip longer than the blade would turn the outline inside out.
+    const double tip_end = fmin(blade.tip_length, blade.length);
+    const double base = blade.width / 2;
+    const double shoulder = base * (1 - blade.taper);
+    return (Shape){{
+        {0, 0},
+        {shoulder, tip_end}, {base, blade.length},
+        {-base, blade.length}, {-shoulder, tip_end},
+    }, 5};
+}
+
+Shape guard_shape(Guard guard)
+{
+    return rectangle(guard.width, guard.thickness);
+}
+
+Shape handle_shape(Handle handle)
+{
+    return rectangle(handle.width, handle.length);
+}
+
+Shape pommel_shape(Pommel pommel)
+{
+    // At this size, 24 straight sides can't be told apart from a circle.
+    const int sides = 24;
+    const Point center = {0, pommel.size / 2};
+    Shape circle = {0};
+    for (int i = 0; i < sides; i++) {
+        shape_add(&circle, point_rotate((Point){0, 0}, center, 360.0 * i / sides));
+    }
+    return circle;
+}
