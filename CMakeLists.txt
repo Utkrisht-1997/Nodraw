@@ -13,7 +13,7 @@ set(CMAKE_C_EXTENSIONS OFF)
 # Warnings and memory checks, shared by all our code.
 add_library(options INTERFACE)
 
-add_library(engine STATIC src/image.c)
+add_library(engine STATIC src/image.c src/png.c)
 target_include_directories(engine PUBLIC src)
 target_link_libraries(engine PUBLIC options)
 
@@ -26,6 +26,8 @@ if(MSVC)
   string(REPLACE "/RTC1" "" CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG}")
   target_compile_options(options INTERFACE /W4 /WX $<$<CONFIG:Debug>:/fsanitize=address>)
   target_link_options(options INTERFACE $<$<CONFIG:Debug>:/INCREMENTAL:NO>)
+  # Visual Studio warns about standard C functions such as fopen.
+  target_compile_definitions(options INTERFACE _CRT_SECURE_NO_WARNINGS)
 
   # Without this DLL beside them, debug programs won't start.
   cmake_path(GET CMAKE_C_COMPILER PARENT_PATH compiler_dir)
@@ -48,3 +50,8 @@ set_tests_properties(prints_version PROPERTIES
 add_executable(image_test tests/image_test.c)
 target_link_libraries(image_test PRIVATE engine)
 add_test(NAME image COMMAND image_test)
+
+add_executable(png_test tests/png_test.c)
+target_link_libraries(png_test PRIVATE engine)
+target_compile_definitions(png_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
+add_test(NAME png COMMAND png_test)
