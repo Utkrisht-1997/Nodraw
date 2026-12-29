@@ -73,6 +73,10 @@ bool graph_set(Graph *graph, int index, int setting, double value);
 // don't fit together or the connection would make a loop.
 bool graph_connect(Graph *graph, int from, int to, int input);
 
+// Returns the Output node. If there is none, it adds one after the last node.
+// Returns NO_NODE if that is not possible, because the last node makes no image.
+int graph_output(Graph *graph);
+
 // Tells whether graph_connect would work, without changing anything. If not, reason
 // says why in words for the user. It is empty if there is no such node or input.
 bool graph_can_connect(const Graph *graph, int from, int to, int input, char *reason, size_t size);
