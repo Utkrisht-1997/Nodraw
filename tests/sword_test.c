@@ -117,10 +117,10 @@ int main(void)
     check_steady(30);
     check_steady(45);
 
-    Part placed[SWORD_PARTS];
-    sword_parts(classic, placed);
-    sword_place(placed, (Point){22, 22}, 90);
-    check(shape_contains(&placed[0].shape, (Point){38, 22}), "placed at 90 degrees, the blade points right");
+    Part right_facing[SWORD_PARTS];
+    sword_parts(classic, right_facing);
+    sword_place(right_facing, (Point){22, 22}, 90);
+    check(shape_contains(&right_facing[0].shape, (Point){38, 22}), "placed at 90 degrees, the blade points right");
 
     const Sword swords[] = {classic, dagger, broadsword};
     const Color colors[SWORD_PARTS] = {
