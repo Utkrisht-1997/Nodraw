@@ -12,7 +12,7 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_ASSEMBLE] = {"Assemble", VALUE_OBJECT, 4, {VALUE_PART, VALUE_PART, VALUE_PART, VALUE_PART}},
     [NODE_ROTATE] = {"Rotate", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Degrees", 45, -360, 360}}},
     [NODE_SHADE] = {"Shade", VALUE_SHADED, 1, {VALUE_OBJECT}, {{"Canvas", 32, 8, 256}}},
-    [NODE_PALETTE] = {"Palette", VALUE_PALETTE, 0, {0}},
+    [NODE_PALETTE] = {"Palette", VALUE_PALETTE, 0, {0}, {{"Choice", 0, 0, 1}}},
     [NODE_COLOR] = {"Color", VALUE_IMAGE, 2, {VALUE_SHADED, VALUE_PALETTE}},
     [NODE_OUTLINE] = {"Outline", VALUE_IMAGE, 1, {VALUE_IMAGE}},
 };

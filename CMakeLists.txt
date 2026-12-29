@@ -106,4 +106,5 @@ add_test(NAME graph COMMAND graph_test)
 
 add_executable(nodes_test tests/nodes_test.c)
 target_link_libraries(nodes_test PRIVATE engine)
+target_compile_definitions(nodes_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
 add_test(NAME nodes COMMAND nodes_test)

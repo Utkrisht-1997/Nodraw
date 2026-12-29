@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "nodes.h"
+#include "outline.h"
+#include "png.h"
 
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 static int failures = 0;
 
@@ -21,6 +24,51 @@ static bool same_part(const Part *a, const Part *b)
             && fabs(a->shape.points[i].y - b->shape.points[i].y) < 1e-9;
     }
     return same;
+}
+
+// The way we made this picture before there were nodes.
+static bool draw_without_nodes(const Part object[SWORD_PARTS], const Palette *palette, Image *image)
+{
+    Part parts[SWORD_PARTS];
+    memcpy(parts, object, sizeof(parts));
+    sword_place(parts, (Point){20, 20}, 0);
+    ShadedImage shaded;
+    bool drawn = shaded_create(&shaded, 40, 40);
+    for (int i = 0; i < SWORD_PARTS; i++) {
+        part_shade(&shaded, &parts[i], (Light){-1, -1, 1});
+    }
+    drawn = image_create(image, 40, 40) && drawn;
+    shaded_color(&shaded, palette, image);
+    shaded_free(&shaded);
+    return drawn && loose_pixels_remove(image) && outline_add(image, (Color){24, 20, 37, 255});
+}
+
+static void check_picture(const Value *object, double choice, const Palette *expected_palette, const char *path)
+{
+    Value shaded, palette, colored, outlined;
+    const bool ran = node_run(&(Node){NODE_SHADE, .settings = {40}}, (const Value *[NODE_MAX_INPUTS]){object}, &shaded)
+        && node_run(&(Node){NODE_PALETTE, .settings = {choice}}, (const Value *[NODE_MAX_INPUTS]){0}, &palette)
+        && node_run(&(Node){NODE_COLOR}, (const Value *[NODE_MAX_INPUTS]){&shaded, &palette}, &colored)
+        && node_run(&(Node){NODE_OUTLINE}, (const Value *[NODE_MAX_INPUTS]){&colored}, &outlined);
+    check(ran, "the four picture nodes run");
+    if (!ran) {
+        return;
+    }
+
+    Image expected;
+    check(draw_without_nodes(object->object, expected_palette, &expected)
+            && outlined.image.width == 40 && outlined.image.height == 40
+            && memcmp(outlined.image.pixels, expected.pixels, 40 * 40 * sizeof(Color)) == 0,
+        "every pixel is the same as without nodes");
+    check(memcmp(colored.image.pixels, expected.pixels, 40 * 40 * sizeof(Color)) != 0,
+        "Outline leaves its input as it was");
+    check(png_save(&outlined.image, path), path);
+
+    image_free(&expected);
+    value_free(NODE_SHADE, &shaded);
+    value_free(NODE_PALETTE, &palette);
+    value_free(NODE_COLOR, &colored);
+    value_free(NODE_OUTLINE, &outlined);
 }
 
 int main(void)
@@ -52,16 +100,17 @@ int main(void)
     }
 
     const Value *object[NODE_MAX_INPUTS] = {&assembled};
-    ran = node_run(&(Node){NODE_ROTATE, .settings = {30}}, object, &turned);
+    ran = node_run(&(Node){NODE_ROTATE, .settings = {45}}, object, &turned);
     for (int i = 0; i < SWORD_PARTS; i++) {
-        joined[i].shape = shape_rotate(joined[i].shape, (Point){0, 0}, 30);
+        joined[i].shape = shape_rotate(joined[i].shape, (Point){0, 0}, 45);
         ran = ran && same_part(&turned.object[i], &joined[i]);
     }
     check(ran, "Rotate turns every part");
     const Point tip = turned.object[0].shape.points[0];
-    printf("Turned 30 degrees, the tip is at (%.1f, %.1f)\n", tip.x, tip.y);
+    printf("Turned 45 degrees, the tip is at (%.1f, %.1f)\n", tip.x, tip.y);
     check(tip.x > 0 && tip.y < 0, "the tip points to the top right");
 
-    check(!node_run(&(Node){NODE_OUTLINE}, object, &turned), "Outline can't run yet");
+    check_picture(&turned, 0, &PALETTE_CLASSIC, OUTPUT_DIR "/nodes_classic.png");
+    check_picture(&turned, 1, &PALETTE_FIRE, OUTPUT_DIR "/nodes_fire.png");
     return failures == 0 ? 0 : 1;
 }
