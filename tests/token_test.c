@@ -46,6 +46,7 @@ int main(void)
     check_kinds("a = B c", "w=ww.", "words and signs are recognised");
     check_kinds("a=B1 _c\td", "w=www.", "spaces around signs don't matter");
     check_kinds("a # b = c\nd", "w/w.", "a comment ends with its line");
+    check_kinds("a # b", "w.", "a comment can end the text");
     check_kinds("a\r\nb\n\n", "w/w//.", "Windows line ends work too");
     check_kinds("", ".", "an empty text is allowed");
     check_kinds("a ! b", "w?w.", "an unknown sign is reported");
