@@ -1,6 +1,6 @@
 # M1 plan: a sword from a file to a PNG
 
-Status: draft 1, for review.
+Status: done. All 20 sessions are finished. See `05-m2-plan.md` for what comes next.
 
 **Goal:** a command-line program reads a sword graph from a text file and writes a
 good-looking 32x32 PNG. There is no interface yet.

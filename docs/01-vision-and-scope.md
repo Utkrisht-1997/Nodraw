@@ -94,8 +94,8 @@ program, without outside help.
   Parts stay exact until a "to pixels" node, which keeps vector art possible later.
 - **Processing:** CPU first. Only nodes affected by a change are recalculated.
 - **Window and input:** SDL3 **(proposed)**.
-- **Interface:** Dear ImGui through its C bindings **(proposed, to be tested)**.
-  It is a third-party C++ library, so building needs a C++ compiler too.
+- **Interface:** Dear ImGui through its C bindings, or Nuklear, which is written in C.
+  The owner tries both in session 26 (see the M2 plan) and then we decide.
 
 ### Keeping C manageable
 
@@ -143,7 +143,8 @@ C does not catch memory mistakes, and the owner is new to it. From day one:
 
 M2 starts with a **shape playground**: drag a shape's corners with the mouse, watch
 the pixels change live, and see whether the mouse is inside or outside. It lets the
-owner test shapes by hand, and is a simple first step before the node editor.
+owner test shapes by hand, and is a simple first step before the node editor. All
+steps are in `05-m2-plan.md`.
 
 M1 comes before any interface work on purpose. If the engine can't make a good
 sword, the interface doesn't matter.
@@ -175,3 +176,4 @@ sword, the interface doesn't matter.
 | 2026-12-29 | Plan around 2 hours a week | Owner's available time; first release in roughly 2 to 3 years |
 | 2026-12-29 | Go ahead with the node system | Our simple swords hold up next to hand-made ones (M1, session 13) |
 | 2026-12-29 | Shading and colouring are separate nodes | Leaves room for manual shading between them |
+| 2026-12-29 | Owner feedback comes at the end of M2 | It needs nodes on the screen, not text files |
