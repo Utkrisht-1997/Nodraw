@@ -1,0 +1,15 @@
+# Every seed makes another sword: nodraw random_sword.txt sword.png 7
+# "20 to 30" means any size from 20 to 30. The seed decides which one.
+
+blade  = Blade length 14 to 26 width 3 to 9 tip_length 3 to 8 taper 0 to 0.3
+guard  = Guard width 7 to 15 thickness 1 to 3
+handle = Handle length 5 to 9 width 3
+pommel = Pommel size 3 to 6
+
+sword  = Assemble blade guard handle pommel
+turned = Rotate sword degrees 45
+
+shaded   = Shade turned canvas 40
+colors   = Palette choice 0 to 1
+picture  = Color shaded colors
+finished = Outline picture

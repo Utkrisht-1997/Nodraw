@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "read.h"
 
+#include "seed.h"
 #include "token.h"
 
 #include <stdarg.h>
@@ -60,7 +61,9 @@ static int find_setting(const NodeInfo *info, const Token *word)
     return -1;
 }
 
-static bool read_setting(Graph *graph, int index, const Token *word, double value, ReadError *error)
+// A single value is a range that starts and ends with the same number.
+static bool read_setting(Graph *graph, int index, const Token *name, const Token *word, double from, double to,
+    uint32_t seed, ReadError *error)
 {
     const NodeInfo *info = node_info(graph->nodes[index].kind);
     const int setting = find_setting(info, word);
@@ -68,9 +71,15 @@ static bool read_setting(Graph *graph, int index, const Token *word, double valu
         return fail(error, word->line, "%s has no setting called \"%.*s\"", info->name, word->length, word->start);
     }
     const SettingInfo *limits = &info->settings[setting];
-    return graph_set(graph, index, setting, value)
-        || fail(error, word->line, "%s of %s must be from %g to %g, not %g", limits->name, info->name,
-            limits->min, limits->max, value);
+    const bool from_fits = graph_set(graph, index, setting, from);
+    if (!from_fits || !graph_set(graph, index, setting, to)) {
+        return fail(error, word->line, "%s of %s must be from %g to %g, not %g", limits->name, info->name,
+            limits->min, limits->max, from_fits ? to : from);
+    }
+    if (from > to) {
+        return fail(error, word->line, "%s must start with the smaller number: %g to %g", limits->name, to, from);
+    }
+    return graph_set(graph, index, setting, seed_pick(seed, name->start, name->length, setting, from, to));
 }
 
 static bool read_input(Graph *graph, int index, int input, const Token *names, const Token *word, ReadError *error)
@@ -93,7 +102,7 @@ static bool read_input(Graph *graph, int index, int input, const Token *names, c
 }
 
 // Reads the rest of a line that starts with this name.
-static bool read_node(Graph *graph, Token *names, const Token *name, Reader *reader, ReadError *error)
+static bool read_node(Graph *graph, Token *names, const Token *name, Reader *reader, uint32_t seed, ReadError *error)
 {
     if (name->kind != TOKEN_WORD) {
         return fail(error, name->line, "a line must start with a name");
@@ -128,10 +137,20 @@ static bool read_node(Graph *graph, Token *names, const Token *name, Reader *rea
         // A word is a setting if a number follows it. Otherwise it is a node.
         const Token next = token_read(reader);
         if (next.kind == TOKEN_NUMBER) {
-            if (!read_setting(graph, index, &token, next.number, error)) {
+            const Token setting = token;
+            double to = next.number;
+            token = token_read(reader);
+            if (token.kind == TOKEN_WORD && is_word(&token, "to")) {
+                const Token end = token_read(reader);
+                if (end.kind != TOKEN_NUMBER) {
+                    return fail(error, name->line, "\"to\" needs a number after it");
+                }
+                to = end.number;
+                token = token_read(reader);
+            }
+            if (!read_setting(graph, index, name, &setting, next.number, to, seed, error)) {
                 return false;
             }
-            token = token_read(reader);
         } else {
             if (!read_input(graph, index, inputs++, names, &token, error)) {
                 return false;
@@ -148,14 +167,14 @@ static bool read_node(Graph *graph, Token *names, const Token *name, Reader *rea
             info->input_count == 1 ? "" : "s", inputs);
 }
 
-bool graph_read(Graph *graph, const char *text, ReadError *error)
+bool graph_read(Graph *graph, const char *text, uint32_t seed, ReadError *error)
 {
     *graph = (Graph){0};
     *error = (ReadError){0};
     Token names[GRAPH_MAX_NODES];
     Reader reader = {text, 1};
     for (Token token = token_read(&reader); token.kind != TOKEN_TEXT_END; token = token_read(&reader)) {
-        if (token.kind != TOKEN_LINE_END && !read_node(graph, names, &token, &reader, error)) {
+        if (token.kind != TOKEN_LINE_END && !read_node(graph, names, &token, &reader, seed, error)) {
             return false;
         }
     }

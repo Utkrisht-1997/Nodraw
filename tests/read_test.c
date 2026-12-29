@@ -18,7 +18,7 @@ static void check_error(const char *text, int line, const char *message)
 {
     Graph graph;
     ReadError error;
-    const bool read = graph_read(&graph, text, &error);
+    const bool read = graph_read(&graph, text, 0, &error);
     printf("line %d: %s\n", error.line, error.message);
     check(!read && error.line == line && strcmp(error.message, message) == 0, "the error is clear");
 }
@@ -39,7 +39,7 @@ static void check_sword(void)
 {
     Graph graph;
     ReadError error;
-    check(graph_read(&graph, sword, &error) && graph.count == 10, "a whole sword can be read");
+    check(graph_read(&graph, sword, 0, &error) && graph.count == 10, "a whole sword can be read");
     const Node *blade = &graph.nodes[0], *assemble = &graph.nodes[4], *color = &graph.nodes[8];
     check(blade->settings[0] == 20 && blade->settings[2] == 6, "settings are read");
     check(blade->settings[3] == 0.1, "a setting that is left out keeps its start value");
@@ -52,18 +52,40 @@ static void check_sword(void)
     image_free(&image);
 }
 
+static void check_ranges(void)
+{
+    const char *text = "long = Blade length 20 to 30 width 4\nlast = Blade length 20 to 30";
+    Graph graph, other;
+    ReadError error;
+    bool fits = true, again = true;
+    int changed = 0, different = 0;
+    for (uint32_t seed = 0; seed < 50; seed++) {
+        fits = fits && graph_read(&graph, text, seed, &error) && graph_read(&other, text, seed + 1, &error);
+        const double length = graph.nodes[0].settings[0];
+        fits = fits && length >= 20 && length <= 30 && graph.nodes[0].settings[1] == 4;
+        changed += other.nodes[0].settings[0] != length;
+        different += graph.nodes[1].settings[0] != length;
+        again = again && graph_read(&other, text, seed, &error) && other.nodes[0].settings[0] == length;
+    }
+    check(fits, "a range gives a value between its ends");
+    check(again, "the same seed gives the same value");
+    check(changed > 30, "another seed gives another value");
+    check(different > 30, "two nodes with the same range get their own values");
+}
+
 int main(void)
 {
     check_sword();
+    check_ranges();
 
     Graph graph;
     ReadError error;
-    check(graph_read(&graph, "# My sword\nblade = Blade\n\nedge = blade width 6 # Again\ncolors = PALETTE", &error),
+    check(graph_read(&graph, "# My sword\nblade = Blade\n\nedge = blade width 6 # Again\ncolors = PALETTE", 0, &error),
         "a text can be read");
     check(graph.count == 3, "every line with a name is one node");
     check(graph.nodes[0].kind == NODE_BLADE && graph.nodes[2].kind == NODE_PALETTE, "the kinds are right");
     check(graph.nodes[1].kind == NODE_BLADE, "capitals don't matter");
-    check(graph_read(&graph, "", &error) && graph.count == 0, "an empty text gives an empty graph");
+    check(graph_read(&graph, "", 0, &error) && graph.count == 0, "an empty text gives an empty graph");
 
     check_error("a = Blade\n= Guard", 2, "a line must start with a name");
     check_error("\nblade Blade", 2, "there must be a = after \"blade\"");
@@ -75,6 +97,10 @@ int main(void)
     check_error("a = Blade\nA = Guard", 2, "there is already a node called \"A\"");
 
     check_error("a = Blade length 500", 1, "Length of Blade must be from 1 to 256, not 500");
+    check_error("a = Blade length 5 to 500", 1, "Length of Blade must be from 1 to 256, not 500");
+    check_error("a = Blade length 0 to 5", 1, "Length of Blade must be from 1 to 256, not 0");
+    check_error("a = Blade length 9 to 5", 1, "Length must start with the smaller number: 5 to 9");
+    check_error("a = Blade length 9 to", 1, "\"to\" needs a number after it");
     check_error("a = Blade size 5", 1, "Blade has no setting called \"size\"");
     check_error("a = Blade length width 5", 1, "\"length\" needs a number after it");
     check_error("a = Rotate gaurd", 1, "there is no node called \"gaurd\" above this line");
@@ -91,13 +117,13 @@ int main(void)
     for (int i = 0; i < GRAPH_MAX_NODES; i++) {
         snprintf(many + i * 11, 12, "n%03d=Blade\n", i);
     }
-    check(graph_read(&graph, many, &error) && graph.count == GRAPH_MAX_NODES, "256 nodes can be read");
+    check(graph_read(&graph, many, 0, &error) && graph.count == GRAPH_MAX_NODES, "256 nodes can be read");
     snprintf(many + GRAPH_MAX_NODES * 11, 12, "last=Blade");
     check_error(many, 257, "there can't be more than 256 nodes");
 
     char long_name[400] = "";
     memset(long_name, 'x', sizeof(long_name) - 1);
-    check(!graph_read(&graph, long_name, &error) && strlen(error.message) == sizeof(error.message) - 1,
+    check(!graph_read(&graph, long_name, 0, &error) && strlen(error.message) == sizeof(error.message) - 1,
         "a message that is too long is cut off");
     return failures == 0 ? 0 : 1;
 }

@@ -2,6 +2,7 @@
 #include "png.h"
 #include "read.h"
 #include "run.h"
+#include "token.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,7 +31,18 @@ static char *load_text(const char *path)
     return text;
 }
 
-static bool make_picture(const char *input, const char *text, const char *output)
+static bool read_seed(const char *text, uint32_t *seed)
+{
+    Reader reader = {text, 1};
+    const Token token = token_read(&reader);
+    if (token.kind != TOKEN_NUMBER || *reader.next != '\0' || token.number < 0 || token.number > UINT32_MAX) {
+        return false;
+    }
+    *seed = (uint32_t)token.number;
+    return *seed == token.number;
+}
+
+static bool make_picture(const char *input, const char *text, uint32_t seed, const char *output)
 {
     // Some editors put this invisible mark at the start of a file.
     const char *mark = "\xEF\xBB\xBF";
@@ -40,7 +52,7 @@ static bool make_picture(const char *input, const char *text, const char *output
 
     Graph graph;
     ReadError error;
-    if (!graph_read(&graph, text, &error)) {
+    if (!graph_read(&graph, text, seed, &error)) {
         fprintf(stderr, "%s, line %d: %s\n", input, error.line, error.message);
         return false;
     }
@@ -63,9 +75,10 @@ static bool make_picture(const char *input, const char *text, const char *output
 
 int main(int argc, char **argv)
 {
-    if (argc != 3) {
+    if (argc != 3 && argc != 4) {
         printf("Nodraw %s\n", NODRAW_VERSION);
         printf("To make a picture: nodraw sword.txt sword.png\n");
+        printf("To choose a seed:  nodraw sword.txt sword.png 7\n");
         return argc == 1 ? 0 : 1;
     }
     // Also protects the graph if the two names are mixed up.
@@ -74,12 +87,17 @@ int main(int argc, char **argv)
         fprintf(stderr, "The name of the picture must end in .png, not %s\n", argv[2]);
         return 1;
     }
+    uint32_t seed = 0;
+    if (argc == 4 && !read_seed(argv[3], &seed)) {
+        fprintf(stderr, "The seed must be a whole number, such as 7, not %s\n", argv[3]);
+        return 1;
+    }
     char *text = load_text(argv[1]);
     if (text == NULL) {
         fprintf(stderr, "%s can't be opened, or it is too big\n", argv[1]);
         return 1;
     }
-    const bool made = make_picture(argv[1], text, argv[2]);
+    const bool made = make_picture(argv[1], text, seed, argv[2]);
     free(text);
     if (made) {
         printf("Saved %s\n", argv[2]);
