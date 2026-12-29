@@ -19,4 +19,8 @@ bool shape_add(Shape *shape, Point point);
 
 bool shape_contains(const Shape *shape, Point point);
 
+// These return a changed copy.
+Shape shape_move(Shape shape, double right, double down);
+Shape shape_rotate(Shape shape, Point center, double degrees);
+
 #endif

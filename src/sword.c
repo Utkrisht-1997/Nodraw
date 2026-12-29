@@ -43,3 +43,26 @@ Shape pommel_shape(Pommel pommel)
     }
     return circle;
 }
+
+void sword_shapes(Sword sword, Shape parts[SWORD_PARTS])
+{
+    parts[0] = blade_shape(sword.blade);
+    parts[1] = guard_shape(sword.guard);
+    parts[2] = handle_shape(sword.handle);
+    parts[3] = pommel_shape(sword.pommel);
+
+    const double lengths[SWORD_PARTS] = {
+        sword.blade.length, sword.guard.thickness, sword.handle.length, sword.pommel.size,
+    };
+    double total = 0;
+    for (int i = 0; i < SWORD_PARTS; i++) {
+        total += lengths[i];
+    }
+
+    // Each part starts where the one above it ends.
+    double top = -total / 2;
+    for (int i = 0; i < SWORD_PARTS; i++) {
+        parts[i] = shape_move(parts[i], 0, top);
+        top += lengths[i];
+    }
+}
