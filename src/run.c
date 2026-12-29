@@ -5,8 +5,9 @@
 
 #include <stdlib.h>
 
-// Marks the node and everything it depends on. Returns false if an input is empty.
-static bool find_needed(const Graph *graph, int index, const int *order, bool *needed)
+// Marks the node and everything it depends on. If an input is empty, it returns false
+// and gives the node and the number of that input.
+static bool find_needed(const Graph *graph, int index, const int *order, bool *needed, int *empty, int *input)
 {
     needed[index] = true;
     // Going backwards, a node is always reached after the nodes that use it.
@@ -14,6 +15,8 @@ static bool find_needed(const Graph *graph, int index, const int *order, bool *n
         const Node *node = &graph->nodes[order[i]];
         for (int j = 0; needed[order[i]] && j < node_info(node->kind)->input_count; j++) {
             if (node->inputs[j] == NO_NODE) {
+                *empty = order[i];
+                *input = j;
                 return false;
             }
             needed[node->inputs[j]] = true;
@@ -31,15 +34,23 @@ static bool run_node(const Node *node, Value *values, Value *output)
     return node_run(node, inputs, output);
 }
 
+bool graph_find_empty(const Graph *graph, int index, int *node, int *input)
+{
+    int order[GRAPH_MAX_NODES];
+    bool needed[GRAPH_MAX_NODES] = {false};
+    return index >= 0 && index < graph->count && graph_order(graph, order)
+        && !find_needed(graph, index, order, needed, node, input);
+}
+
 bool graph_run(const Graph *graph, int index, Image *image)
 {
     *image = (Image){0};
     if (index < 0 || index >= graph->count || node_info(graph->nodes[index].kind)->output != VALUE_IMAGE) {
         return false;
     }
-    int order[GRAPH_MAX_NODES];
+    int order[GRAPH_MAX_NODES], empty, input;
     bool needed[GRAPH_MAX_NODES] = {false};
-    if (!graph_order(graph, order) || !find_needed(graph, index, order, needed)) {
+    if (!graph_order(graph, order) || !find_needed(graph, index, order, needed, &empty, &input)) {
         return false;
     }
 

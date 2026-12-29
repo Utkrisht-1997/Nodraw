@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "editor.h"
+#include "run.h"
 
 #include <SDL3/SDL.h>
 #include <dcimgui.h>
@@ -63,7 +64,8 @@ static void show_lines(ImDrawList *list, const Editor *editor, const Graph *grap
     for (int i = 0; i < graph->count; i++) {
         for (int j = 0; j < NODE_MAX_INPUTS; j++) {
             const int source = graph->nodes[i].inputs[j];
-            if (source != NO_NODE) {
+            const bool taken_off = editor->source != NO_NODE && i == editor->moved && j == editor->moved_input;
+            if (source != NO_NODE && !taken_off) {
                 const ImVec2 from = output_dot(box_corner(editor, source, u), u);
                 const ImVec2 to = input_dot(box_corner(editor, i, u), j, u);
                 show_line(list, from, to, u, type_colors[node_info(graph->nodes[source].kind)->output],
@@ -151,33 +153,54 @@ static int find_dot(const Editor *editor, const Graph *graph, Point mouse, int *
     return found;
 }
 
-// Draws a new connection with the mouse. Returns true if one was made.
+// Takes the line off the input under the mouse, if there is one. The graph only
+// changes when the mouse lets go, so that a refused line can go back.
+static void take_line(Editor *editor, const Graph *graph, Point mouse)
+{
+    int input = 0;
+    const int node = find_dot(editor, graph, mouse, &input);
+    if (node != NO_NODE && graph->nodes[node].inputs[input] != NO_NODE) {
+        editor->source = graph->nodes[node].inputs[input];
+        editor->moved = node;
+        editor->moved_input = input;
+    }
+}
+
+// Draws, moves or removes a connection. Returns true if the graph changed.
 static bool connect_nodes(Editor *editor, Graph *graph, Point mouse)
 {
     if (editor->source == NO_NODE) {
         if (ImGui_IsWindowHovered(0) && ImGui_IsMouseClicked(ImGuiMouseButton_Left)) {
             editor->message = "";
+            editor->reason[0] = '\0';
+            editor->moved = NO_NODE;
             editor->source = find_dot(editor, graph, mouse, NULL);
+            if (editor->source == NO_NODE) {
+                take_line(editor, graph, mouse);
+            }
         }
         return false;
     }
     editor->target = find_dot(editor, graph, mouse, &editor->target_input);
     const bool fits = graph_can_connect(graph, editor->source, editor->target, editor->target_input,
         editor->reason, sizeof(editor->reason));
-    editor->message = editor->reason;
     if (ImGui_IsMouseDown(ImGuiMouseButton_Left)) {
         return false;
+    }
+    const bool removed = editor->moved != NO_NODE && (fits || editor->target == NO_NODE);
+    if (removed) {
+        graph->nodes[editor->moved].inputs[editor->moved_input] = NO_NODE;
     }
     if (fits) {
         graph_connect(graph, editor->source, editor->target, editor->target_input);
     }
     editor->source = NO_NODE;
-    return fits;
+    return fits || removed;
 }
 
-static void show_ring(ImDrawList *list, ImVec2 dot, float u)
+static void show_ring(ImDrawList *list, ImVec2 dot, float u, ImU32 color)
 {
-    ImDrawList_AddCircleEx(list, dot, 8 * u, RGB(255, 255, 255), 0, 2 * u, 0);
+    ImDrawList_AddCircleEx(list, dot, 8 * u, color, 0, 2 * u, 0);
 }
 
 // Marks every input the new line fits.
@@ -187,7 +210,7 @@ static void show_fitting_inputs(ImDrawList *list, const Editor *editor, const Gr
     for (int i = 0; i < graph->count; i++) {
         for (int j = 0; j < node_info(graph->nodes[i].kind)->input_count; j++) {
             if (graph_can_connect(graph, editor->source, i, j, reason, sizeof(reason))) {
-                show_ring(list, input_dot(box_corner(editor, i, u), j, u), u);
+                show_ring(list, input_dot(box_corner(editor, i, u), j, u), u, RGB(255, 255, 255));
             }
         }
     }
@@ -195,7 +218,7 @@ static void show_fitting_inputs(ImDrawList *list, const Editor *editor, const Gr
 
 static void show_new_line(ImDrawList *list, const Editor *editor, const Graph *graph, ImVec2 mouse, float u)
 {
-    const bool refused = editor->message[0] != '\0';
+    const bool refused = editor->reason[0] != '\0';
     const ImU32 color = type_colors[node_info(graph->nodes[editor->source].kind)->output];
     ImVec2 end = mouse;
     if (editor->target != NO_NODE && !refused) {
@@ -204,6 +227,38 @@ static void show_new_line(ImDrawList *list, const Editor *editor, const Graph *g
     }
     show_line(list, output_dot(box_corner(editor, editor->source, u), u), end, u,
         refused ? RGB(240, 90, 80) : color, true);
+}
+
+// Marks the dot under the mouse if a line can start there or be taken off.
+static void show_usable_dot(ImDrawList *list, const Editor *editor, const Graph *graph, Point mouse, float u)
+{
+    int input = 0;
+    const int output = find_dot(editor, graph, mouse, NULL), node = find_dot(editor, graph, mouse, &input);
+    if (output != NO_NODE) {
+        show_ring(list, output_dot(box_corner(editor, output, u), u), u, RGB(255, 255, 255));
+    } else if (node != NO_NODE && graph->nodes[node].inputs[input] != NO_NODE) {
+        show_ring(list, input_dot(box_corner(editor, node, u), input, u), u, RGB(255, 255, 255));
+    }
+}
+
+// Shows why something was refused, or else what the picture still needs.
+static void show_message(ImDrawList *list, const Editor *editor, const Graph *graph, ImVec2 place, float u)
+{
+    const ImU32 color = RGB(255, 140, 120);
+    char text[160];
+    int node, input;
+    SDL_strlcpy(text, editor->reason[0] != '\0' ? editor->reason : editor->message, sizeof(text));
+    if (graph_find_empty(graph, graph->count - 1, &node, &input)) {
+        if (editor->source == NO_NODE) {
+            show_ring(list, input_dot(box_corner(editor, node, u), input, u), u, color);
+        }
+        if (editor->reason[0] == '\0') {
+            const NodeKind kind = graph->nodes[node].kind;
+            SDL_snprintf(text, sizeof(text), "%s of %s isn't connected, so you see the last finished picture.",
+                input_names[kind][input], node_info(kind)->name);
+        }
+    }
+    ImDrawList_AddText(list, place, color, text);
 }
 
 // Moves the camera so that all nodes are visible, wherever they were dragged to.
@@ -274,6 +329,7 @@ void editor_arrange(Editor *editor, const Graph *graph)
     editor->source = NO_NODE;
     editor->target = NO_NODE;
     editor->message = "";
+    editor->reason[0] = '\0';
 }
 
 bool show_nodes(Editor *editor, Graph *graph, float width)
@@ -308,12 +364,9 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
         show_fitting_inputs(list, editor, graph, u);
         show_new_line(list, editor, graph, (ImVec2){inside.x * normal, inside.y * normal}, u);
     } else if (ImGui_IsWindowHovered(0) && editor->dragged == NO_NODE) {
-        const int output = find_dot(editor, graph, under_mouse(editor, inside), NULL);
-        if (output != NO_NODE) {
-            show_ring(list, output_dot(box_corner(editor, output, u), u), u);
-        }
+        show_usable_dot(list, editor, graph, under_mouse(editor, inside), u);
     }
-    ImDrawList_AddText(list, (ImVec2){12 * normal, height - 54 * normal}, RGB(255, 140, 120), editor->message);
+    show_message(list, editor, graph, (ImVec2){12 * normal, height - 54 * normal}, u);
     ImDrawList_AddText(list, (ImVec2){12 * normal, height - 28 * normal}, RGB(120, 120, 135),
         "Turn the wheel: zoom    Hold the wheel and drag: move    Double-click the background: show all");
     ImGui_End();
