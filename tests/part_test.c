@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "draw.h"
+#include "part.h"
+#include "png.h"
+#include "sword.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static const Light TOP_LEFT = {-1, -1, 1};
+static int failures = 0;
+
+static void check(bool passed, const char *description)
+{
+    printf("%s: %s\n", passed ? "ok" : "FAILED", description);
+    failures += !passed;
+}
+
+static bool has_color(const Image *image, int x, int y, Color expected)
+{
+    const Color actual = image_get(image, x, y);
+    return memcmp(&actual, &expected, sizeof(Color)) == 0;
+}
+
+static void draw_sword(Image *image, Sword sword, double x, const Palette *palette)
+{
+    const Surface surfaces[SWORD_PARTS] = {
+        {SURFACE_RIDGE, 0}, {SURFACE_BEVEL, 1}, {SURFACE_ROUND, 1.5}, {SURFACE_ROUND, 2.5},
+    };
+    const Material materials[SWORD_PARTS] = {
+        MATERIAL_STEEL, MATERIAL_GOLD, MATERIAL_LEATHER, MATERIAL_GOLD,
+    };
+    Shape shapes[SWORD_PARTS];
+    sword_shapes(sword, shapes);
+    for (int i = 0; i < SWORD_PARTS; i++) {
+        const Shape turned = shape_rotate(shapes[i], (Point){0, 0}, 45);
+        const Part part = {shape_move(turned, x, 16), surfaces[i], materials[i]};
+        part_draw(image, &part, TOP_LEFT, palette);
+    }
+}
+
+int main(void)
+{
+    const int scale = 8;
+    Image small, large;
+    if (!image_create(&small, 128, 32) || !image_create(&large, 128 * scale, 32 * scale)) {
+        return 1;
+    }
+
+    const Shape box = {{{2, 2}, {12, 2}, {12, 22}, {2, 22}}, 4};
+    Part part = {box, {SURFACE_RIDGE, 0}, MATERIAL_GOLD};
+    part_draw(&small, &part, TOP_LEFT, &PALETTE_CLASSIC);
+    check(has_color(&small, 3, 12, (Color){255, 232, 140, 255}), "the lit side is bright gold");
+    check(has_color(&small, 10, 12, (Color){122, 66, 36, 255}), "the other side is dark gold");
+    check(has_color(&small, 1, 12, (Color){0}), "pixels outside are not changed");
+    part.material = MATERIAL_STEEL;
+    part_draw(&small, &part, TOP_LEFT, &PALETTE_FIRE);
+    check(has_color(&small, 3, 12, (Color){255, 226, 120, 255}), "another palette changes the colour");
+    draw_shape(&small, &box, (Color){0});
+
+    const Sword sword = {{26, 5, 4, 0.1}, {11, 2}, {8, 3}, {5}};
+    const Sword broadsword = {{24, 9, 6, 0.2}, {17, 3}, {8, 3}, {5}};
+    draw_sword(&small, sword, 16, &PALETTE_CLASSIC);
+    draw_sword(&small, sword, 48, &PALETTE_FIRE);
+    draw_sword(&small, broadsword, 80, &PALETTE_CLASSIC);
+    draw_sword(&small, broadsword, 112, &PALETTE_FIRE);
+
+    for (int y = 0; y < large.height; y++) {
+        for (int x = 0; x < large.width; x++) {
+            image_set(&large, x, y, image_get(&small, x / scale, y / scale));
+        }
+    }
+    check(png_save(&large, OUTPUT_DIR "/colored.png"), "saved " OUTPUT_DIR "/colored.png");
+    image_free(&small);
+    image_free(&large);
+    return failures == 0 ? 0 : 1;
+}

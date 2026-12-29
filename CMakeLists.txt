@@ -14,7 +14,7 @@ set(CMAKE_C_EXTENSIONS OFF)
 add_library(options INTERFACE)
 
 add_library(engine STATIC
-  src/draw.c src/image.c src/png.c src/point.c src/shade.c
+  src/draw.c src/image.c src/part.c src/png.c src/point.c src/shade.c
   src/shape.c src/surface.c src/sword.c)
 target_include_directories(engine PUBLIC src)
 target_link_libraries(engine PUBLIC options)
@@ -89,3 +89,8 @@ add_executable(shade_test tests/shade_test.c)
 target_link_libraries(shade_test PRIVATE engine)
 target_compile_definitions(shade_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
 add_test(NAME shade COMMAND shade_test)
+
+add_executable(part_test tests/part_test.c)
+target_link_libraries(part_test PRIVATE engine)
+target_compile_definitions(part_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
+add_test(NAME part COMMAND part_test)
