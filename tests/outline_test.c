@@ -50,9 +50,8 @@ static bool draw_sword(Image *image, Sword sword, const Palette *palette, bool o
 {
     Part parts[SWORD_PARTS];
     sword_parts(sword, parts);
+    sword_place(parts, (Point){16, 16}, 45);
     for (int i = 0; i < SWORD_PARTS; i++) {
-        const Shape turned = shape_rotate(parts[i].shape, (Point){0, 0}, 45);
-        parts[i].shape = shape_move(turned, 16, 16);
         part_draw(image, &parts[i], (Light){-1, -1, 1}, palette);
     }
     return !outlined || outline_add(image, DARK);

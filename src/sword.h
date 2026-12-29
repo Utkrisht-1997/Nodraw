@@ -43,4 +43,8 @@ void sword_shapes(Sword sword, Shape parts[SWORD_PARTS]);
 // The same shapes, with their surfaces and materials.
 void sword_parts(Sword sword, Part parts[SWORD_PARTS]);
 
+// Turns the sword and puts its middle within a pixel of center. It lines up
+// with the pixels, so the guard and pommel look the same wherever they land.
+void sword_place(Part parts[SWORD_PARTS], Point center, double degrees);
+
 #endif

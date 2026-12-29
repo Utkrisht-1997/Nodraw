@@ -78,10 +78,44 @@ static void check_joined(void)
     check(shape_contains(&turned, (Point){20.1, 0}), "turned 90 degrees, the tip points right");
 }
 
+static int count_pixels(const Shape *shape)
+{
+    int count = 0;
+    for (int y = 0; y < 44; y++) {
+        for (int x = 0; x < 44; x++) {
+            count += shape_contains(shape, (Point){x + 0.5, y + 0.5});
+        }
+    }
+    return count;
+}
+
+// Changing the handle must not change how thick the guard or pommel looks.
+static void check_steady(double degrees)
+{
+    int guard = 0;
+    bool steady = true;
+    for (double length = 6; length <= 10; length += 0.25) {
+        Sword sword = classic;
+        sword.handle.length = length;
+        Part parts[SWORD_PARTS];
+        sword_parts(sword, parts);
+        sword_place(parts, (Point){22, 22}, degrees);
+
+        const int pixels = count_pixels(&parts[1].shape);
+        steady = steady && (guard == 0 || pixels == guard) && count_pixels(&parts[3].shape) == 21;
+        guard = pixels;
+    }
+    printf("At %.0f degrees the guard has %d pixels\n", degrees, guard);
+    check(steady, "the guard and pommel keep their size");
+}
+
 int main(void)
 {
     check_parts();
     check_joined();
+    check_steady(0);
+    check_steady(30);
+    check_steady(45);
 
     const Sword swords[] = {classic, dagger, broadsword};
     const Color colors[SWORD_PARTS] = {
