@@ -24,31 +24,74 @@ static const char *const input_names[NODE_KIND_COUNT][NODE_MAX_INPUTS] = {
 };
 
 // Here and below, u is how many pixels of the screen one unit is.
-static void show_dot(ImDrawList *list, float x, float y, float u, ValueType type)
+static void show_dot(ImDrawList *list, ImVec2 place, float u, ValueType type)
 {
-    ImDrawList_AddCircleFilled(list, (ImVec2){x, y}, 5 * u, type_colors[type], 0);
+    ImDrawList_AddCircleFilled(list, place, 5 * u, type_colors[type], 0);
 }
 
-static void show_box(ImDrawList *list, NodeKind kind, float x, float y, float u, bool highlighted)
+// Where the box of a node is on the screen. Whole pixels keep the borders sharp.
+static ImVec2 box_corner(const Editor *editor, int index, float u)
+{
+    const Point place = editor->places[index];
+    return (ImVec2){
+        SDL_roundf((float)(place.x - editor->camera.left) * u),
+        SDL_roundf((float)(place.y - editor->camera.top) * u),
+    };
+}
+
+static ImVec2 output_dot(ImVec2 corner, float u)
+{
+    return (ImVec2){SDL_roundf(corner.x + BOX_WIDTH * u), corner.y + TITLE_HEIGHT * u / 2};
+}
+
+static ImVec2 input_dot(ImVec2 corner, int input, float u)
+{
+    return (ImVec2){corner.x, SDL_roundf(corner.y + TITLE_HEIGHT * u) + (input * ROW_HEIGHT + 5 + ROW_HEIGHT / 2) * u};
+}
+
+static void show_line(ImDrawList *list, ImVec2 from, ImVec2 to, float u, ValueType type, bool highlighted)
+{
+    // The line leaves to the right and arrives from the left, even if it must go back.
+    const float bend = SDL_max(30 * u, SDL_fabsf(to.x - from.x) / 2);
+    ImDrawList_AddBezierCubic(list, from, (ImVec2){from.x + bend, from.y}, (ImVec2){to.x - bend, to.y}, to,
+        type_colors[type], (highlighted ? 4 : 2) * u, 0, 0);
+}
+
+// The lines of the highlighted node are thicker.
+static void show_lines(ImDrawList *list, const Editor *editor, const Graph *graph, float u, int highlighted)
+{
+    for (int i = 0; i < graph->count; i++) {
+        for (int j = 0; j < NODE_MAX_INPUTS; j++) {
+            const int source = graph->nodes[i].inputs[j];
+            if (source != NO_NODE) {
+                const ImVec2 from = output_dot(box_corner(editor, source, u), u);
+                const ImVec2 to = input_dot(box_corner(editor, i, u), j, u);
+                show_line(list, from, to, u, node_info(graph->nodes[source].kind)->output,
+                    i == highlighted || source == highlighted);
+            }
+        }
+    }
+}
+
+static void show_box(ImDrawList *list, NodeKind kind, ImVec2 corner, float u, bool highlighted)
 {
     const NodeInfo *info = node_info(kind);
-    const float round = 6 * u, text_top = 6 * u;
+    const float x = corner.x, y = corner.y, round = 6 * u, text_top = 6 * u;
     const float right = SDL_roundf(x + BOX_WIDTH * u), title_bottom = SDL_roundf(y + TITLE_HEIGHT * u);
     const float bottom = SDL_roundf(y + (float)box_height(kind) * u);
 
-    const ImVec2 corner = {x, y};
     ImDrawList_AddRectFilledEx(list, corner, (ImVec2){right, bottom}, RGB(41, 41, 51), round, 0);
     ImDrawList_AddRectFilledEx(list, corner, (ImVec2){right, title_bottom}, RGB(58, 74, 110), round,
         ImDrawFlags_RoundCornersTop);
     ImDrawList_AddRectEx(list, corner, (ImVec2){right, bottom}, highlighted ? RGB(150, 170, 220) : RGB(72, 72, 86),
         round, 1, 0);
     ImDrawList_AddText(list, (ImVec2){x + 10 * u, y + text_top}, RGB(240, 240, 245), info->name);
-    show_dot(list, right, y + TITLE_HEIGHT * u / 2, u, info->output);
+    show_dot(list, output_dot(corner, u), u, info->output);
 
     for (int i = 0; i < info->input_count; i++) {
         const float top = title_bottom + (i * ROW_HEIGHT + 5) * u;
         ImDrawList_AddText(list, (ImVec2){x + 12 * u, top + 4 * u}, RGB(200, 200, 210), input_names[kind][i]);
-        show_dot(list, x, top + ROW_HEIGHT * u / 2, u, info->inputs[i]);
+        show_dot(list, input_dot(corner, i, u), u, info->inputs[i]);
     }
 }
 
@@ -161,19 +204,15 @@ void show_nodes(Editor *editor, const Graph *graph, float width)
     const ImVec2 inside = {SDL_clamp(mouse.x, 0, width) / normal, SDL_clamp(mouse.y, 0, height) / normal};
     const int highlighted = handle_mouse(editor, graph, inside);
 
-    const Camera camera = editor->camera;
-    const float u = (float)camera.zoom * normal;
+    const float u = (float)editor->camera.zoom * normal;
     ImDrawList *list = ImGui_GetWindowDrawList();
-    ImGui_PushFontFloat(NULL, 16 * (float)camera.zoom);
+    show_lines(list, editor, graph, u, highlighted);
+    ImGui_PushFontFloat(NULL, 16 * (float)editor->camera.zoom);
     for (int i = 0; i <= graph->count; i++) {
         // The one in front comes last instead of in its normal place.
         const int index = i < graph->count ? i : editor->front;
         if (index != NO_NODE && (i == graph->count || i != editor->front)) {
-            const Point place = editor->places[index];
-            // Whole pixels keep the borders sharp.
-            const float x = SDL_roundf((float)(place.x - camera.left) * u);
-            const float y = SDL_roundf((float)(place.y - camera.top) * u);
-            show_box(list, graph->nodes[index].kind, x, y, u, index == highlighted);
+            show_box(list, graph->nodes[index].kind, box_corner(editor, index, u), u, index == highlighted);
         }
     }
     ImGui_PopFont();
