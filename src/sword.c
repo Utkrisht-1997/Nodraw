@@ -146,12 +146,15 @@ static Point middle_of(const Shape *shape)
     return middle;
 }
 
-// The move that puts a point on the middle or the top left corner of a pixel.
+// The move that puts a point on the nearest middle or corner of a pixel.
 static Point to_pixel(Point point, bool corner)
 {
+    const double half = corner ? 0 : 0.5;
     // Slightly off, so no edge runs exactly through the middle of other pixels.
-    const double offset = corner ? 0.0001 : 0.5001;
-    return (Point){floor(point.x) + offset - point.x, floor(point.y) + offset - point.y};
+    const double nudge = 0.0001;
+    const double x = floor(point.x + 0.5 - half) + half + nudge;
+    const double y = floor(point.y + 0.5 - half) + half + nudge;
+    return (Point){x - point.x, y - point.y};
 }
 
 // A circle 6 pixels wide has its middle between two pixels, not on one.
