@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#ifndef NODRAW_READ_H
+#define NODRAW_READ_H
+
+#include "graph.h"
+
+typedef struct {
+    int line;
+    char message[160];
+} ReadError;
+
+// Builds a graph from a text with one node on each line, such as "blade = Blade".
+// Returns false and fills in the error if something in the text is wrong.
+bool graph_read(Graph *graph, const char *text, ReadError *error);
+
+#endif

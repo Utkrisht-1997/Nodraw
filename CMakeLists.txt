@@ -15,7 +15,7 @@ add_library(options INTERFACE)
 
 add_library(engine STATIC
   src/draw.c src/graph.c src/image.c src/nodes.c src/outline.c src/part.c src/png.c
-  src/point.c src/run.c src/shade.c src/shape.c src/surface.c src/sword.c src/token.c)
+  src/point.c src/read.c src/run.c src/shade.c src/shape.c src/surface.c src/sword.c src/token.c)
 target_include_directories(engine PUBLIC src)
 target_link_libraries(engine PUBLIC options)
 
@@ -117,3 +117,7 @@ add_test(NAME run COMMAND run_test)
 add_executable(token_test tests/token_test.c)
 target_link_libraries(token_test PRIVATE engine)
 add_test(NAME token COMMAND token_test)
+
+add_executable(read_test tests/read_test.c)
+target_link_libraries(read_test PRIVATE engine)
+add_test(NAME read COMMAND read_test)
