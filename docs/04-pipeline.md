@@ -22,6 +22,9 @@ the owner has approved it.
 | Memory checks | Tests stop with an error on memory mistakes |
 | Change size (piece 2) | Enforces the limits in `CLAUDE.md` |
 
+The size check counts an edited line once, and skips documents and test images.
+Run it before pushing with `bash scripts/check_size.sh origin/master`.
+
 Debug builds have memory checks switched on. Release builds are the fast version
 users get. Both are built and tested.
 

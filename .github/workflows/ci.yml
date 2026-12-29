@@ -26,3 +26,18 @@ jobs:
         run: cmake --build build --config ${{ matrix.config }}
       - name: Test
         run: ctest --test-dir build -C ${{ matrix.config }} --output-on-failure --no-tests=error
+
+  size:
+    name: change size
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # GitHub checks out a trial merge, so its first parent is master.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Test the size check
+        run: bash tests/check_size_test.sh
+      - name: Check this pull request
+        run: bash scripts/check_size.sh HEAD^1
