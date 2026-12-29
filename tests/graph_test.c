@@ -207,6 +207,33 @@ static void check_output(void)
     check(graph_output(&graph) == GRAPH_MAX_NODES - 1, "a full graph shows its last node");
 }
 
+static void check_remove(void)
+{
+    Graph graph = {0};
+    const int blade = graph_add(&graph, NODE_BLADE), assemble = graph_add(&graph, NODE_ASSEMBLE);
+    const int shade = graph_add(&graph, NODE_SHADE);
+    int color = graph_add(&graph, NODE_COLOR);
+    const int palette = graph_add(&graph, NODE_PALETTE);
+    graph_connect(&graph, blade, assemble, 0);
+    graph_connect(&graph, assemble, shade, 0);
+    graph_connect(&graph, shade, color, 0);
+    graph_connect(&graph, palette, color, 1);
+
+    graph_remove(&graph, shade);
+    color--;
+    check(graph.count == 4 && graph.nodes[color].kind == NODE_COLOR, "later nodes move down");
+    check(graph.nodes[color].inputs[0] == assemble, "the two ends are joined");
+    check(graph.nodes[color].inputs[1] == palette - 1, "other connections stay");
+
+    graph_remove(&graph, assemble);
+    color--;
+    check(graph.nodes[color].inputs[0] == NO_NODE, "a blade doesn't fit into Color, so nothing is joined");
+    graph_remove(&graph, blade);
+    graph_remove(&graph, NO_NODE);
+    graph_remove(&graph, graph.count);
+    check(graph.count == 2 && graph.nodes[0].inputs[1] == 1, "only nodes that exist can be removed");
+}
+
 int main(void)
 {
     check_connections();
@@ -214,6 +241,7 @@ int main(void)
     check_settings();
     check_reasons();
     check_output();
+    check_remove();
 
     const char *types[] = {"part", "object", "shaded object", "palette", "image"};
     bool all_named = true;

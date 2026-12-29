@@ -85,6 +85,31 @@ bool graph_connect(Graph *graph, int from, int to, int input)
     return true;
 }
 
+void graph_remove(Graph *graph, int index)
+{
+    if (!has_node(graph, index)) {
+        return;
+    }
+    const int before = graph->nodes[index].inputs[0];
+    for (int i = 0; i < graph->count; i++) {
+        for (int j = 0; j < NODE_MAX_INPUTS; j++) {
+            if (graph->nodes[i].inputs[j] == index) {
+                graph->nodes[i].inputs[j] = NO_NODE;
+                graph_connect(graph, before, i, j);
+            }
+        }
+    }
+    graph->count--;
+    for (int i = index; i < graph->count; i++) {
+        graph->nodes[i] = graph->nodes[i + 1];
+    }
+    for (int i = 0; i < graph->count; i++) {
+        for (int j = 0; j < NODE_MAX_INPUTS; j++) {
+            graph->nodes[i].inputs[j] -= graph->nodes[i].inputs[j] > index;
+        }
+    }
+}
+
 int graph_output(Graph *graph)
 {
     for (int i = 0; i < graph->count; i++) {
