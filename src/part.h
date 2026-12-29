@@ -28,6 +28,28 @@ typedef struct {
     Material material;
 } Part;
 
-void part_draw(Image *image, const Part *part, Light light, const Palette *palette);
+// Step goes from 0 (darkest) to PALETTE_SHADES - 1 (brightest).
+typedef struct {
+    bool filled;
+    Material material;
+    int step;
+} ShadedPixel;
+
+// A picture that is shaded but has no colours yet. Pixels are stored in rows.
+typedef struct {
+    int width, height;
+    ShadedPixel *pixels;
+} ShadedImage;
+
+// Starts empty. Returns false if the size is not allowed or memory runs out.
+// The caller must free it with shaded_free.
+bool shaded_create(ShadedImage *shaded, int width, int height);
+void shaded_free(ShadedImage *shaded);
+
+// Covers what was there before.
+void part_shade(ShadedImage *shaded, const Part *part, Light light);
+
+// Pixels of the image where nothing is shaded are left alone.
+void shaded_color(const ShadedImage *shaded, const Palette *palette, Image *image);
 
 #endif
