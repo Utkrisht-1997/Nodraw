@@ -4,7 +4,6 @@
 #include "open.h"
 #include "read.h"
 #include "run.h"
-#include "settings.h"
 #include "view.h"
 
 #include <SDL3/SDL.h>
@@ -169,17 +168,9 @@ static void show_panel(App *app, float width)
     if (ImGui_Button("Reset everything")) {
         reset(app);
     }
-    // Only the settings scroll, so that the picture is always visible.
-    ImGui_BeginChild("Settings", (ImVec2){0, 0}, 0, 0);
-    // Leaves the same room for names everywhere, so that the sliders line up.
-    ImGui_PushItemWidth(ImGui_GetFontSize() * -6);
-    if (show_settings(&app->graph)) {
-        update_picture(app);
-    }
-    ImGui_SeparatorText("View");
+    // Leaves room for the name.
+    ImGui_SetNextItemWidth(ImGui_GetFontSize() * -6);
     ImGui_SliderIntEx("Background", &app->brightness, 0, 239, "%d", ImGuiSliderFlags_AlwaysClamp);
-    ImGui_PopItemWidth();
-    ImGui_EndChild();
     ImGui_End();
 }
 
@@ -187,7 +178,7 @@ static void draw(App *app)
 {
     interface_begin();
     const float width = ImGui_GetIO()->DisplaySize.x;
-    const float panel = SDL_min(ImGui_GetFontSize() * 20, width / 2);
+    const float panel = SDL_min(ImGui_GetFontSize() * 16, width / 2);
     if (show_nodes(&app->editor, &app->graph, width - panel) && !update_picture(app)) {
         app->editor.message = "The picture can't be made.";
     }
@@ -199,6 +190,16 @@ static void draw(App *app)
     SDL_RenderPresent(app->renderer);
 }
 
+// A window looks equally large on every screen, but always fits on it.
+static SDL_Point window_size(void)
+{
+    const SDL_DisplayID display = SDL_GetPrimaryDisplay();
+    const float scale = SDL_max(SDL_GetDisplayContentScale(display), 1);
+    SDL_Rect screen = {0, 0, 1280, 720};
+    SDL_GetDisplayUsableBounds(display, &screen);
+    return (SDL_Point){(int)SDL_min(1280 * scale, screen.w * 0.9f), (int)SDL_min(720 * scale, screen.h * 0.9f)};
+}
+
 int main(int argc, char **argv)
 {
     if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -208,8 +209,9 @@ int main(int argc, char **argv)
 
     App app = {0};
     const SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    const SDL_Point size = window_size();
     bool opened = false;
-    if (SDL_CreateWindowAndRenderer("Nodraw " NODRAW_VERSION, 1280, 720, flags, &app.window, &app.renderer)) {
+    if (SDL_CreateWindowAndRenderer("Nodraw " NODRAW_VERSION, size.x, size.y, flags, &app.window, &app.renderer)) {
         SDL_SetRenderVSync(app.renderer, 1);
         opened = make_first_sword(&app) && interface_start(app.window, app.renderer);
     }
