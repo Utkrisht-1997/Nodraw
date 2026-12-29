@@ -94,7 +94,8 @@ static bool run_color(const double *settings, const Value *const *inputs, Value 
     return loose_pixels_remove(&output->image);
 }
 
-static bool run_outline(const double *settings, const Value *const *inputs, Value *output)
+// Gives a copy of its image. Being the end of the graph is all that is special.
+static bool run_output(const double *settings, const Value *const *inputs, Value *output)
 {
     (void)settings;
     const Image *image = &inputs[0]->image;
@@ -102,7 +103,12 @@ static bool run_outline(const double *settings, const Value *const *inputs, Valu
         return false;
     }
     memcpy(output->image.pixels, image->pixels, (size_t)image->width * image->height * sizeof(Color));
-    return outline_add(&output->image, DARK);
+    return true;
+}
+
+static bool run_outline(const double *settings, const Value *const *inputs, Value *output)
+{
+    return run_output(settings, inputs, output) && outline_add(&output->image, DARK);
 }
 
 static const NodeFunction functions[NODE_KIND_COUNT] = {
@@ -116,6 +122,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_PALETTE] = run_palette,
     [NODE_COLOR] = run_color,
     [NODE_OUTLINE] = run_outline,
+    [NODE_OUTPUT] = run_output,
 };
 
 bool node_run(const Node *node, const Value *const inputs[NODE_MAX_INPUTS], Value *output)

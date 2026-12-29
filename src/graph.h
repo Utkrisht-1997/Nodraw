@@ -30,6 +30,7 @@ typedef enum {
     NODE_PALETTE,
     NODE_COLOR,
     NODE_OUTLINE,
+    NODE_OUTPUT,
     NODE_KIND_COUNT,
 } NodeKind;
 
