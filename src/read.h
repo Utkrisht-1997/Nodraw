@@ -9,7 +9,8 @@ typedef struct {
     char message[160];
 } ReadError;
 
-// Builds a graph from a text with one node on each line, such as "blade = Blade".
+// Builds a graph from a text with one node on each line, such as
+// "turned = Rotate sword degrees 45". A node can only use nodes above it.
 // Returns false and fills in the error if something in the text is wrong.
 bool graph_read(Graph *graph, const char *text, ReadError *error);
 
