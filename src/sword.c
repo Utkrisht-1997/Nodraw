@@ -49,6 +49,14 @@ Shape pommel_shape(Pommel pommel)
     return circle;
 }
 
+// How far a round pommel must move up to cover the handle's corners.
+static double pommel_overlap(Sword sword)
+{
+    const double radius = sword.pommel.size / 2;
+    const double half_handle = fmin(sword.handle.width / 2, radius);
+    return radius - sqrt(radius * radius - half_handle * half_handle);
+}
+
 void sword_shapes(Sword sword, Shape parts[SWORD_PARTS])
 {
     parts[0] = blade_shape(sword.blade);
@@ -57,7 +65,8 @@ void sword_shapes(Sword sword, Shape parts[SWORD_PARTS])
     parts[3] = pommel_shape(sword.pommel);
 
     const double lengths[SWORD_PARTS] = {
-        sword.blade.length, sword.guard.thickness, sword.handle.length, sword.pommel.size,
+        sword.blade.length, sword.guard.thickness,
+        sword.handle.length - pommel_overlap(sword), sword.pommel.size,
     };
     double total = 0;
     for (int i = 0; i < SWORD_PARTS; i++) {
@@ -70,4 +79,15 @@ void sword_shapes(Sword sword, Shape parts[SWORD_PARTS])
         parts[i] = shape_move(parts[i], 0, top);
         top += lengths[i];
     }
+}
+
+void sword_parts(Sword sword, Part parts[SWORD_PARTS])
+{
+    Shape shapes[SWORD_PARTS];
+    sword_shapes(sword, shapes);
+
+    parts[0] = (Part){shapes[0], {SURFACE_RIDGE, 0}, MATERIAL_STEEL};
+    parts[1] = (Part){shapes[1], {SURFACE_BEVEL, 1}, MATERIAL_GOLD};
+    parts[2] = (Part){shapes[2], {SURFACE_ROUND, sword.handle.width / 2}, MATERIAL_LEATHER};
+    parts[3] = (Part){shapes[3], {SURFACE_ROUND, sword.pommel.size / 2}, MATERIAL_GOLD};
 }

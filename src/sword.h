@@ -2,7 +2,7 @@
 #ifndef NODRAW_SWORD_H
 #define NODRAW_SWORD_H
 
-#include "shape.h"
+#include "part.h"
 
 // Sizes are in pixels. Each shape hangs down from (0, 0), its top middle.
 
@@ -39,5 +39,8 @@ typedef struct {
 
 // Joins the parts from tip to pommel, with (0, 0) in the middle of the sword.
 void sword_shapes(Sword sword, Shape parts[SWORD_PARTS]);
+
+// The same shapes, with their surfaces and materials.
+void sword_parts(Sword sword, Part parts[SWORD_PARTS]);
 
 #endif
