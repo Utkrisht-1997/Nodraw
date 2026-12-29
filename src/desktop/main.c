@@ -24,7 +24,8 @@ static const char *const start_sword =
     "shaded = Shade turned\n"
     "colors = Palette\n"
     "image  = Color shaded colors\n"
-    "final  = Outline image\n";
+    "lined  = Outline image\n"
+    "result = Output lined\n";
 
 // A program without a console has nowhere else to show a message.
 static void show_error(void)
@@ -57,7 +58,12 @@ typedef struct {
 static bool update_picture(App *app)
 {
     Image image;
-    if (!graph_run(&app->graph, app->graph.count - 1, &image)) {
+    const int output = app->graph.count - 1;
+    int node, input;
+    // If nothing reaches the output, the picture is empty but keeps its size.
+    const int size = app->picture != NULL ? app->picture->w : 32;
+    const bool empty = graph_find_empty(&app->graph, output, &node, &input);
+    if (!(empty ? image_create(&image, size, size) : graph_run(&app->graph, output, &image))) {
         SDL_SetError("The picture can't be made.");
         return false;
     }

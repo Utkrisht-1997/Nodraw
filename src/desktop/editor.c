@@ -22,6 +22,7 @@ static const char *const input_names[NODE_KIND_COUNT][NODE_MAX_INPUTS] = {
     [NODE_SHADE] = {"Object"},
     [NODE_COLOR] = {"Shaded", "Palette"},
     [NODE_OUTLINE] = {"Image"},
+    [NODE_OUTPUT] = {"Image"},
 };
 
 // Here and below, u is how many pixels of the screen one unit is.
@@ -88,7 +89,9 @@ static void show_box(ImDrawList *list, NodeKind kind, ImVec2 corner, float u, bo
     ImDrawList_AddRectEx(list, corner, (ImVec2){right, bottom}, highlighted ? RGB(150, 170, 220) : RGB(72, 72, 86),
         round, 1, 0);
     ImDrawList_AddText(list, (ImVec2){x + 10 * u, y + text_top}, RGB(240, 240, 245), info->name);
-    show_dot(list, output_dot(corner, u), u, info->output);
+    if (kind != NODE_OUTPUT) {
+        show_dot(list, output_dot(corner, u), u, info->output);
+    }
 
     for (int i = 0; i < info->input_count; i++) {
         const float top = title_bottom + (i * ROW_HEIGHT + 5) * u;
@@ -132,6 +135,9 @@ static int find_dot(const Editor *editor, const Graph *graph, Point mouse, int *
     double nearest = 11 * 11;
     int found = NO_NODE;
     for (int i = 0; i < graph->count; i++) {
+        if (input == NULL && graph->nodes[i].kind == NODE_OUTPUT) {
+            continue;
+        }
         // A box that lies above this one hides its dots.
         if (top != NO_NODE && i != top && i != editor->front && (top == editor->front || top > i)) {
             continue;
@@ -254,7 +260,7 @@ static void show_message(ImDrawList *list, const Editor *editor, const Graph *gr
         }
         if (editor->reason[0] == '\0') {
             const NodeKind kind = graph->nodes[node].kind;
-            SDL_snprintf(text, sizeof(text), "%s of %s isn't connected, so you see the last finished picture.",
+            SDL_snprintf(text, sizeof(text), "%s of %s isn't connected, so the picture is empty.",
                 input_names[kind][input], node_info(kind)->name);
         }
     }
