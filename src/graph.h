@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#ifndef NODRAW_GRAPH_H
+#define NODRAW_GRAPH_H
+
+#define GRAPH_MAX_NODES 256
+#define NODE_MAX_INPUTS 4
+#define NO_NODE (-1)
+
+// What travels along a connection. Only matching types can be connected.
+typedef enum {
+    VALUE_PART,
+    VALUE_OBJECT,
+    VALUE_SHADED,
+    VALUE_PALETTE,
+    VALUE_IMAGE,
+} ValueType;
+
+typedef enum {
+    NODE_BLADE,
+    NODE_GUARD,
+    NODE_HANDLE,
+    NODE_POMMEL,
+    NODE_ASSEMBLE,
+    NODE_ROTATE,
+    NODE_SHADE,
+    NODE_PALETTE,
+    NODE_COLOR,
+    NODE_OUTLINE,
+    NODE_KIND_COUNT,
+} NodeKind;
+
+typedef struct {
+    const char *name;
+    ValueType output;
+    int input_count;
+    ValueType inputs[NODE_MAX_INPUTS];
+} NodeInfo;
+
+// Each input holds the index of the node connected to it, or NO_NODE.
+typedef struct {
+    NodeKind kind;
+    int inputs[NODE_MAX_INPUTS];
+} Node;
+
+typedef struct {
+    Node nodes[GRAPH_MAX_NODES];
+    int count;
+} Graph;
+
+const NodeInfo *node_info(NodeKind kind);
+
+// Returns the new node's index, or NO_NODE if the graph is full.
+int graph_add(Graph *graph, NodeKind kind);
+
+#endif

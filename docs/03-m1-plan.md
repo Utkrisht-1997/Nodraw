@@ -48,6 +48,11 @@ biggest question, whether it can look good, by session 13 instead of session 20.
 ones. If they aren't good enough, we keep improving Part C or rethink the approach
 before building anything on top.
 
+**Result: go.** Simple swords look good next to hand-made 32x32 ones from another
+game. What the hand-made ones do better, to work on later: curved blades and guards,
+surface details, even tips, guards without a braided pattern at 45 degrees, and an
+outline colour that suits dark backgrounds.
+
 ### Part D: turning it into nodes
 
 | # | Piece | What you can see | C ideas |
