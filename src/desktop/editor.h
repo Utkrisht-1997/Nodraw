@@ -23,6 +23,8 @@ typedef struct {
     int source, target, target_input;
     // If that line was taken off an input: which one. Otherwise moved is NO_NODE.
     int moved, moved_input;
+    // Where the menu for adding a node was opened.
+    Point menu;
     // Why the last connection was refused, or empty.
     char reason[160];
     // Anything else the user should know, or empty.
@@ -33,7 +35,8 @@ typedef struct {
 void editor_arrange(Editor *editor, const Graph *graph);
 
 // Shows every node as a box, in the left part of the window. The mouse can drag
-// and connect them, move the view and zoom. Returns true if the graph changed.
+// and connect them, move the view and zoom. A right
+// click adds a node. Returns true if the graph changed.
 bool show_nodes(Editor *editor, Graph *graph, float width);
 
 #endif
