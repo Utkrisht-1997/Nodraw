@@ -46,6 +46,37 @@ static void check_dots(void)
     image_free(&image);
 }
 
+static void check_loose(void)
+{
+    // A blade with a loose tip, a sharp tip, and a thin diagonal line.
+    const char *art[] = {
+        "...#......",
+        "###...#..#",
+        "###..###.#",
+        "###..###..",
+        "#.........",
+        ".#........",
+        "..#.......",
+    };
+    const Color white = {255, 255, 255, 255};
+    Image image;
+    if (!image_create(&image, 10, 7)) {
+        failures++;
+        return;
+    }
+    for (int y = 0; y < 7; y++) {
+        for (int x = 0; x < 10; x++) {
+            image_set(&image, x, y, art[y][x] == '#' ? white : (Color){0});
+        }
+    }
+    check(loose_pixels_remove(&image), "loose pixels can be removed");
+    check(image_get(&image, 3, 0).a == 0, "a loose tip is removed");
+    check(image_get(&image, 6, 1).a > 0, "a sharp tip is kept");
+    check(image_get(&image, 9, 1).a > 0, "two touching pixels are kept");
+    check(image_get(&image, 1, 5).a > 0, "the middle of a diagonal line is kept");
+    image_free(&image);
+}
+
 static bool draw_sword(Image *image, Sword sword, const Palette *palette, bool outlined)
 {
     Part parts[SWORD_PARTS];
@@ -54,12 +85,13 @@ static bool draw_sword(Image *image, Sword sword, const Palette *palette, bool o
     for (int i = 0; i < SWORD_PARTS; i++) {
         part_draw(image, &parts[i], (Light){-1, -1, 1}, palette);
     }
-    return !outlined || outline_add(image, DARK);
+    return !outlined || (loose_pixels_remove(image) && outline_add(image, DARK));
 }
 
 int main(void)
 {
     check_dots();
+    check_loose();
 
     const Sword sword = {{26, 5, 4, 0.1}, {11, 2}, {8, 3}, {5}};
     const Sword broadsword = {{24, 9, 6, 0.2}, {17, 3}, {8, 3}, {5}};
