@@ -95,7 +95,7 @@ program, without outside help.
 - **Processing:** CPU first. Only nodes affected by a change are recalculated.
 - **Window and input:** SDL3 **(proposed)**.
 - **Interface:** Dear ImGui through its C bindings, or Nuklear, which is written in C.
-  The owner tries both in session 26 (see the M2 plan) and then we decide.
+  We compare both in session 23 (see the M2 plan) and then decide.
 
 ### Keeping C manageable
 
@@ -141,10 +141,9 @@ C does not catch memory mistakes, and the owner is new to it. From day one:
 | M3 | Usable tool | Save, undo, paint node, manual shading and export all work |
 | M4 | First release | Starter graphs and variations work; new users pass the 30-minute test |
 
-M2 starts with a **shape playground**: drag a shape's corners with the mouse, watch
+M2 ends with a **shape playground**: drag a shape's corners with the mouse, watch
 the pixels change live, and see whether the mouse is inside or outside. It lets the
-owner test shapes by hand, and is a simple first step before the node editor. All
-steps are in `05-m2-plan.md`.
+owner test shapes by hand. All steps are in `05-m2-plan.md`.
 
 M1 comes before any interface work on purpose. If the engine can't make a good
 sword, the interface doesn't matter.
@@ -176,4 +175,6 @@ sword, the interface doesn't matter.
 | 2026-12-29 | Plan around 2 hours a week | Owner's available time; first release in roughly 2 to 3 years |
 | 2026-12-29 | Go ahead with the node system | Our simple swords hold up next to hand-made ones (M1, session 13) |
 | 2026-12-29 | Shading and colouring are separate nodes | Leaves room for manual shading between them |
-| 2026-12-29 | Owner feedback comes at the end of M2 | It needs nodes on the screen, not text files |
+| 2026-12-29 | Owner feedback comes once the node editor works | It needs nodes on the screen, not text files |
+| 2026-12-29 | From M2, pieces are checked by using the program, not by running tests | Clearer and more fun; the tests still run on GitHub |
+| 2026-12-29 | Pull requests stay small | The owner can read them one by one later |
