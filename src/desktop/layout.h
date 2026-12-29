@@ -6,10 +6,12 @@
 #include "point.h"
 
 // Sizes of the box of a node, for a text size of 16.
-#define BOX_WIDTH 120
+#define BOX_WIDTH 140
 #define TITLE_HEIGHT 28
 #define ROW_HEIGHT 24
 
+// Below its title, a box has one row for every input and then one for every setting.
+int setting_count(NodeKind kind);
 double box_height(NodeKind kind);
 
 // Fills places with the top left corner of every node's box. Each node is to

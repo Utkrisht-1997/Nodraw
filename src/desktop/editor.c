@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "editor.h"
 #include "run.h"
+#include "settings.h"
 
 #include <SDL3/SDL.h>
 #include <dcimgui.h>
@@ -97,6 +98,35 @@ static void show_box(ImDrawList *list, NodeKind kind, ImVec2 corner, float u, Im
         ImDrawList_AddText(list, (ImVec2){x + 12 * u, top + 4 * u}, RGB(200, 200, 210), input_names[kind][i]);
         show_dot(list, input_dot(corner, i, u), u, info->inputs[i]);
     }
+}
+
+// Shows the settings of a node in its box. Returns true if one changed.
+static bool show_box_settings(Graph *graph, int index, ImVec2 corner, float u, bool usable)
+{
+    const NodeKind kind = graph->nodes[index].kind;
+    ImGui_PushStyleVarImVec2(ImGuiStyleVar_FramePadding, (ImVec2){4 * u, 2 * u});
+    ImGui_PushStyleVar(ImGuiStyleVar_FrameRounding, 4 * u);
+    ImGui_PushStyleVar(ImGuiStyleVar_GrabMinSize, 8 * u);
+    // Dark enough to read the text on it.
+    ImGui_PushStyleColor(ImGuiCol_SliderGrab, RGB(48, 88, 150));
+    // Dear ImGui doesn't know that a box can cover another one. So the covered one
+    // is told that the mouse is somewhere else.
+    ImGuiIO *io = ImGui_GetIO();
+    const ImVec2 mouse = io->MousePos;
+    if (!usable) {
+        io->MousePos = (ImVec2){-SDL_MAX_SINT16, -SDL_MAX_SINT16};
+    }
+    bool changed = false;
+    for (int i = 0; i < setting_count(kind); i++) {
+        const int row = node_info(kind)->input_count + i;
+        ImGui_SetCursorScreenPos((ImVec2){corner.x + 9 * u, corner.y + (TITLE_HEIGHT + 7 + row * ROW_HEIGHT) * u});
+        ImGui_SetNextItemWidth((BOX_WIDTH - 18) * u);
+        changed = show_setting(graph, index, i) || changed;
+    }
+    io->MousePos = mouse;
+    ImGui_PopStyleColor();
+    ImGui_PopStyleVarEx(3);
+    return changed;
 }
 
 static bool is_inside(const Editor *editor, const Graph *graph, int index, Point mouse)
@@ -311,6 +341,10 @@ static int handle_mouse(Editor *editor, const Graph *graph, ImVec2 mouse)
         return NO_NODE;
     }
     const int node = hovered ? find_node(editor, graph, point) : NO_NODE;
+    if (ImGui_IsAnyItemHovered() && !ImGui_IsMouseClicked(ImGuiMouseButton_Middle)) {
+        // The mouse is on a slider in a box, which handles it.
+        return node;
+    }
     if (hovered && ImGui_IsMouseClicked(ImGuiMouseButton_Left)) {
         editor->selected = node;
     }
@@ -425,7 +459,8 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
     const float height = ImGui_GetIO()->DisplaySize.y;
     ImGui_SetNextWindowPos((ImVec2){0, 0}, ImGuiCond_Always);
     ImGui_SetNextWindowSize((ImVec2){width, height}, ImGuiCond_Always);
-    ImGui_Begin("Nodes", NULL, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground);
+    ImGui_Begin("Nodes", NULL, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground
+            | ImGuiWindowFlags_NoScrollWithMouse);
     const float normal = ImGui_GetFontSize() / 16;
     if (editor->fitted) {
         fit_camera(editor, graph, width / normal, height / normal);
@@ -445,6 +480,7 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
     const float u = (float)editor->camera.zoom * normal;
     ImDrawList *list = ImGui_GetWindowDrawList();
     show_lines(list, editor, graph, u, highlighted);
+    const int top = find_node(editor, graph, under_mouse(editor, inside));
     ImGui_PushFontFloat(NULL, 16 * (float)editor->camera.zoom);
     for (int i = 0; i <= graph->count; i++) {
         // The one in front comes last instead of in its normal place.
@@ -453,6 +489,10 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
             const ImU32 normal_border = index == highlighted ? RGB(150, 170, 220) : RGB(72, 72, 86);
             show_box(list, graph->nodes[index].kind, box_corner(editor, index, u), u,
                 index == editor->selected ? RGB(255, 255, 255) : normal_border);
+            // A slider keeps the mouse until it is let go, and an open list reaches out of its box.
+            const bool usable = ImGui_IsAnyItemActive() || ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup)
+                || (index == top && editor->source == NO_NODE && editor->dragged == NO_NODE);
+            changed = show_box_settings(graph, index, box_corner(editor, index, u), u, usable) || changed;
         }
     }
     ImGui_PopFont();
