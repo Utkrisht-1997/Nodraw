@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "editor.h"
 #include "interface.h"
 #include "open.h"
 #include "read.h"
@@ -38,8 +39,6 @@ static SDL_Texture *make_texture(SDL_Renderer *renderer, const Image *image)
         renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, image->width, image->height);
     if (texture != NULL) {
         SDL_UpdateTexture(texture, NULL, image->pixels, image->width * (int)sizeof(Color));
-        // Without this, enlarging the picture would blur it.
-        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
     }
     return texture;
 }
@@ -113,34 +112,56 @@ static void handle_event(App *app, const SDL_Event *event)
     }
 }
 
-// Shows which parts of the picture are transparent.
-static void draw_checkerboard(SDL_Renderer *renderer, View view, int width, int height, int brightness)
+// The checkerboard shows which parts of the picture are transparent.
+static void show_picture(const App *app)
 {
+    // Whole pixels of the screen, or the picture's pixels would get different sizes.
+    const float scale = ImGui_GetIO()->DisplayFramebufferScale.x;
+    const ImVec2 corner = ImGui_GetCursorScreenPos();
+    const float width = ImGui_GetContentRegionAvail().x;
+    const float height = SDL_min(width, ImGui_GetIO()->DisplaySize.y / 2);
+    const SDL_Texture *picture = app->picture;
+    const View view = view_fit((int)(width * scale), (int)(height * scale), picture->w, picture->h);
+    const float left = SDL_floorf(corner.x) + view.left / scale;
+    const float top = SDL_floorf(corner.y) + view.top / scale;
+    const float zoom = view.zoom / scale;
+
+    ImDrawList *list = ImGui_GetWindowDrawList();
     const int size = 4;
-    for (int y = 0; y < height; y += size) {
-        for (int x = 0; x < width; x += size) {
-            const int grey = (x + y) / size % 2 == 0 ? brightness : brightness + 16;
-            const SDL_FRect square = {
-                (float)(view.left + x * view.zoom), (float)(view.top + y * view.zoom),
-                (float)(SDL_min(size, width - x) * view.zoom), (float)(SDL_min(size, height - y) * view.zoom),
-            };
-            SDL_SetRenderDrawColor(renderer, (Uint8)grey, (Uint8)grey, (Uint8)grey, 255);
-            SDL_RenderFillRect(renderer, &square);
+    for (int y = 0; y < picture->h; y += size) {
+        for (int x = 0; x < picture->w; x += size) {
+            const ImU32 grey = (ImU32)(app->brightness + ((x + y) / size % 2 == 0 ? 0 : 16));
+            const ImVec2 end = {left + SDL_min(x + size, picture->w) * zoom, top + SDL_min(y + size, picture->h) * zoom};
+            ImDrawList_AddRectFilled(list, (ImVec2){left + x * zoom, top + y * zoom}, end, 0xFF000000u | grey * 0x010101u);
         }
     }
+    const ImTextureRef texture = {._TexID = (ImTextureID)(uintptr_t)picture};
+    const ImVec2 end = {left + picture->w * zoom, top + picture->h * zoom};
+    // Dear ImGui smooths all pictures, unless we switch that off around ours.
+    const ImGuiPlatformIO *platform = ImGui_GetPlatformIO();
+    ImDrawList_AddCallback(list, platform->DrawCallback_SetSamplerNearest);
+    ImDrawList_AddImage(list, texture, (ImVec2){left, top}, end);
+    ImDrawList_AddCallback(list, platform->DrawCallback_SetSamplerLinear);
+    // Moves on to the space below the picture.
+    ImGui_Dummy((ImVec2){width, height});
 }
 
-// Returns the panel's width, so that the picture can stay out of its way.
-static int show_panel(App *app)
+static void show_panel(App *app, float width)
 {
     const ImVec2 window = ImGui_GetIO()->DisplaySize;
-    const float width = SDL_min(ImGui_GetFontSize() * 20, window.x / 2);
     ImGui_SetNextWindowPos((ImVec2){window.x - width, 0}, ImGuiCond_Always);
     ImGui_SetNextWindowSize((ImVec2){width, window.y}, ImGuiCond_Always);
     ImGui_Begin("Sword", NULL, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
+    show_picture(app);
     if (ImGui_Button("Open...")) {
         open_ask(app->window);
     }
+    ImGui_SameLine();
+    if (ImGui_Button("Reset everything")) {
+        reset(app);
+    }
+    // Only the settings scroll, so that the picture is always visible.
+    ImGui_BeginChild("Settings", (ImVec2){0, 0}, 0, 0);
     // Leaves the same room for names everywhere, so that the sliders line up.
     ImGui_PushItemWidth(ImGui_GetFontSize() * -6);
     if (show_settings(&app->graph)) {
@@ -149,33 +170,22 @@ static int show_panel(App *app)
     ImGui_SeparatorText("View");
     ImGui_SliderIntEx("Background", &app->brightness, 0, 239, "%d", ImGuiSliderFlags_AlwaysClamp);
     ImGui_PopItemWidth();
-    if (ImGui_Button("Reset everything")) {
-        reset(app);
-    }
+    ImGui_EndChild();
     ImGui_End();
-    return (int)(width * ImGui_GetIO()->DisplayFramebufferScale.x);
 }
 
 static void draw(App *app)
 {
     interface_begin();
-    const int panel = show_panel(app);
-    SDL_Renderer *renderer = app->renderer;
-    SDL_Texture *picture = app->picture;
+    const float width = ImGui_GetIO()->DisplaySize.x;
+    const float panel = SDL_min(ImGui_GetFontSize() * 20, width / 2);
+    show_nodes(&app->graph, width - panel);
+    show_panel(app, panel);
 
-    SDL_SetRenderDrawColor(renderer, 38, 38, 46, 255);
-    SDL_RenderClear(renderer);
-
-    int width = 0, height = 0;
-    SDL_GetCurrentRenderOutputSize(renderer, &width, &height);
-    const View view = view_fit(width - panel, height, picture->w, picture->h);
-    draw_checkerboard(renderer, view, picture->w, picture->h, app->brightness);
-    const SDL_FRect area = {
-        (float)view.left, (float)view.top, (float)(picture->w * view.zoom), (float)(picture->h * view.zoom),
-    };
-    SDL_RenderTexture(renderer, picture, NULL, &area);
-    interface_draw(renderer);
-    SDL_RenderPresent(renderer);
+    SDL_SetRenderDrawColor(app->renderer, 26, 26, 32, 255);
+    SDL_RenderClear(app->renderer);
+    interface_draw(app->renderer);
+    SDL_RenderPresent(app->renderer);
 }
 
 int main(int argc, char **argv)
