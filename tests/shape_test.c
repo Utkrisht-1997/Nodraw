@@ -49,5 +49,12 @@ int main(void)
         shape_add(&sword, (Point){0, 0});
     }
     check(!shape_add(&sword, (Point){0, 0}), "a full shape refuses more points");
+
+    // Walking right at these heights goes exactly through corners.
+    const Shape diamond = {{{5, 0}, {10, 5}, {5, 10}, {0, 5}}, 4};
+    check(!shape_contains(&diamond, (Point){-2, 5}), "outside, passing through two corners");
+    check(shape_contains(&diamond, (Point){3, 5}), "inside, passing through one corner");
+    check(!shape_contains(&diamond, (Point){0, 0}), "outside, touching the top corner");
+    check(!shape_contains(&diamond, (Point){0, 10}), "outside, touching the bottom corner");
     return failures == 0 ? 0 : 1;
 }
