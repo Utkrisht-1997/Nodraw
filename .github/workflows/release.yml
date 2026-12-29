@@ -22,7 +22,7 @@ jobs:
         run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
       - name: Package
         run: |
-          $version = (build/Release/nodraw.exe) -replace '^Nodraw ', ''
+          $version = @(build/Release/nodraw.exe)[0] -replace '^Nodraw ', ''
           $zip = "nodraw-$version-windows.zip"
           Compress-Archive build/Release/nodraw.exe, LICENSE, README.md $zip
           "VERSION=$version", "ZIP=$zip" >> $env:GITHUB_ENV

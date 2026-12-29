@@ -1,0 +1,18 @@
+# A simple sword. Change a number, save the file and make the picture again.
+# Anything after a # is only a note for people.
+
+# The parts. Sizes are in pixels.
+blade  = Blade length 26 width 5 tip_length 4 taper 0.1
+guard  = Guard width 11 thickness 2
+handle = Handle length 8 width 3
+pommel = Pommel size 5
+
+# Put the parts together and turn the sword.
+sword  = Assemble blade guard handle pommel
+turned = Rotate sword degrees 45
+
+# Turn it into a picture. Palette choice 1 has fire colors.
+shaded   = Shade turned canvas 32
+colors   = Palette choice 0
+picture  = Color shaded colors
+finished = Outline picture

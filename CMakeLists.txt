@@ -51,7 +51,16 @@ endif()
 enable_testing()
 add_test(NAME prints_version COMMAND nodraw)
 set_tests_properties(prints_version PROPERTIES
-  PASS_REGULAR_EXPRESSION "^Nodraw ${NODRAW_VERSION}\n$")
+  PASS_REGULAR_EXPRESSION "^Nodraw ${NODRAW_VERSION}\n")
+
+add_test(NAME makes_sword COMMAND nodraw ${CMAKE_SOURCE_DIR}/examples/sword.txt ${CMAKE_BINARY_DIR}/sword.png)
+add_test(NAME reports_mistake COMMAND nodraw ${CMAKE_SOURCE_DIR}/tests/mistake.txt mistake.png)
+set_tests_properties(reports_mistake PROPERTIES
+  PASS_REGULAR_EXPRESSION "mistake.txt, line 2: there is no kind of node called \"Gaurd\"")
+add_test(NAME reports_missing_file COMMAND nodraw missing.txt missing.png)
+set_tests_properties(reports_missing_file PROPERTIES PASS_REGULAR_EXPRESSION "missing.txt can't be opened")
+add_test(NAME refuses_other_ending COMMAND nodraw missing.txt sword.txt)
+set_tests_properties(refuses_other_ending PROPERTIES PASS_REGULAR_EXPRESSION "must end in .png")
 
 add_executable(image_test tests/image_test.c)
 target_link_libraries(image_test PRIVATE engine)
