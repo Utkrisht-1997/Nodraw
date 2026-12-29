@@ -47,6 +47,8 @@ program, without outside help.
 - Node editor: add, connect, group, undo and redo
 - Live preview, both zoomed in and at actual size
 - Paint node: draw by hand, or import a PNG, and use it like any other node
+- Manual shading: a shade brush paints "one step darker" or "one step lighter", so
+  the shading survives a palette change; a colour brush paints exact colours
 - Variations: change the seed and see a grid of results
 - Save and open projects; export PNG
 - Starter graphs, so nobody begins with an empty canvas
@@ -136,7 +138,7 @@ C does not catch memory mistakes, and the owner is new to it. From day one:
 | M0 | Paper test | The sword graph is designed; judging it moves to M1 and M2 |
 | M1 | Engine proof | A sword graph written in a file produces a good PNG |
 | M2 | Interface proof | Nodes can be connected on screen with a live preview |
-| M3 | Usable tool | Save, undo, paint node and export all work |
+| M3 | Usable tool | Save, undo, paint node, manual shading and export all work |
 | M4 | First release | Starter graphs and variations work; new users pass the 30-minute test |
 
 M2 starts with a **shape playground**: drag a shape's corners with the mouse, watch
@@ -171,3 +173,5 @@ sword, the interface doesn't matter.
 | 2026-12-29 | Claude writes, owner reviews | The project is also for learning C |
 | 2026-12-29 | Every line we write is reviewed before merging | Owner would rather have delays than unreviewed code |
 | 2026-12-29 | Plan around 2 hours a week | Owner's available time; first release in roughly 2 to 3 years |
+| 2026-12-29 | Go ahead with the node system | Our simple swords hold up next to hand-made ones (M1, session 13) |
+| 2026-12-29 | Shading and colouring are separate nodes | Leaves room for manual shading between them |
