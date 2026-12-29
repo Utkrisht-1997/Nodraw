@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "graph.h"
 
-#include <stddef.h>
+#include <stdio.h>
 
 static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_BLADE] = {"Blade", VALUE_PART, 0, {0},
@@ -73,6 +73,42 @@ bool graph_connect(Graph *graph, int from, int to, int input)
     int order[GRAPH_MAX_NODES];
     if (!graph_order(graph, order)) {
         *connection = previous;
+        return false;
+    }
+    return true;
+}
+
+bool graph_can_connect(const Graph *graph, int from, int to, int input, char *reason, size_t size)
+{
+    static const char *const types[] = {
+        [VALUE_PART] = "a part",
+        [VALUE_OBJECT] = "an object",
+        [VALUE_SHADED] = "a shaded object",
+        [VALUE_PALETTE] = "a palette",
+        [VALUE_IMAGE] = "an image",
+    };
+    snprintf(reason, size, "%s", "");
+    if (!has_node(graph, from) || !has_node(graph, to)) {
+        return false;
+    }
+    const NodeInfo *source = node_info(graph->nodes[from].kind);
+    const NodeInfo *target = node_info(graph->nodes[to].kind);
+    if (input < 0 || input >= target->input_count) {
+        return false;
+    }
+    if (source->output != target->inputs[input]) {
+        snprintf(reason, size, "%s needs %s here, but %s makes %s.", target->name, types[target->inputs[input]],
+            source->name, types[source->output]);
+        return false;
+    }
+    if (from == to) {
+        snprintf(reason, size, "%s can't use its own result.", target->name);
+        return false;
+    }
+    Graph copy = *graph;
+    if (!graph_connect(&copy, from, to, input)) {
+        snprintf(reason, size, "This would make a loop, because that %s already uses the result of this %s.",
+            source->name, target->name);
         return false;
     }
     return true;

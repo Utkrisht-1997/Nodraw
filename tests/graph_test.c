@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <string.h>
 
 static int failures = 0;
 
@@ -157,11 +158,39 @@ static void check_settings(void)
     check(!graph_set(&graph, NO_NODE, 0, 11) && !graph_set(&graph, 2, 0, 11), "so is a node that doesn't exist");
 }
 
+static void check_reason(const Graph *graph, int from, int to, int input, const char *expected)
+{
+    char reason[160] = "old text";
+    const bool possible = graph_can_connect(graph, from, to, input, reason, sizeof(reason));
+    printf("\"%s\" ", reason);
+    check(!possible && strcmp(reason, expected) == 0, "is the reason");
+}
+
+static void check_reasons(void)
+{
+    Graph graph = {0};
+    const int guard = graph_add(&graph, NODE_GUARD), color = graph_add(&graph, NODE_COLOR);
+    const int first = graph_add(&graph, NODE_ROTATE), second = graph_add(&graph, NODE_ROTATE);
+    char reason[160] = "old text";
+    check(graph_can_connect(&graph, first, second, 0, reason, sizeof(reason)) && reason[0] == '\0',
+        "a possible connection needs no reason");
+    check(graph.nodes[second].inputs[0] == NO_NODE, "asking connects nothing");
+
+    graph_connect(&graph, first, second, 0);
+    check_reason(&graph, guard, color, 1, "Color needs a palette here, but Guard makes a part.");
+    check_reason(&graph, first, first, 0, "Rotate can't use its own result.");
+    check_reason(&graph, second, first, 0,
+        "This would make a loop, because that Rotate already uses the result of this Rotate.");
+    check_reason(&graph, NO_NODE, first, 0, "");
+    check_reason(&graph, guard, guard, 0, "");
+}
+
 int main(void)
 {
     check_connections();
     check_order();
     check_settings();
+    check_reasons();
 
     const char *types[] = {"part", "object", "shaded object", "palette", "image"};
     bool all_named = true;

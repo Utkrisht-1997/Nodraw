@@ -151,13 +151,6 @@ static int find_dot(const Editor *editor, const Graph *graph, Point mouse, int *
     return found;
 }
 
-// Tries it on a copy, so that the rules are only in one place: graph_connect.
-static bool can_connect(const Graph *graph, int from, int to, int input)
-{
-    Graph copy = *graph;
-    return graph_connect(&copy, from, to, input);
-}
-
 // Draws a new connection with the mouse. Returns true if one was made.
 static bool connect_nodes(Editor *editor, Graph *graph, Point mouse)
 {
@@ -169,8 +162,9 @@ static bool connect_nodes(Editor *editor, Graph *graph, Point mouse)
         return false;
     }
     editor->target = find_dot(editor, graph, mouse, &editor->target_input);
-    const bool fits = can_connect(graph, editor->source, editor->target, editor->target_input);
-    editor->message = editor->target == NO_NODE || fits ? "" : "These two can't be connected.";
+    const bool fits = graph_can_connect(graph, editor->source, editor->target, editor->target_input,
+        editor->reason, sizeof(editor->reason));
+    editor->message = editor->reason;
     if (ImGui_IsMouseDown(ImGuiMouseButton_Left)) {
         return false;
     }
@@ -179,6 +173,24 @@ static bool connect_nodes(Editor *editor, Graph *graph, Point mouse)
     }
     editor->source = NO_NODE;
     return fits;
+}
+
+static void show_ring(ImDrawList *list, ImVec2 dot, float u)
+{
+    ImDrawList_AddCircleEx(list, dot, 8 * u, RGB(255, 255, 255), 0, 2 * u, 0);
+}
+
+// Marks every input the new line fits.
+static void show_fitting_inputs(ImDrawList *list, const Editor *editor, const Graph *graph, float u)
+{
+    char reason[160];
+    for (int i = 0; i < graph->count; i++) {
+        for (int j = 0; j < node_info(graph->nodes[i].kind)->input_count; j++) {
+            if (graph_can_connect(graph, editor->source, i, j, reason, sizeof(reason))) {
+                show_ring(list, input_dot(box_corner(editor, i, u), j, u), u);
+            }
+        }
+    }
 }
 
 static void show_new_line(ImDrawList *list, const Editor *editor, const Graph *graph, ImVec2 mouse, float u)
@@ -293,7 +305,13 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
     }
     ImGui_PopFont();
     if (editor->source != NO_NODE) {
+        show_fitting_inputs(list, editor, graph, u);
         show_new_line(list, editor, graph, (ImVec2){inside.x * normal, inside.y * normal}, u);
+    } else if (ImGui_IsWindowHovered(0) && editor->dragged == NO_NODE) {
+        const int output = find_dot(editor, graph, under_mouse(editor, inside), NULL);
+        if (output != NO_NODE) {
+            show_ring(list, output_dot(box_corner(editor, output, u), u), u);
+        }
     }
     ImDrawList_AddText(list, (ImVec2){12 * normal, height - 54 * normal}, RGB(255, 140, 120), editor->message);
     ImDrawList_AddText(list, (ImVec2){12 * normal, height - 28 * normal}, RGB(120, 120, 135),

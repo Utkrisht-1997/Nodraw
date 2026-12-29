@@ -23,6 +23,7 @@ typedef struct {
     int source, target, target_input;
     // Why the last connection was refused, or empty.
     const char *message;
+    char reason[160];
 } Editor;
 
 // Puts all nodes back in their columns. Needed whenever the graph is replaced.

@@ -3,6 +3,7 @@
 #define NODRAW_GRAPH_H
 
 #include <stdbool.h>
+#include <stddef.h>
 
 #define GRAPH_MAX_NODES 256
 #define NODE_MAX_INPUTS 4
@@ -70,6 +71,10 @@ bool graph_set(Graph *graph, int index, int setting, double value);
 // Replaces any earlier connection. Returns false, changing nothing, if the two
 // don't fit together or the connection would make a loop.
 bool graph_connect(Graph *graph, int from, int to, int input);
+
+// Tells whether graph_connect would work, without changing anything. If not, reason
+// says why in words for the user. It is empty if there is no such node or input.
+bool graph_can_connect(const Graph *graph, int from, int to, int input, char *reason, size_t size);
 
 // Fills order with the index of every node, each one after the nodes it needs.
 // Returns false if there is a loop.
