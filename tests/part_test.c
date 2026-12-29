@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "draw.h"
 #include "part.h"
 #include "png.h"
 #include "sword.h"
@@ -22,35 +21,65 @@ static bool has_color(const Image *image, int x, int y, Color expected)
     return memcmp(&actual, &expected, sizeof(Color)) == 0;
 }
 
+static void check_box(void)
+{
+    ShadedImage shaded;
+    Image image;
+    if (!shaded_create(&shaded, 14, 24) || !image_create(&image, 14, 24)) {
+        failures++;
+        shaded_free(&shaded);
+        return;
+    }
+    const Shape box = {{{2, 2}, {12, 2}, {12, 22}, {2, 22}}, 4};
+    const Part part = {box, {SURFACE_RIDGE, 0}, MATERIAL_GOLD};
+    part_shade(&shaded, &part, TOP_LEFT);
+
+    shaded_color(&shaded, &PALETTE_CLASSIC, &image);
+    check(has_color(&image, 3, 12, (Color){255, 232, 140, 255}), "the lit side is bright gold");
+    check(has_color(&image, 10, 12, (Color){122, 66, 36, 255}), "the other side is dark gold");
+    check(has_color(&image, 1, 12, (Color){0}), "pixels outside are not changed");
+
+    // This is what a shade brush will do: change the step, not the colour.
+    shaded.pixels[12 * shaded.width + 3].step = 0;
+    shaded_color(&shaded, &PALETTE_CLASSIC, &image);
+    check(has_color(&image, 3, 12, (Color){122, 66, 36, 255}), "a pixel can be shaded by hand");
+    shaded_color(&shaded, &PALETTE_FIRE, &image);
+    check(has_color(&image, 3, 12, (Color){36, 30, 44, 255}), "it stays dark with another palette");
+    check(has_color(&image, 3, 13, (Color){146, 138, 156, 255}), "the pixel below it stays bright");
+
+    shaded_free(&shaded);
+    image_free(&image);
+}
+
 static void draw_sword(Image *image, Sword sword, double x, const Palette *palette)
 {
+    ShadedImage shaded;
+    if (!shaded_create(&shaded, image->width, image->height)) {
+        failures++;
+        return;
+    }
     Part parts[SWORD_PARTS];
     sword_parts(sword, parts);
     for (int i = 0; i < SWORD_PARTS; i++) {
         const Shape turned = shape_rotate(parts[i].shape, (Point){0, 0}, 45);
         parts[i].shape = shape_move(turned, x, 16);
-        part_draw(image, &parts[i], TOP_LEFT, palette);
+        part_shade(&shaded, &parts[i], TOP_LEFT);
     }
+    shaded_color(&shaded, palette, image);
+    shaded_free(&shaded);
 }
 
 int main(void)
 {
+    ShadedImage wrong;
+    check(!shaded_create(&wrong, 0, 8) && !shaded_create(&wrong, 8, IMAGE_MAX_SIZE + 1), "wrong sizes are refused");
+    check_box();
+
     const int scale = 8;
     Image small, large;
     if (!image_create(&small, 128, 32) || !image_create(&large, 128 * scale, 32 * scale)) {
         return 1;
     }
-
-    const Shape box = {{{2, 2}, {12, 2}, {12, 22}, {2, 22}}, 4};
-    Part part = {box, {SURFACE_RIDGE, 0}, MATERIAL_GOLD};
-    part_draw(&small, &part, TOP_LEFT, &PALETTE_CLASSIC);
-    check(has_color(&small, 3, 12, (Color){255, 232, 140, 255}), "the lit side is bright gold");
-    check(has_color(&small, 10, 12, (Color){122, 66, 36, 255}), "the other side is dark gold");
-    check(has_color(&small, 1, 12, (Color){0}), "pixels outside are not changed");
-    part.material = MATERIAL_STEEL;
-    part_draw(&small, &part, TOP_LEFT, &PALETTE_FIRE);
-    check(has_color(&small, 3, 12, (Color){255, 226, 120, 255}), "another palette changes the colour");
-    draw_shape(&small, &box, (Color){0});
 
     const Sword sword = {{26, 5, 4, 0.1}, {11, 2}, {8, 3}, {5}};
     const Sword broadsword = {{24, 9, 6, 0.2}, {17, 3}, {8, 3}, {5}};

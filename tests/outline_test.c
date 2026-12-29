@@ -82,9 +82,16 @@ static bool draw_sword(Image *image, Sword sword, const Palette *palette, bool o
     Part parts[SWORD_PARTS];
     sword_parts(sword, parts);
     sword_place(parts, (Point){16, 16}, 45);
-    for (int i = 0; i < SWORD_PARTS; i++) {
-        part_draw(image, &parts[i], (Light){-1, -1, 1}, palette);
+
+    ShadedImage shaded;
+    if (!shaded_create(&shaded, image->width, image->height)) {
+        return false;
     }
+    for (int i = 0; i < SWORD_PARTS; i++) {
+        part_shade(&shaded, &parts[i], (Light){-1, -1, 1});
+    }
+    shaded_color(&shaded, palette, image);
+    shaded_free(&shaded);
     return !outlined || (loose_pixels_remove(image) && outline_add(image, DARK));
 }
 
