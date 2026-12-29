@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#ifndef NODRAW_RUN_H
+#define NODRAW_RUN_H
+
+#include "graph.h"
+#include "image.h"
+
+// Runs one node, after every node it needs, and gives its image. Returns false
+// if it doesn't make an image, a needed input is empty, or memory runs out.
+// The caller must free the image with image_free.
+bool graph_run(const Graph *graph, int index, Image *image);
+
+#endif
