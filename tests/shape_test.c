@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "shape.h"
+
+#include <stdio.h>
+
+static int failures = 0;
+
+static void check(bool passed, const char *description)
+{
+    printf("%s: %s\n", passed ? "ok" : "FAILED", description);
+    failures += !passed;
+}
+
+// Clockwise from the tip: right side going down, then left side going up.
+static const Point sword_corners[] = {
+    {6.5, 0},
+    {9, 3}, {9, 10}, {11, 10}, {11, 12}, {8, 12}, {8, 16},
+    {5, 16}, {5, 12}, {2, 12}, {2, 10}, {4, 10}, {4, 3},
+};
+
+int main(void)
+{
+    Shape sword = {0};
+    check(!shape_contains(&sword, (Point){0, 0}), "an empty shape contains nothing");
+
+    for (size_t i = 0; i < sizeof(sword_corners) / sizeof(sword_corners[0]); i++) {
+        shape_add(&sword, sword_corners[i]);
+    }
+    check(shape_contains(&sword, (Point){6.5, 5}), "the middle of the blade is inside");
+    check(shape_contains(&sword, (Point){3, 11}), "the end of the guard is inside");
+    check(!shape_contains(&sword, (Point){3, 5}), "left of the blade is outside");
+    check(!shape_contains(&sword, (Point){10, 14}), "right of the handle is outside");
+    check(!shape_contains(&sword, (Point){6.5, -1}), "above the tip is outside");
+    check(shape_contains(&sword, (Point){7.7, 1.5}), "just inside the sloped tip");
+    check(!shape_contains(&sword, (Point){7.8, 1.5}), "just outside the sloped tip");
+
+    printf("\n");
+    for (int y = 0; y < 16; y++) {
+        for (int x = 0; x < 13; x++) {
+            // The middle of the pixel decides for the whole pixel.
+            const Point middle = {x + 0.5, y + 0.5};
+            printf("%c ", shape_contains(&sword, middle) ? '#' : '.');
+        }
+        printf("\n");
+    }
+    printf("\n");
+
+    while (sword.count < SHAPE_MAX_POINTS) {
+        shape_add(&sword, (Point){0, 0});
+    }
+    check(!shape_add(&sword, (Point){0, 0}), "a full shape refuses more points");
+    return failures == 0 ? 0 : 1;
+}

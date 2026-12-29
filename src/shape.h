@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#ifndef NODRAW_SHAPE_H
+#define NODRAW_SHAPE_H
+
+#include "point.h"
+
+#include <stdbool.h>
+
+#define SHAPE_MAX_POINTS 64
+
+// Corners in order around the outline. The last one connects back to the first.
+typedef struct {
+    Point points[SHAPE_MAX_POINTS];
+    int count;
+} Shape;
+
+// Returns false if the shape is full.
+bool shape_add(Shape *shape, Point point);
+
+bool shape_contains(const Shape *shape, Point point);
+
+#endif
