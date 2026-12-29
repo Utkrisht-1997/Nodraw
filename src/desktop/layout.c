@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "layout.h"
+
+#define MARGIN 24
+#define COLUMN_GAP 38
+#define ROW_GAP 32
+
+double box_height(NodeKind kind)
+{
+    // Even a node without inputs gets some space below its title.
+    return TITLE_HEIGHT + node_info(kind)->input_count * ROW_HEIGHT + 10;
+}
+
+static int larger(int a, int b)
+{
+    return a > b ? a : b;
+}
+
+// Returns the number of columns.
+static int find_columns(const Graph *graph, int columns[GRAPH_MAX_NODES])
+{
+    int order[GRAPH_MAX_NODES];
+    if (!graph_order(graph, order)) {
+        return 0;
+    }
+    int count = 0;
+    for (int i = 0; i < graph->count; i++) {
+        const Node *node = &graph->nodes[order[i]];
+        columns[order[i]] = 0;
+        for (int j = 0; j < node_info(node->kind)->input_count; j++) {
+            if (node->inputs[j] != NO_NODE) {
+                columns[order[i]] = larger(columns[order[i]], columns[node->inputs[j]] + 1);
+            }
+        }
+        count = larger(count, columns[order[i]] + 1);
+    }
+
+    // Moves nodes right, next to the first node that uses them. A palette would
+    // otherwise be at the far left. Backwards, so that users are placed first.
+    int limits[GRAPH_MAX_NODES];
+    for (int i = 0; i < graph->count; i++) {
+        limits[i] = count;
+    }
+    for (int i = graph->count - 1; i >= 0; i--) {
+        const int index = order[i];
+        if (limits[index] < count) {
+            columns[index] = limits[index];
+        }
+        for (int j = 0; j < NODE_MAX_INPUTS; j++) {
+            const int input = graph->nodes[index].inputs[j];
+            if (input != NO_NODE && columns[index] - 1 < limits[input]) {
+                limits[input] = columns[index] - 1;
+            }
+        }
+    }
+    return count;
+}
+
+Point layout_nodes(const Graph *graph, Point places[GRAPH_MAX_NODES])
+{
+    int columns[GRAPH_MAX_NODES] = {0};
+    double heights[GRAPH_MAX_NODES] = {0};
+    const int count = find_columns(graph, columns);
+    double tallest = 0;
+    for (int i = 0; i < graph->count; i++) {
+        double *height = &heights[columns[i]];
+        places[i].x = MARGIN + columns[i] * (BOX_WIDTH + COLUMN_GAP);
+        places[i].y = *height;
+        *height += box_height(graph->nodes[i].kind) + ROW_GAP;
+        tallest = *height > tallest ? *height : tallest;
+    }
+    // Puts the middle of every column at the same height.
+    for (int i = 0; i < graph->count; i++) {
+        places[i].y += MARGIN + (tallest - heights[columns[i]]) / 2;
+    }
+    return (Point){2 * MARGIN + count * (BOX_WIDTH + COLUMN_GAP) - COLUMN_GAP, 2 * MARGIN + tallest - ROW_GAP};
+}
