@@ -61,7 +61,7 @@ endforeach()
 FetchContent_MakeAvailable(SDL3)
 
 # WIN32 means that no console window opens next to ours.
-add_executable(nodraw-desktop WIN32 src/desktop/main.c)
+add_executable(nodraw-desktop WIN32 src/desktop/main.c src/desktop/view.c)
 target_link_libraries(nodraw-desktop PRIVATE engine SDL3::SDL3-static)
 target_compile_definitions(nodraw-desktop PRIVATE NODRAW_VERSION="${NODRAW_VERSION}")
 
@@ -156,3 +156,8 @@ add_test(NAME read COMMAND read_test)
 add_executable(seed_test tests/seed_test.c)
 target_link_libraries(seed_test PRIVATE engine)
 add_test(NAME seed COMMAND seed_test)
+
+add_executable(view_test tests/view_test.c src/desktop/view.c)
+target_include_directories(view_test PRIVATE src/desktop)
+target_link_libraries(view_test PRIVATE options)
+add_test(NAME view COMMAND view_test)
