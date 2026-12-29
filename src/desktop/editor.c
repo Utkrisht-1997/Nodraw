@@ -23,23 +23,18 @@ static const char *const input_names[NODE_KIND_COUNT][NODE_MAX_INPUTS] = {
     [NODE_OUTLINE] = {"Image"},
 };
 
-// All sizes are for a text size of 16 and grow with it.
-static float unit(void)
+// Here and below, u is how many pixels of the screen one unit is.
+static void show_dot(ImDrawList *list, float x, float y, float u, ValueType type)
 {
-    return ImGui_GetFontSize() / 16;
+    ImDrawList_AddCircleFilled(list, (ImVec2){x, y}, 5 * u, type_colors[type], 0);
 }
 
-static void show_dot(ImDrawList *list, float x, float y, ValueType type)
-{
-    ImDrawList_AddCircleFilled(list, (ImVec2){x, y}, 5 * unit(), type_colors[type], 0);
-}
-
-static void show_box(ImDrawList *list, NodeKind kind, float x, float y, bool highlighted)
+static void show_box(ImDrawList *list, NodeKind kind, float x, float y, float u, bool highlighted)
 {
     const NodeInfo *info = node_info(kind);
-    const float u = unit(), round = 6 * u, text_top = 6 * u;
-    const float right = x + BOX_WIDTH * u, title_bottom = y + TITLE_HEIGHT * u;
-    const float bottom = y + (float)box_height(kind) * u;
+    const float round = 6 * u, text_top = 6 * u;
+    const float right = SDL_roundf(x + BOX_WIDTH * u), title_bottom = SDL_roundf(y + TITLE_HEIGHT * u);
+    const float bottom = SDL_roundf(y + (float)box_height(kind) * u);
 
     const ImVec2 corner = {x, y};
     ImDrawList_AddRectFilledEx(list, corner, (ImVec2){right, bottom}, RGB(41, 41, 51), round, 0);
@@ -48,12 +43,12 @@ static void show_box(ImDrawList *list, NodeKind kind, float x, float y, bool hig
     ImDrawList_AddRectEx(list, corner, (ImVec2){right, bottom}, highlighted ? RGB(150, 170, 220) : RGB(72, 72, 86),
         round, 1, 0);
     ImDrawList_AddText(list, (ImVec2){x + 10 * u, y + text_top}, RGB(240, 240, 245), info->name);
-    show_dot(list, right, y + TITLE_HEIGHT * u / 2, info->output);
+    show_dot(list, right, y + TITLE_HEIGHT * u / 2, u, info->output);
 
     for (int i = 0; i < info->input_count; i++) {
         const float top = title_bottom + (i * ROW_HEIGHT + 5) * u;
         ImDrawList_AddText(list, (ImVec2){x + 12 * u, top + 4 * u}, RGB(200, 200, 210), input_names[kind][i]);
-        show_dot(list, x, top + ROW_HEIGHT * u / 2, info->inputs[i]);
+        show_dot(list, x, top + ROW_HEIGHT * u / 2, u, info->inputs[i]);
     }
 }
 
@@ -78,27 +73,75 @@ static int find_node(const Editor *editor, const Graph *graph, Point mouse)
     return NO_NODE;
 }
 
-// Returns the node to highlight, or NO_NODE.
-static int drag_nodes(Editor *editor, const Graph *graph, Point mouse)
+// Moves the camera so that all nodes are visible, wherever they were dragged to.
+static void fit_camera(Editor *editor, const Graph *graph, float width, float height)
 {
+    Point low = {0, 0}, high = {1, 1};
+    for (int i = 0; i < graph->count; i++) {
+        const Point corner = editor->places[i];
+        const double bottom = corner.y + box_height(graph->nodes[i].kind);
+        low.x = i == 0 ? corner.x : SDL_min(low.x, corner.x);
+        low.y = i == 0 ? corner.y : SDL_min(low.y, corner.y);
+        high.x = i == 0 ? corner.x + BOX_WIDTH : SDL_max(high.x, corner.x + BOX_WIDTH);
+        high.y = i == 0 ? bottom : SDL_max(high.y, bottom);
+    }
+    const double margin = 24;
+    editor->camera = camera_fit(low.x - margin, low.y - margin, high.x - low.x + 2 * margin,
+        high.y - low.y + 2 * margin, width, height);
+}
+
+static Point under_mouse(const Editor *editor, ImVec2 mouse)
+{
+    const Camera camera = editor->camera;
+    return (Point){camera.left + mouse.x / camera.zoom, camera.top + mouse.y / camera.zoom};
+}
+
+// Returns the node to highlight, or NO_NODE.
+static int handle_mouse(Editor *editor, const Graph *graph, ImVec2 mouse)
+{
+    const bool hovered = ImGui_IsWindowHovered(0);
+    const float wheel = ImGui_GetIO()->MouseWheel;
+    if (hovered && wheel != 0) {
+        editor->camera = camera_zoom(editor->camera, mouse.x, mouse.y, SDL_pow(1.15, wheel));
+        editor->fitted = false;
+    }
     if (!ImGui_IsMouseDown(ImGuiMouseButton_Left)) {
         editor->dragged = NO_NODE;
+        editor->panning = false;
     }
+    const Point point = under_mouse(editor, mouse);
     if (editor->dragged != NO_NODE) {
-        editor->places[editor->dragged] = (Point){mouse.x - editor->grip.x, mouse.y - editor->grip.y};
+        editor->places[editor->dragged] = (Point){point.x - editor->grip.x, point.y - editor->grip.y};
         return editor->dragged;
     }
-    const int node = ImGui_IsWindowHovered(0) ? find_node(editor, graph, mouse) : NO_NODE;
-    if (node != NO_NODE && ImGui_IsMouseClicked(ImGuiMouseButton_Left)) {
-        editor->dragged = editor->front = node;
-        editor->grip = (Point){mouse.x - editor->places[node].x, mouse.y - editor->places[node].y};
+    if (editor->panning) {
+        // A click without moving changes nothing.
+        editor->fitted = editor->fitted && point.x == editor->grip.x && point.y == editor->grip.y;
+        editor->camera.left += editor->grip.x - point.x;
+        editor->camera.top += editor->grip.y - point.y;
+        return NO_NODE;
+    }
+    const int node = hovered ? find_node(editor, graph, point) : NO_NODE;
+    if (hovered && ImGui_IsMouseClicked(ImGuiMouseButton_Left)) {
+        editor->grip = point;
+        if (node == NO_NODE) {
+            // A double click on the background shows all nodes again.
+            editor->fitted = editor->fitted || ImGui_IsMouseDoubleClicked(ImGuiMouseButton_Left);
+            editor->panning = !ImGui_IsMouseDoubleClicked(ImGuiMouseButton_Left);
+        } else {
+            editor->fitted = false;
+            editor->dragged = editor->front = node;
+            editor->grip = (Point){point.x - editor->places[node].x, point.y - editor->places[node].y};
+        }
     }
     return node;
 }
 
 void editor_arrange(Editor *editor, const Graph *graph)
 {
-    editor->size = layout_nodes(graph, editor->places);
+    layout_nodes(graph, editor->places);
+    editor->fitted = true;
+    editor->panning = false;
     editor->dragged = NO_NODE;
     editor->front = NO_NODE;
 }
@@ -109,29 +152,32 @@ void show_nodes(Editor *editor, const Graph *graph, float width)
     ImGui_SetNextWindowPos((ImVec2){0, 0}, ImGuiCond_Always);
     ImGui_SetNextWindowSize((ImVec2){width, height}, ImGuiCond_Always);
     ImGui_Begin("Nodes", NULL, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground);
-    // Smaller text makes everything smaller, until all nodes fit.
-    const float normal = unit();
-    const float across = width / ((float)editor->size.x * normal);
-    const float down = height / ((float)editor->size.y * normal);
-    const float fit = SDL_min(SDL_min(across, down), 1);
-    // Text sizes are rounded to whole pixels. Up would be too large.
-    ImGui_PushFontFloat(NULL, SDL_floorf(16 * normal * fit) / normal);
-
-    const float u = unit();
-    const float top = (height - (float)editor->size.y * u) / 2;
+    const float normal = ImGui_GetFontSize() / 16;
+    if (editor->fitted) {
+        fit_camera(editor, graph, width / normal, height / normal);
+    }
     // Keeping the mouse inside means that no box can get lost outside.
     const ImVec2 mouse = ImGui_GetIO()->MousePos;
-    const Point inside = {SDL_clamp(mouse.x, 0, width) / u, (SDL_clamp(mouse.y, 0, height) - top) / u};
-    const int highlighted = drag_nodes(editor, graph, inside);
+    const ImVec2 inside = {SDL_clamp(mouse.x, 0, width) / normal, SDL_clamp(mouse.y, 0, height) / normal};
+    const int highlighted = handle_mouse(editor, graph, inside);
+
+    const Camera camera = editor->camera;
+    const float u = (float)camera.zoom * normal;
+    ImDrawList *list = ImGui_GetWindowDrawList();
+    ImGui_PushFontFloat(NULL, 16 * (float)camera.zoom);
     for (int i = 0; i <= graph->count; i++) {
         // The one in front comes last instead of in its normal place.
         const int index = i < graph->count ? i : editor->front;
         if (index != NO_NODE && (i == graph->count || i != editor->front)) {
             const Point place = editor->places[index];
-            show_box(ImGui_GetWindowDrawList(), graph->nodes[index].kind, (float)place.x * u, top + (float)place.y * u,
-                index == highlighted);
+            // Whole pixels keep the borders sharp.
+            const float x = SDL_roundf((float)(place.x - camera.left) * u);
+            const float y = SDL_roundf((float)(place.y - camera.top) * u);
+            show_box(list, graph->nodes[index].kind, x, y, u, index == highlighted);
         }
     }
     ImGui_PopFont();
+    ImDrawList_AddText(list, (ImVec2){12 * normal, height - 28 * normal}, RGB(120, 120, 135),
+        "Wheel: zoom    Drag the background: move    Double-click it: show all");
     ImGui_End();
 }
