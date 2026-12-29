@@ -76,7 +76,7 @@ static void show_lines(ImDrawList *list, const Editor *editor, const Graph *grap
     }
 }
 
-static void show_box(ImDrawList *list, NodeKind kind, ImVec2 corner, float u, bool highlighted)
+static void show_box(ImDrawList *list, NodeKind kind, ImVec2 corner, float u, ImU32 border)
 {
     const NodeInfo *info = node_info(kind);
     const float x = corner.x, y = corner.y, round = 6 * u, text_top = 6 * u;
@@ -86,8 +86,7 @@ static void show_box(ImDrawList *list, NodeKind kind, ImVec2 corner, float u, bo
     ImDrawList_AddRectFilledEx(list, corner, (ImVec2){right, bottom}, RGB(41, 41, 51), round, 0);
     ImDrawList_AddRectFilledEx(list, corner, (ImVec2){right, title_bottom}, RGB(58, 74, 110), round,
         ImDrawFlags_RoundCornersTop);
-    ImDrawList_AddRectEx(list, corner, (ImVec2){right, bottom}, highlighted ? RGB(150, 170, 220) : RGB(72, 72, 86),
-        round, 1, 0);
+    ImDrawList_AddRectEx(list, corner, (ImVec2){right, bottom}, border, round, 1, 0);
     ImDrawList_AddText(list, (ImVec2){x + 10 * u, y + text_top}, RGB(240, 240, 245), info->name);
     if (kind != NODE_OUTPUT) {
         show_dot(list, output_dot(corner, u), u, info->output);
@@ -312,6 +311,9 @@ static int handle_mouse(Editor *editor, const Graph *graph, ImVec2 mouse)
         return NO_NODE;
     }
     const int node = hovered ? find_node(editor, graph, point) : NO_NODE;
+    if (hovered && ImGui_IsMouseClicked(ImGuiMouseButton_Left)) {
+        editor->selected = node;
+    }
     if (hovered && ImGui_IsMouseClicked(ImGuiMouseButton_Middle)) {
         editor->panning = true;
         editor->grip = point;
@@ -332,10 +334,57 @@ void editor_arrange(Editor *editor, const Graph *graph)
     editor->panning = false;
     editor->dragged = NO_NODE;
     editor->front = NO_NODE;
+    editor->selected = NO_NODE;
     editor->source = NO_NODE;
     editor->target = NO_NODE;
     editor->message = "";
     editor->reason[0] = '\0';
+}
+
+static bool begin_menu(const char *name)
+{
+    if (!ImGui_BeginPopup(name, 0)) {
+        return false;
+    }
+    if (ImGui_IsKeyPressed(ImGuiKey_Escape)) {
+        ImGui_CloseCurrentPopup();
+    }
+    ImGui_TextDisabled("%s", name);
+    return true;
+}
+
+// Deletes the selected node with the Delete key or the menu of a right click.
+// Returns true if it is gone.
+static bool delete_node(Editor *editor, Graph *graph, Point mouse)
+{
+    const bool busy = editor->source != NO_NODE || editor->dragged != NO_NODE;
+    if (ImGui_IsWindowHovered(0) && ImGui_IsMouseClicked(ImGuiMouseButton_Right) && !busy) {
+        editor->selected = find_node(editor, graph, mouse);
+        if (editor->selected != NO_NODE) {
+            ImGui_OpenPopup("Node", 0);
+        }
+    }
+    // While a number is typed, the key belongs to the text.
+    bool chosen = !busy && !ImGui_GetIO()->WantTextInput && ImGui_IsKeyPressed(ImGuiKey_Delete);
+    if (begin_menu("Node")) {
+        chosen = ImGui_MenuItemEx("Delete", "Del", false, true) || chosen;
+        ImGui_EndPopup();
+    }
+    const int index = editor->selected;
+    if (!chosen || index == NO_NODE) {
+        return false;
+    }
+    editor->reason[0] = '\0';
+    if (graph->nodes[index].kind == NODE_OUTPUT) {
+        editor->message = "Output can't be deleted, because it shows the picture.";
+        return false;
+    }
+    editor->message = "";
+    graph_remove(graph, index);
+    SDL_memmove(&editor->places[index], &editor->places[index + 1], (size_t)(graph->count - index) * sizeof(Point));
+    editor->front = editor->selected = NO_NODE;
+    editor->fitted = false;
+    return true;
 }
 
 // A right click on the background opens a list of all nodes. Returns true if the user
@@ -347,14 +396,10 @@ static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
         editor->menu = mouse;
         ImGui_OpenPopup("Add a node", 0);
     }
-    if (!ImGui_BeginPopup("Add a node", 0)) {
+    if (!begin_menu("Add a node")) {
         return false;
     }
     int added = NO_NODE;
-    ImGui_TextDisabled("Add a node");
-    if (ImGui_IsKeyPressed(ImGuiKey_Escape)) {
-        ImGui_CloseCurrentPopup();
-    }
     for (int kind = 0; kind < NODE_KIND_COUNT; kind++) {
         if (kind == NODE_ASSEMBLE || kind == NODE_SHADE) {
             ImGui_Separator();
@@ -370,7 +415,7 @@ static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
         return false;
     }
     editor->places[added] = editor->menu;
-    editor->front = added;
+    editor->front = editor->selected = added;
     editor->fitted = false;
     return true;
 }
@@ -389,7 +434,11 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
     const ImVec2 mouse = ImGui_GetIO()->MousePos;
     const ImVec2 inside = {SDL_clamp(mouse.x, 0, width) / normal, SDL_clamp(mouse.y, 0, height) / normal};
     bool changed = editor->dragged == NO_NODE && connect_nodes(editor, graph, under_mouse(editor, inside));
-    const int highlighted = editor->source == NO_NODE ? handle_mouse(editor, graph, inside) : NO_NODE;
+    int highlighted = editor->source == NO_NODE ? handle_mouse(editor, graph, inside) : NO_NODE;
+    if (delete_node(editor, graph, under_mouse(editor, inside))) {
+        highlighted = NO_NODE;
+        changed = true;
+    }
 
     changed = show_add_menu(editor, graph, under_mouse(editor, inside)) || changed;
 
@@ -401,7 +450,9 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
         // The one in front comes last instead of in its normal place.
         const int index = i < graph->count ? i : editor->front;
         if (index != NO_NODE && (i == graph->count || i != editor->front)) {
-            show_box(list, graph->nodes[index].kind, box_corner(editor, index, u), u, index == highlighted);
+            const ImU32 normal_border = index == highlighted ? RGB(150, 170, 220) : RGB(72, 72, 86);
+            show_box(list, graph->nodes[index].kind, box_corner(editor, index, u), u,
+                index == editor->selected ? RGB(255, 255, 255) : normal_border);
         }
     }
     ImGui_PopFont();
@@ -413,7 +464,7 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
     }
     show_message(list, editor, graph, (ImVec2){12 * normal, height - 54 * normal}, u);
     ImDrawList_AddText(list, (ImVec2){12 * normal, height - 28 * normal}, RGB(120, 120, 135),
-        "Right-click: add a node    Wheel: zoom    Hold the wheel and drag: move    Double-click: show all");
+        "Right-click: add or delete    Wheel: zoom    Hold the wheel and drag: move    Double-click: show all");
     ImGui_End();
     return changed;
 }

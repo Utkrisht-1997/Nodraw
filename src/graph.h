@@ -74,6 +74,10 @@ bool graph_set(Graph *graph, int index, int setting, double value);
 // don't fit together or the connection would make a loop.
 bool graph_connect(Graph *graph, int from, int to, int input);
 
+// Removes a node. What was connected to its first input takes its place, if that
+// fits. All later nodes move down by one, so their index changes.
+void graph_remove(Graph *graph, int index);
+
 // Returns the Output node. If there is none, it adds one after the last node.
 // Returns NO_NODE if that is not possible, because the last node makes no image.
 int graph_output(Graph *graph);
