@@ -59,6 +59,10 @@ set_tests_properties(reports_mistake PROPERTIES
   PASS_REGULAR_EXPRESSION "mistake.txt, line 2: there is no kind of node called \"Gaurd\"")
 add_test(NAME reports_missing_file COMMAND nodraw missing.txt missing.png)
 set_tests_properties(reports_missing_file PROPERTIES PASS_REGULAR_EXPRESSION "missing.txt can't be opened")
+add_test(NAME refuses_wrong_seed COMMAND nodraw missing.txt sword.png 1.5)
+set_tests_properties(refuses_wrong_seed PROPERTIES PASS_REGULAR_EXPRESSION "The seed must be a whole number")
+add_test(NAME makes_random_sword COMMAND nodraw
+  ${CMAKE_SOURCE_DIR}/examples/random_sword.txt ${CMAKE_BINARY_DIR}/random_sword.png 7)
 add_test(NAME refuses_other_ending COMMAND nodraw missing.txt sword.txt)
 set_tests_properties(refuses_other_ending PROPERTIES PASS_REGULAR_EXPRESSION "must end in .png")
 
