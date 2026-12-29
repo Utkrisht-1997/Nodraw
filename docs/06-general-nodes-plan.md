@@ -17,6 +17,7 @@ simpler nodes. Until now the sword parts were fixed in the code.
 | Where does each one go? | A free position, or attached to another object, plus an offset |
 | What does a node change? | Only the layers that flow through it |
 | Can layers be seen before they are combined? | Yes, with a view of all layers or only the visible ones |
+| Can materials and surfaces be changed? | Yes: more built-in materials, own colours, and own surfaces drawn as a curve |
 | Can layers be saved separately? | Yes, each one as its own picture |
 | What are layers for? | Order and complex shapes now, animating each layer later |
 
@@ -82,13 +83,34 @@ system, they give a layer its look, and **Output draws everything at the end**.
 
 A new graph therefore needs fewer boxes: the parts, Combine, Rotate, Outline and Output.
 
+## Materials and surfaces
+
+Today they are fixed for each sword part. In the new system, a **Material** node gives
+them to the layers that flow through it. A new shape has a default look, so that it is
+shaded from the start.
+
+| | Decides | Built in | Your own |
+|---|---|---|---|
+| **Material** | Which colours are used: four shades, from dark to bright | Steel, gold, leather, wood, stone, glass, cloth, leaf | Pick one colour, and Nodraw makes the four shades. Each shade can be changed |
+| **Surface** | How bright each pixel is | Flat, round, ridge, bevel | A curve whose points can be dragged |
+
+- A material of your own keeps its colours when the palette changes.
+- Glass has the colours of glass, but isn't see-through at first.
+- The curve says how high the surface is at each distance from the edge. The built-in
+  surfaces are such curves too, and one of them is always the starting point.
+- The curve is the same all around the shape. A single dent or scratch needs another
+  layer, or manual shading, which is part of M3.
+- With "Make a node", a material and a surface can become a node with its own name, such
+  as "Rusty iron".
+- Textures, such as wood grain, are not part of this plan.
+
 ## The nodes
 
 | Group | Nodes | Main settings |
 |---|---|---|
 | Shapes | Rectangle, Ellipse, Polygon | Size; number of corners |
 | Change | Move, Rotate, Scale, Mirror, Taper | How far, how much, which side |
-| Look | Material, Palette, Outline, Shade | Steel, gold, leather...; flat, round, ridge, bevel |
+| Look | Material, Palette, Outline, Shade | Material or own colour; surface or own curve |
 | Together | Combine, Cut | Position, attachment, order and visibility of each layer |
 | End | Output | Canvas size |
 
@@ -103,12 +125,12 @@ one attached part into the next, as in today's sword.
 | # | Piece | What you can do |
 |---|---|---|
 | 32 | Objects made of layers | Connect a Blade straight to Output. The sword looks the same as before |
-| 33 | Basic shapes and materials | **Make a round golden shield from one Ellipse** |
+| 33 | Basic shapes and materials | **Make a round golden shield from one Ellipse**, or give it a colour of your own |
 | 34 | Move, Scale, Mirror and Taper | Turn a rectangle into a blade |
 | 35 | Viewing all layers | **See all your shapes before you combine them**, together or side by side, and hide some |
 | 36 | Combine | Put any number of shapes together, change their order and hide one |
 | 37 | Attaching | Make a part longer, and the others follow |
-| 38 | A look for each layer | Give one layer its own palette or outline |
+| 38 | A look for each layer | Give one layer its own palette or outline, or a surface with your own curve |
 | 39 | Cut | **Make an axe:** cut a bite out of a round head |
 | 40 | Make a node | Select boxes, turn them into one, choose its settings, and open it again |
 | 41 | The sword from general nodes | Open the Blade node and see how it is made. Assemble and Color are gone |
