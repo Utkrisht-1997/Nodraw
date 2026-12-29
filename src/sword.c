@@ -91,3 +91,33 @@ void sword_parts(Sword sword, Part parts[SWORD_PARTS])
     parts[2] = (Part){shapes[2], {SURFACE_ROUND, sword.handle.width / 2}, MATERIAL_LEATHER};
     parts[3] = (Part){shapes[3], {SURFACE_ROUND, sword.pommel.size / 2}, MATERIAL_GOLD};
 }
+
+// The move that puts the middle of a shape on the middle of a pixel.
+static Point to_pixel_middle(const Shape *shape)
+{
+    Point middle = {0, 0};
+    for (int i = 0; i < shape->count; i++) {
+        middle.x += shape->points[i].x / shape->count;
+        middle.y += shape->points[i].y / shape->count;
+    }
+
+    // Slightly off, so no edge runs exactly through the middle of other pixels.
+    const double offset = 0.501;
+    return (Point){floor(middle.x) + offset - middle.x, floor(middle.y) + offset - middle.y};
+}
+
+void sword_place(Part parts[SWORD_PARTS], Point center, double degrees)
+{
+    for (int i = 0; i < SWORD_PARTS; i++) {
+        const Shape turned = shape_rotate(parts[i].shape, (Point){0, 0}, degrees);
+        parts[i].shape = shape_move(turned, center.x, center.y);
+    }
+
+    // The whole sword follows the guard, so no gaps can open around it.
+    const Point guard_move = to_pixel_middle(&parts[1].shape);
+    for (int i = 0; i < SWORD_PARTS; i++) {
+        parts[i].shape = shape_move(parts[i].shape, guard_move.x, guard_move.y);
+    }
+    const Point pommel_move = to_pixel_middle(&parts[3].shape);
+    parts[3].shape = shape_move(parts[3].shape, pommel_move.x, pommel_move.y);
+}
