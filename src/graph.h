@@ -54,7 +54,12 @@ const NodeInfo *node_info(NodeKind kind);
 // Returns the new node's index, or NO_NODE if the graph is full.
 int graph_add(Graph *graph, NodeKind kind);
 
-// Replaces any earlier connection. Returns false if the two don't fit together.
+// Replaces any earlier connection. Returns false, changing nothing, if the two
+// don't fit together or the connection would make a loop.
 bool graph_connect(Graph *graph, int from, int to, int input);
+
+// Fills order with the index of every node, each one after the nodes it needs.
+// Returns false if there is a loop.
+bool graph_order(const Graph *graph, int order[GRAPH_MAX_NODES]);
 
 #endif
