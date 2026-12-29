@@ -23,17 +23,35 @@ static bool show_choice(const char *name, double *value)
     return changed;
 }
 
-static bool show_slider(const SettingInfo *info, double end, double *value)
+static bool show_slider(const char *label, const char *format, const SettingInfo *info, double end, double *value)
 {
     const double high = end > 0 ? end : info->max;
     const double low = SDL_max(info->min, -high);
-    // Settings from 0 to 1 need decimals. The others are pixels or degrees.
-    const char *format = info->max <= 1 ? "%.2f" : "%.0f";
     float number = (float)*value;
-    const bool changed = ImGui_SliderFloatEx(info->name, &number, (float)low, (float)high, format, 0);
+    const bool changed = ImGui_SliderFloatEx(label, &number, (float)low, (float)high, format, 0);
     // A typed number can be outside the slider, but not outside the real limits.
     *value = SDL_clamp((double)number, info->min, info->max);
     return changed;
+}
+
+// Settings from 0 to 1 need decimals. The others are pixels or degrees.
+static const char *number_format(const SettingInfo *info)
+{
+    return info->max <= 1 ? "%.2f" : "%.0f";
+}
+
+bool show_setting(Graph *graph, int index, int setting)
+{
+    const NodeKind kind = graph->nodes[index].kind;
+    const SettingInfo *info = &node_info(kind)->settings[setting];
+    double value = graph->nodes[index].settings[setting];
+    char format[64];
+    SDL_snprintf(format, sizeof(format), "%s  %s", info->name, number_format(info));
+    ImGui_PushIDInt(index * NODE_MAX_SETTINGS + setting);
+    const bool moved = kind == NODE_PALETTE ? show_choice("##choice", &value)
+                                            : show_slider("##slider", format, info, slider_ends[kind][setting], &value);
+    ImGui_PopID();
+    return moved && graph_set(graph, index, setting, value);
 }
 
 bool show_settings(Graph *graph)
@@ -52,7 +70,8 @@ bool show_settings(Graph *graph)
             double value = node->settings[j];
             const bool moved = node->kind == NODE_PALETTE
                 ? show_choice(info->settings[j].name, &value)
-                : show_slider(&info->settings[j], slider_ends[node->kind][j], &value);
+                : show_slider(info->settings[j].name, number_format(&info->settings[j]), &info->settings[j],
+                      slider_ends[node->kind][j], &value);
             if (moved && graph_set(graph, i, j, value)) {
                 changed = true;
             }

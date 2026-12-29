@@ -1,14 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "layout.h"
 
+#include <stddef.h>
+
 #define MARGIN 24
 #define COLUMN_GAP 38
 #define ROW_GAP 32
 
+int setting_count(NodeKind kind)
+{
+    int count = 0;
+    while (count < NODE_MAX_SETTINGS && node_info(kind)->settings[count].name != NULL) {
+        count++;
+    }
+    return count;
+}
+
 double box_height(NodeKind kind)
 {
-    // Even a node without inputs gets some space below its title.
-    return TITLE_HEIGHT + node_info(kind)->input_count * ROW_HEIGHT + 10;
+    return TITLE_HEIGHT + (node_info(kind)->input_count + setting_count(kind)) * ROW_HEIGHT + 10;
 }
 
 static int larger(int a, int b)
