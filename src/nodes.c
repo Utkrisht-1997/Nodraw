@@ -89,7 +89,8 @@ static bool run_color(const double *settings, const Value *const *inputs, Value 
         return false;
     }
     shaded_color(shaded, inputs[1]->palette, &output->image);
-    return true;
+    // Not in Outline: art without an outline needs this too.
+    return loose_pixels_remove(&output->image);
 }
 
 static bool run_outline(const double *settings, const Value *const *inputs, Value *output)
@@ -100,7 +101,7 @@ static bool run_outline(const double *settings, const Value *const *inputs, Valu
         return false;
     }
     memcpy(output->image.pixels, image->pixels, (size_t)image->width * image->height * sizeof(Color));
-    return loose_pixels_remove(&output->image) && outline_add(&output->image, DARK);
+    return outline_add(&output->image, DARK);
 }
 
 static const NodeFunction functions[NODE_KIND_COUNT] = {
