@@ -126,6 +126,27 @@ static void check_steady(double degrees)
     check(steady, "the guard and pommel keep their size");
 }
 
+// These are the numbers of pixels in evenly round circles. Any nub changes them.
+static void check_pommels(void)
+{
+    const int expected[] = {4, 9, 12, 21, 32, 37, 52, 69};
+    for (int size = 2; size <= 9; size++) {
+        Sword sword = classic;
+        sword.pommel.size = size;
+        // Short enough to fit in count_pixels at every angle.
+        sword.blade.length = 16;
+        bool even = true;
+        for (int degrees = 0; degrees < 360; degrees += 15) {
+            Part parts[SWORD_PARTS];
+            sword_parts(sword, parts);
+            sword_place(parts, (Point){22, 22}, degrees);
+            even = even && count_pixels(&parts[3].shape) == expected[size - 2];
+        }
+        printf("Size %d, %d pixels: ", size, expected[size - 2]);
+        check(even, "the pommel is evenly round at every angle");
+    }
+}
+
 int main(void)
 {
     check_parts();
@@ -134,6 +155,7 @@ int main(void)
     check_steady(0);
     check_steady(30);
     check_steady(45);
+    check_pommels();
 
     Part right_facing[SWORD_PARTS];
     sword_parts(classic, right_facing);

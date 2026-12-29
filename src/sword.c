@@ -136,18 +136,36 @@ void sword_shapes(Sword sword, Shape shapes[SWORD_PARTS])
     }
 }
 
-// The move that puts the middle of a shape on the middle of a pixel.
-static Point to_pixel_middle(const Shape *shape)
+static Point middle_of(const Shape *shape)
 {
     Point middle = {0, 0};
     for (int i = 0; i < shape->count; i++) {
         middle.x += shape->points[i].x / shape->count;
         middle.y += shape->points[i].y / shape->count;
     }
+    return middle;
+}
 
+// The move that puts a point on the nearest middle or corner of a pixel.
+static Point to_pixel(Point point, bool corner)
+{
+    const double half = corner ? 0 : 0.5;
     // Slightly off, so no edge runs exactly through the middle of other pixels.
-    const double offset = 0.501;
-    return (Point){floor(middle.x) + offset - middle.x, floor(middle.y) + offset - middle.y};
+    const double nudge = 0.0001;
+    const double x = floor(point.x + 0.5 - half) + half + nudge;
+    const double y = floor(point.y + 0.5 - half) + half + nudge;
+    return (Point){x - point.x, y - point.y};
+}
+
+// A circle 6 pixels wide has its middle between two pixels, not on one.
+static bool has_even_size(const Shape *shape)
+{
+    const Point middle = middle_of(shape);
+    double radius = 0;
+    for (int i = 0; i < shape->count; i++) {
+        radius = fmax(radius, hypot(shape->points[i].x - middle.x, shape->points[i].y - middle.y));
+    }
+    return lround(radius * 2) % 2 == 0;
 }
 
 void sword_place(Part parts[SWORD_PARTS], Point center, double degrees)
@@ -158,10 +176,11 @@ void sword_place(Part parts[SWORD_PARTS], Point center, double degrees)
     }
 
     // The whole sword follows the guard, so no gaps can open around it.
-    const Point guard_move = to_pixel_middle(&parts[1].shape);
+    const Point guard_move = to_pixel(middle_of(&parts[1].shape), false);
     for (int i = 0; i < SWORD_PARTS; i++) {
         parts[i].shape = shape_move(parts[i].shape, guard_move.x, guard_move.y);
     }
-    const Point pommel_move = to_pixel_middle(&parts[3].shape);
+    const Shape *pommel = &parts[3].shape;
+    const Point pommel_move = to_pixel(middle_of(pommel), has_even_size(pommel));
     parts[3].shape = shape_move(parts[3].shape, pommel_move.x, pommel_move.y);
 }
