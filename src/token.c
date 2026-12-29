@@ -2,6 +2,7 @@
 #include "token.h"
 
 #include <stdbool.h>
+#include <stddef.h>
 
 static bool is_digit(char c)
 {
@@ -27,6 +28,32 @@ static const char *skip_spaces(const char *text)
     return text;
 }
 
+// Returns where the number ends, or NULL if it isn't written properly.
+static const char *read_number(const char *text, double *number)
+{
+    const bool negative = *text == '-';
+    text += negative;
+    if (!is_digit(*text)) {
+        return NULL;
+    }
+    double digits = 0, divide_by = 1;
+    for (; is_digit(*text); text++) {
+        digits = digits * 10 + (*text - '0');
+    }
+    if (*text == '.') {
+        text++;
+        if (!is_digit(*text)) {
+            return NULL;
+        }
+        for (; is_digit(*text); text++) {
+            digits = digits * 10 + (*text - '0');
+            divide_by *= 10;
+        }
+    }
+    *number = (negative ? -digits : digits) / divide_by;
+    return is_letter(*text) || *text == '.' ? NULL : text;
+}
+
 Token token_read(Reader *reader)
 {
     const char *start = skip_spaces(reader->next);
@@ -45,6 +72,12 @@ Token token_read(Reader *reader)
         token.kind = TOKEN_WORD;
         while (is_letter(*end) || is_digit(*end)) {
             end++;
+        }
+    } else if (is_digit(*start) || *start == '-') {
+        const char *number_end = read_number(start, &token.number);
+        if (number_end != NULL) {
+            token.kind = TOKEN_NUMBER;
+            end = number_end;
         }
     }
 

@@ -4,6 +4,7 @@
 
 typedef enum {
     TOKEN_WORD,
+    TOKEN_NUMBER,
     TOKEN_EQUALS,
     TOKEN_LINE_END,
     TOKEN_TEXT_END,
@@ -15,6 +16,7 @@ typedef struct {
     TokenKind kind;
     const char *start;
     int length;
+    double number; // Only used by TOKEN_NUMBER.
     int line;
 } Token;
 
@@ -24,7 +26,7 @@ typedef struct {
     int line;
 } Reader;
 
-// Gives the next word or sign. Spaces are skipped, and so is
+// Gives the next word, number or sign. Spaces are skipped, and so is
 // everything from a # to the end of the line.
 Token token_read(Reader *reader);
 
