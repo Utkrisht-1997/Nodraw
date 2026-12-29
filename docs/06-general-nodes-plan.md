@@ -17,6 +17,7 @@ simpler nodes. Until now the sword parts were fixed in the code.
 | Where does each one go? | A free position, or attached to another object, plus an offset |
 | What does a node change? | Only the layers that flow through it |
 | Can layers be seen before they are combined? | Yes, with a view of all layers or only the visible ones |
+| Can layers be saved separately? | Yes, each one as its own picture |
 | What are layers for? | Order and complex shapes now, animating each layer later |
 
 ## Objects and layers
@@ -48,12 +49,25 @@ A switch above the picture chooses what it shows:
 |---|---|
 | **Output** | What is connected to Output, as today |
 | **All layers** | Every object that isn't connected to anything yet, and what is connected to Output, on top of each other |
+| **Separate layers** | The same objects and layers side by side, each in its own small picture with its name |
 
-- Every box has an **eye** in its title. A closed eye hides the box in the All layers view.
+- Every box has an **eye** in its title. A closed eye hides the box in the last two views.
 - Every object is drawn where it is: Move changes its place, also before Combine.
 - The object that was added last is in front. Combine decides the final order.
 - The view only helps while working. It changes no connections, and the finished picture
   is always what reaches Output.
+
+### Saving layers separately
+
+Saving gives a choice: the finished picture, or one PNG for every layer.
+
+- All of them have the size of the canvas, and each layer stays in its place. Put on top
+  of each other in a game engine, they give the finished picture again.
+- The files are numbered from back to front and named after the node, such as
+  `sword_1_blade.png`.
+- A layer that is a stack itself is saved as one picture.
+- Pixels are the same as in the finished picture. An outline around the whole stack
+  belongs to no single layer, so it gets a file of its own.
 
 ### What this changes for Shade, Color and Outline
 
@@ -91,7 +105,7 @@ one attached part into the next, as in today's sword.
 | 32 | Objects made of layers | Connect a Blade straight to Output. The sword looks the same as before |
 | 33 | Basic shapes and materials | **Make a round golden shield from one Ellipse** |
 | 34 | Move, Scale, Mirror and Taper | Turn a rectangle into a blade |
-| 35 | Viewing all layers | **See all your shapes together before you combine them**, and hide some |
+| 35 | Viewing all layers | **See all your shapes before you combine them**, together or side by side, and hide some |
 | 36 | Combine | Put any number of shapes together, change their order and hide one |
 | 37 | Attaching | Make a part longer, and the others follow |
 | 38 | A look for each layer | Give one layer its own palette or outline |
@@ -99,11 +113,12 @@ one attached part into the next, as in today's sword.
 | 40 | Make a node | Select boxes, turn them into one, choose its settings, and open it again |
 | 41 | The sword from general nodes | Open the Blade node and see how it is made. Assemble and Color are gone |
 | 42 | Save and open | Close Nodraw and continue the next day |
-| 43 | **Trial by the owner** | Make something that is not a sword, without help |
+| 43 | Save pictures | Save the finished picture, **or every layer as its own picture** |
+| 44 | **Trial by the owner** | Make something that is not a sword, without help |
 
 Most of them need two to four pull requests of the usual size.
 
-**Session 43 is the stop-or-go point** that session 34 was before.
+**Session 44 is the stop-or-go point** that session 34 was before.
 
 ## After the trial
 
@@ -114,7 +129,7 @@ if it is missed:
 - Ranges and the "new sword" button
 - Undo
 - The shape playground: dragging the corners of a Polygon with the mouse
-- Saving each layer as its own picture, and animation
+- Animation, where each layer moves on its own
 
 ## How we stay safe
 
@@ -129,5 +144,5 @@ if it is missed:
 | Question | Proposal | Decide before |
 |---|---|---|
 | Should the canvas grow if the object doesn't fit? | A choice in Output: fixed size, or grow to fit | Session 38 |
-| Can a node after Combine change just one layer? | Not at first. Put the node before Combine | Session 43 |
+| Can a node after Combine change just one layer? | Not at first. Put the node before Combine | Session 44 |
 | Can a node that was made be used in other files? | Later. First only inside the same file | After the trial |
