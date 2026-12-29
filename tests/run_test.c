@@ -68,6 +68,37 @@ static void check_missing_parts(void)
     image_free(&classic);
 }
 
+// Returns the picture of an output connected to this node.
+static Image picture_of(Graph *graph, int source, int output)
+{
+    Image image;
+    check(graph_connect(graph, source, output, 0) && graph_run(graph, output, &image), "it can be shown");
+    return image;
+}
+
+static void check_left_out_nodes(void)
+{
+    Graph graph = {0};
+    const int blade = graph_add(&graph, NODE_BLADE), assemble = graph_add(&graph, NODE_ASSEMBLE);
+    const int shade = graph_add(&graph, NODE_SHADE), color = graph_add(&graph, NODE_COLOR);
+    const int short_color = graph_add(&graph, NODE_COLOR), output = graph_add(&graph, NODE_OUTPUT);
+    graph_connect(&graph, blade, assemble, 0);
+    graph_connect(&graph, assemble, shade, 0);
+    graph_connect(&graph, shade, color, 0);
+    check(graph_connect(&graph, assemble, short_color, 0), "Color takes an object without Shade");
+
+    Image complete = picture_of(&graph, color, output);
+    const int sources[] = {short_color, shade, assemble};
+    const char *const names[] = {"without Shade", "without Color", "without both"};
+    for (int i = 0; i < 3; i++) {
+        Image image = picture_of(&graph, sources[i], output);
+        check(count_pixels(&image) > 0 && same_image(&image, &complete), names[i]);
+        image_free(&image);
+    }
+    image_free(&complete);
+    check(!graph_connect(&graph, blade, output, 0) && !graph_connect(&graph, color, shade, 0), "other types don't fit");
+}
+
 static void check_empty_inputs(void)
 {
     Graph graph = {0};
@@ -89,6 +120,7 @@ int main(void)
 {
     check_empty_inputs();
     check_missing_parts();
+    check_left_out_nodes();
 
     // Added back to front, so running them by number would not work.
     Graph graph = {0};

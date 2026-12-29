@@ -56,6 +56,12 @@ bool graph_set(Graph *graph, int index, int setting, double value)
     return true;
 }
 
+static bool fits(ValueType from, ValueType to)
+{
+    return from == to || (from == VALUE_OBJECT && (to == VALUE_SHADED || to == VALUE_IMAGE))
+        || (from == VALUE_SHADED && to == VALUE_IMAGE);
+}
+
 bool graph_connect(Graph *graph, int from, int to, int input)
 {
     if (!has_node(graph, from) || !has_node(graph, to)) {
@@ -63,7 +69,7 @@ bool graph_connect(Graph *graph, int from, int to, int input)
     }
     const NodeInfo *source = node_info(graph->nodes[from].kind);
     const NodeInfo *target = node_info(graph->nodes[to].kind);
-    if (input < 0 || input >= target->input_count || source->output != target->inputs[input]) {
+    if (input < 0 || input >= target->input_count || !fits(source->output, target->inputs[input])) {
         return false;
     }
 
@@ -117,7 +123,7 @@ bool graph_can_connect(const Graph *graph, int from, int to, int input, char *re
     if (input < 0 || input >= target->input_count) {
         return false;
     }
-    if (source->output != target->inputs[input]) {
+    if (!fits(source->output, target->inputs[input])) {
         snprintf(reason, size, "%s needs %s here, but %s makes %s.", target->name, types[target->inputs[input]],
             source->name, types[source->output]);
         return false;
