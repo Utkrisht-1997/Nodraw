@@ -79,8 +79,19 @@ target_include_directories(imgui SYSTEM PUBLIC ${bindings} ${imgui_SOURCE_DIR}
 target_compile_definitions(imgui PRIVATE IMGUI_DISABLE_DEMO_WINDOWS)
 target_link_libraries(imgui PUBLIC SDL3::SDL3-static)
 
+# The font becomes an array in a C file, so that Nodraw needs no font file beside it.
+file(READ ${imgui_SOURCE_DIR}/misc/fonts/Roboto-Medium.ttf font_bytes HEX)
+string(REGEX REPLACE "(................................)" "\\1\n" font_bytes "${font_bytes}")
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," font_bytes "${font_bytes}")
+file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/font.c CONTENT
+"const unsigned char font_data[] = {
+${font_bytes}};
+const int font_size = sizeof(font_data);
+")
+
 # WIN32 means that no console window opens next to ours.
-add_executable(nodraw-desktop WIN32 src/desktop/interface.c src/desktop/main.c src/desktop/view.c)
+add_executable(nodraw-desktop WIN32
+  src/desktop/interface.c src/desktop/main.c src/desktop/view.c ${CMAKE_BINARY_DIR}/font.c)
 target_link_libraries(nodraw-desktop PRIVATE engine imgui)
 target_compile_definitions(nodraw-desktop PRIVATE NODRAW_VERSION="${NODRAW_VERSION}")
 
