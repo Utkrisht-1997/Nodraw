@@ -94,8 +94,8 @@ program, without outside help.
   Parts stay exact until a "to pixels" node, which keeps vector art possible later.
 - **Processing:** CPU first. Only nodes affected by a change are recalculated.
 - **Window and input:** SDL3 **(proposed)**.
-- **Interface:** Dear ImGui through its C bindings, or Nuklear, which is written in C.
-  We compare both in session 23 (see the M2 plan) and then decide.
+- **Interface:** Dear ImGui, a C++ library that our C code calls through generated files.
+  Building Nodraw needs a C++ compiler too.
 
 ### Keeping C manageable
 
@@ -178,3 +178,4 @@ sword, the interface doesn't matter.
 | 2026-12-29 | Owner feedback comes once the node editor works | It needs nodes on the screen, not text files |
 | 2026-12-29 | From M2, pieces are checked by using the program, not by running tests | Clearer and more fun; the tests still run on GitHub |
 | 2026-12-29 | Pull requests stay small | The owner can read them one by one later |
+| 2026-12-29 | Dear ImGui for buttons and sliders, not Nuklear | They look alike, but it keeps text sharp when zooming and lets users type exact numbers |

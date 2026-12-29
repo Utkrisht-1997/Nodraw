@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "interface.h"
 #include "read.h"
 #include "run.h"
 #include "view.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+#include <dcimgui.h>
+
+#define START_BRIGHTNESS 92
 
 // What a new window shows.
 static const char *const start_sword =
@@ -53,35 +57,55 @@ static SDL_Texture *make_sword(SDL_Renderer *renderer)
 }
 
 // Shows which parts of the picture are transparent.
-static void draw_checkerboard(SDL_Renderer *renderer, View view, int width, int height)
+static void draw_checkerboard(SDL_Renderer *renderer, View view, int width, int height, int brightness)
 {
     const int size = 4;
     for (int y = 0; y < height; y += size) {
         for (int x = 0; x < width; x += size) {
-            const Uint8 grey = (x + y) / size % 2 == 0 ? 92 : 108;
+            const int grey = (x + y) / size % 2 == 0 ? brightness : brightness + 16;
             const SDL_FRect square = {
                 (float)(view.left + x * view.zoom), (float)(view.top + y * view.zoom),
                 (float)(SDL_min(size, width - x) * view.zoom), (float)(SDL_min(size, height - y) * view.zoom),
             };
-            SDL_SetRenderDrawColor(renderer, grey, grey, grey, 255);
+            SDL_SetRenderDrawColor(renderer, (Uint8)grey, (Uint8)grey, (Uint8)grey, 255);
             SDL_RenderFillRect(renderer, &square);
         }
     }
 }
 
-static void draw(SDL_Renderer *renderer, SDL_Texture *picture)
+// Returns the panel's width, so that the picture can stay out of its way.
+static int show_panel(int *brightness)
 {
+    const ImVec2 window = ImGui_GetIO()->DisplaySize;
+    const float width = SDL_min(ImGui_GetFontSize() * 20, window.x / 2);
+    ImGui_SetNextWindowPos((ImVec2){window.x - width, 0}, ImGuiCond_Always);
+    ImGui_SetNextWindowSize((ImVec2){width, window.y}, ImGuiCond_Always);
+    ImGui_Begin("Picture", NULL, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
+    ImGui_SliderIntEx("Background", brightness, 0, 239, "%d", ImGuiSliderFlags_AlwaysClamp);
+    if (ImGui_Button("Reset")) {
+        *brightness = START_BRIGHTNESS;
+    }
+    ImGui_End();
+    return (int)(width * ImGui_GetIO()->DisplayFramebufferScale.x);
+}
+
+static void draw(SDL_Renderer *renderer, SDL_Texture *picture, int *brightness)
+{
+    interface_begin();
+    const int panel = show_panel(brightness);
+
     SDL_SetRenderDrawColor(renderer, 38, 38, 46, 255);
     SDL_RenderClear(renderer);
 
     int width = 0, height = 0;
     SDL_GetCurrentRenderOutputSize(renderer, &width, &height);
-    const View view = view_fit(width, height, picture->w, picture->h);
-    draw_checkerboard(renderer, view, picture->w, picture->h);
+    const View view = view_fit(width - panel, height, picture->w, picture->h);
+    draw_checkerboard(renderer, view, picture->w, picture->h, *brightness);
     const SDL_FRect area = {
         (float)view.left, (float)view.top, (float)(picture->w * view.zoom), (float)(picture->h * view.zoom),
     };
     SDL_RenderTexture(renderer, picture, NULL, &area);
+    interface_draw(renderer);
     SDL_RenderPresent(renderer);
 }
 
@@ -99,24 +123,36 @@ int main(int argc, char **argv)
     const SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     SDL_Texture *picture = NULL;
     if (SDL_CreateWindowAndRenderer("Nodraw " NODRAW_VERSION, 1280, 720, flags, &window, &renderer)) {
+        SDL_SetRenderVSync(renderer, 1);
         picture = make_sword(renderer);
     }
-    const bool opened = picture != NULL;
+    const bool opened = picture != NULL && interface_start(window, renderer);
     if (!opened) {
         show_error();
     }
 
+    int brightness = START_BRIGHTNESS;
+    // The interface handles about one key or click per frame, so fast typing needs several.
+    const int frames_after_event = 20;
+    int frames = frames_after_event;
     bool running = opened;
     while (running) {
-        draw(renderer, picture);
-        // Sleeps until something happens, so an idle window uses no processor time.
+        draw(renderer, picture, &brightness);
+        frames--;
+        // With nothing left to draw, sleep until something happens.
         SDL_Event event;
-        SDL_WaitEvent(&event);
-        do {
+        bool happened = frames > 0 ? SDL_PollEvent(&event) : SDL_WaitEvent(&event);
+        while (happened) {
+            interface_event(&event);
             running = running && event.type != SDL_EVENT_QUIT;
-        } while (SDL_PollEvent(&event));
+            frames = frames_after_event;
+            happened = SDL_PollEvent(&event);
+        }
     }
 
+    if (opened) {
+        interface_stop();
+    }
     SDL_DestroyTexture(picture);
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);

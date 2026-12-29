@@ -66,7 +66,7 @@ It comes after the nodes, because those are what the owner needs for proper feed
 | | Needed from | Licence | Written in |
 |---|---|---|---|
 | SDL3: window, mouse, keyboard, drawing | Session 21 | zlib | C |
-| Dear ImGui **or** Nuklear: buttons and sliders | Session 24 | MIT, or MIT / public domain | C++ / C |
+| Dear ImGui: buttons and sliders | Session 24 | MIT | C++ |
 
 All of these licences allow use in a GPL program.
 
@@ -84,6 +84,9 @@ All of these licences allow use in a GPL program.
 The first plan proposed Dear ImGui. Nuklear deserves a look because everything we
 write is in C. In session 23, Claude makes the same small screen with both, and the
 owner chooses from the pictures. These test programs are thrown away.
+
+**Result: Dear ImGui.** The two looked almost the same. It keeps text sharp when zooming,
+and Ctrl+click on a slider lets you type an exact number.
 
 ## How it is built
 
