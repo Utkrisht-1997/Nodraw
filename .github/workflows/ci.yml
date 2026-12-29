@@ -20,6 +20,12 @@ jobs:
         config: [Debug, Release]
     steps:
       - uses: actions/checkout@v7
+      # SDL needs these to open windows on Linux.
+      - name: Install window libraries
+        if: matrix.os == 'ubuntu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxkbcommon-dev libxtst-dev
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.config }}
       - name: Build

@@ -72,7 +72,7 @@ All of these licences allow use in a GPL program.
 
 - The version is fixed, and CMake downloads it and checks that it is unchanged.
 - The first build after adding one takes a few minutes longer.
-- They become part of `nodraw.exe`, so users still download a single program.
+- They become part of `nodraw-desktop.exe`, so users don't have to install them.
 
 ### Why a trial for the second one?
 
@@ -91,8 +91,9 @@ owner chooses from the pictures. These test programs are thrown away.
   interface is a separate part that uses it.
 - **Decisions are kept apart from drawing.** "Which corner is under the mouse?" is an
   ordinary function with an automatic test. How it looks and feels is checked by eye.
-- **The command-line program stays.** It is useful for making many pictures at once,
-  and for our tests.
+- **The command-line program stays,** as `nodraw.exe`. It is useful for making many
+  pictures at once, and for our tests. The window is a second program, because Windows
+  decides for each program whether it opens with a text console.
 - **The picture is made again after every change.** At 32x32 this should be fast
   enough. We only make it smarter if a measurement shows that it is slow.
 
