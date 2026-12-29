@@ -55,6 +55,15 @@ int main(void)
     const Shape letter_l = {{{0, 0}, {4, 0}, {4, 16}, {20, 16}, {20, 20}, {0, 20}}, 6};
     check(surface_height(RIDGE, &letter_l, (Point){2, 16}), 2, "level with an inner corner");
 
+    Shape joined = box;
+    joined.joined[2] = true;
+    check(surface_height(RIDGE, &joined, (Point){5, 18}), 5, "a ridge near a joined end");
+    const Shape blade = blade_shape((Blade){.length = 20, .width = 4, .tip_length = 4});
+    check(surface_height(RIDGE, &blade, (Point){0, 19.5}), 2, "a blade next to its guard");
+    const Shape handle = handle_shape((Handle){.length = 8, .width = 3});
+    check(surface_height(RIDGE, &handle, (Point){0, 0.5}), 1.5, "a handle next to its guard");
+    check(surface_height(RIDGE, &handle, (Point){0, 7.5}), 1.5, "a handle next to its pommel");
+
     Image image;
     if (!image_create(&image, 100 * 8, 32 * 8)) {
         return 1;
