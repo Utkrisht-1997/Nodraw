@@ -27,3 +27,22 @@ int graph_add(Graph *graph, NodeKind kind)
     graph->nodes[graph->count] = (Node){kind, {NO_NODE, NO_NODE, NO_NODE, NO_NODE}};
     return graph->count++;
 }
+
+static bool has_node(const Graph *graph, int index)
+{
+    return index >= 0 && index < graph->count;
+}
+
+bool graph_connect(Graph *graph, int from, int to, int input)
+{
+    if (!has_node(graph, from) || !has_node(graph, to)) {
+        return false;
+    }
+    const NodeInfo *source = node_info(graph->nodes[from].kind);
+    const NodeInfo *target = node_info(graph->nodes[to].kind);
+    if (input < 0 || input >= target->input_count || source->output != target->inputs[input]) {
+        return false;
+    }
+    graph->nodes[to].inputs[input] = from;
+    return true;
+}
