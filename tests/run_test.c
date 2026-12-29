@@ -71,7 +71,7 @@ static void check_missing_parts(void)
 // Returns the picture of an output connected to this node.
 static Image picture_of(Graph *graph, int source, int output)
 {
-    Image image;
+    Image image = {0};
     check(graph_connect(graph, source, output, 0) && graph_run(graph, output, &image), "it can be shown");
     return image;
 }
