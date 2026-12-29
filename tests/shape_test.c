@@ -18,6 +18,20 @@ static const Point sword_corners[] = {
     {5, 16}, {5, 12}, {2, 12}, {2, 10}, {4, 10}, {4, 3},
 };
 
+static void print_shape(const Shape *shape, int width, int height)
+{
+    printf("\n");
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+            // The middle of the pixel decides for the whole pixel.
+            const Point middle = {x + 0.5, y + 0.5};
+            printf("%c ", shape_contains(shape, middle) ? '#' : '.');
+        }
+        printf("\n");
+    }
+    printf("\n");
+}
+
 int main(void)
 {
     Shape sword = {0};
@@ -34,16 +48,7 @@ int main(void)
     check(shape_contains(&sword, (Point){7.7, 1.5}), "just inside the sloped tip");
     check(!shape_contains(&sword, (Point){7.8, 1.5}), "just outside the sloped tip");
 
-    printf("\n");
-    for (int y = 0; y < 16; y++) {
-        for (int x = 0; x < 13; x++) {
-            // The middle of the pixel decides for the whole pixel.
-            const Point middle = {x + 0.5, y + 0.5};
-            printf("%c ", shape_contains(&sword, middle) ? '#' : '.');
-        }
-        printf("\n");
-    }
-    printf("\n");
+    print_shape(&sword, 13, 16);
 
     while (sword.count < SHAPE_MAX_POINTS) {
         shape_add(&sword, (Point){0, 0});
@@ -56,5 +61,15 @@ int main(void)
     check(shape_contains(&diamond, (Point){3, 5}), "inside, passing through one corner");
     check(!shape_contains(&diamond, (Point){0, 0}), "outside, touching the top corner");
     check(!shape_contains(&diamond, (Point){0, 10}), "outside, touching the bottom corner");
+
+    const Shape w = {{
+        {0, 0}, {3, 0}, {4.5, 6}, {6.5, 1}, {8.5, 6}, {10, 0}, {13, 0},
+        {10, 10}, {8, 10}, {6.5, 6}, {5, 10}, {3, 10},
+    }, 12};
+    print_shape(&w, 13, 10);
+    check(!shape_contains(&w, (Point){6.5, 9}), "between the bottom points of a W is outside");
+    check(!shape_contains(&w, (Point){6.5, 10}), "level with the bottom points is outside");
+    check(!shape_contains(&w, (Point){4.7, 1}), "in the top left gap is outside");
+    check(shape_contains(&w, (Point){3.5, 6}), "in the left leg, passing three corners, is inside");
     return failures == 0 ? 0 : 1;
 }
