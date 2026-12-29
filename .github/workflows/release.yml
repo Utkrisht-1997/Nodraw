@@ -1,0 +1,35 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/master'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # The static runtime lets the program start on PCs without Visual Studio.
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          cmake --build build --config Release
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+      - name: Package
+        run: |
+          $version = (build/Release/nodraw.exe) -replace '^Nodraw ', ''
+          $zip = "nodraw-$version-windows.zip"
+          Compress-Archive build/Release/nodraw.exe, LICENSE, README.md $zip
+          "VERSION=$version", "ZIP=$zip" >> $env:GITHUB_ENV
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $flags = @()
+          if ($env:VERSION.Contains('-')) { $flags += '--prerelease' }
+          gh release create "v$env:VERSION" $env:ZIP --target $env:GITHUB_SHA --title "Nodraw $env:VERSION" --generate-notes @flags

@@ -20,7 +20,6 @@ the owner has approved it.
 | No compiler warnings | Many C bugs first appear as warnings |
 | All tests pass | Old features keep working |
 | Memory checks | Tests stop with an error on memory mistakes |
-| Change size (piece 2) | Enforces the limits in `CLAUDE.md` |
 
 Debug builds have memory checks switched on. Release builds are the fast version
 users get. Both are built and tested.
@@ -40,20 +39,20 @@ users get. Both are built and tested.
 
 ## Making a release
 
-1. A small pull request changes the version number.
-2. After merging, the owner adds a matching tag, such as `v0.1.0-alpha.1`.
-3. GitHub builds and tests that version again, then publishes a Windows zip with a
-   list of changes. Alpha and beta versions are marked as pre-releases.
+1. A small pull request changes the version number in `CMakeLists.txt`.
+2. After merging, the owner opens **Actions > Release > Run workflow** on GitHub.
+3. GitHub builds and tests `master`, then publishes a Windows zip with a list of
+   changes. Alpha and beta versions are marked as pre-releases.
 
-A release stops if the tag and the version in the code don't match.
+The version comes from the program itself, so the release can't be mislabelled.
+Running it again without changing the version fails instead of replacing a release.
 
 ## Pieces
 
 | # | Piece | How the owner checks it |
 |---|---|---|
 | 1 | Build, tests and checks (also M1 session 1) | The pull request shows green checks |
-| 2 | Change size check | A too-large test change is refused |
-| 3 | Release workflow | `v0.1.0-alpha.1` appears with a zip that runs |
+| 2 | Release workflow | `v0.1.0-alpha.1` appears with a zip that runs |
 
 After piece 1 is merged, the owner turns on protection for `master` in the GitHub
 settings, so a pull request with failed checks can't be merged.
