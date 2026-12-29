@@ -48,6 +48,7 @@ typedef struct {
     SDL_Window *window;
     SDL_Renderer *renderer;
     Graph graph, start;
+    Editor editor;
     SDL_Texture *picture;
     int brightness;
 } App;
@@ -74,6 +75,7 @@ static bool reset(App *app)
 {
     app->brightness = START_BRIGHTNESS;
     app->graph = app->start;
+    editor_arrange(&app->editor, &app->graph);
     return update_picture(app);
 }
 
@@ -96,6 +98,7 @@ static void open_file(App *app, const char *path)
         return;
     }
     app->start = app->graph;
+    editor_arrange(&app->editor, &app->graph);
     char title[256];
     SDL_snprintf(title, sizeof(title), "%s - Nodraw " NODRAW_VERSION, open_file_name(path));
     SDL_SetWindowTitle(app->window, title);
@@ -179,7 +182,7 @@ static void draw(App *app)
     interface_begin();
     const float width = ImGui_GetIO()->DisplaySize.x;
     const float panel = SDL_min(ImGui_GetFontSize() * 20, width / 2);
-    show_nodes(&app->graph, width - panel);
+    show_nodes(&app->editor, &app->graph, width - panel);
     show_panel(app, panel);
 
     SDL_SetRenderDrawColor(app->renderer, 26, 26, 32, 255);
