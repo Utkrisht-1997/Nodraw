@@ -20,8 +20,28 @@ static bool same_image(const Image *a, const Image *b)
         && memcmp(a->pixels, b->pixels, (size_t)a->width * a->height * sizeof(Color)) == 0;
 }
 
+static void check_empty_inputs(void)
+{
+    Graph graph = {0};
+    const int shade = graph_add(&graph, NODE_SHADE), palette = graph_add(&graph, NODE_PALETTE);
+    const int color = graph_add(&graph, NODE_COLOR), outline = graph_add(&graph, NODE_OUTLINE);
+    const int unused = graph_add(&graph, NODE_ROTATE);
+    int node = NO_NODE, input = NO_NODE;
+    check(graph_find_empty(&graph, outline, &node, &input) && node == outline && input == 0, "its own input is empty");
+    graph_connect(&graph, color, outline, 0);
+    graph_connect(&graph, shade, color, 0);
+    check(graph_find_empty(&graph, outline, &node, &input) && node == color && input == 1, "so is one before it");
+    graph_connect(&graph, palette, color, 1);
+    check(graph_find_empty(&graph, outline, &node, &input) && node == shade && input == 0, "or one further back");
+    check(!graph_find_empty(&graph, palette, &node, &input), "a node without inputs needs nothing");
+    check(graph_find_empty(&graph, unused, &node, &input) && node == unused, "an unused node only matters for itself");
+    check(!graph_find_empty(&graph, NO_NODE, &node, &input), "a missing node has no inputs");
+}
+
 int main(void)
 {
+    check_empty_inputs();
+
     // Added back to front, so running them by number would not work.
     Graph graph = {0};
     const int outline = graph_add(&graph, NODE_OUTLINE);
