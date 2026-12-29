@@ -107,6 +107,8 @@ static int handle_mouse(Editor *editor, const Graph *graph, ImVec2 mouse)
     }
     if (!ImGui_IsMouseDown(ImGuiMouseButton_Left)) {
         editor->dragged = NO_NODE;
+    }
+    if (!ImGui_IsMouseDown(ImGuiMouseButton_Middle)) {
         editor->panning = false;
     }
     const Point point = under_mouse(editor, mouse);
@@ -122,17 +124,15 @@ static int handle_mouse(Editor *editor, const Graph *graph, ImVec2 mouse)
         return NO_NODE;
     }
     const int node = hovered ? find_node(editor, graph, point) : NO_NODE;
-    if (hovered && ImGui_IsMouseClicked(ImGuiMouseButton_Left)) {
+    if (hovered && ImGui_IsMouseClicked(ImGuiMouseButton_Middle)) {
+        editor->panning = true;
         editor->grip = point;
-        if (node == NO_NODE) {
-            // A double click on the background shows all nodes again.
-            editor->fitted = editor->fitted || ImGui_IsMouseDoubleClicked(ImGuiMouseButton_Left);
-            editor->panning = !ImGui_IsMouseDoubleClicked(ImGuiMouseButton_Left);
-        } else {
-            editor->fitted = false;
-            editor->dragged = editor->front = node;
-            editor->grip = (Point){point.x - editor->places[node].x, point.y - editor->places[node].y};
-        }
+    } else if (node != NO_NODE && ImGui_IsMouseClicked(ImGuiMouseButton_Left)) {
+        editor->fitted = false;
+        editor->dragged = editor->front = node;
+        editor->grip = (Point){point.x - editor->places[node].x, point.y - editor->places[node].y};
+    } else if (hovered && node == NO_NODE && ImGui_IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+        editor->fitted = true;
     }
     return node;
 }
@@ -178,6 +178,6 @@ void show_nodes(Editor *editor, const Graph *graph, float width)
     }
     ImGui_PopFont();
     ImDrawList_AddText(list, (ImVec2){12 * normal, height - 28 * normal}, RGB(120, 120, 135),
-        "Wheel: zoom    Drag the background: move    Double-click it: show all");
+        "Turn the wheel: zoom    Hold the wheel and drag: move    Double-click the background: show all");
     ImGui_End();
 }
