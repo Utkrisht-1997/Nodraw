@@ -12,8 +12,63 @@ static void check(bool passed, const char *description)
     failures += !passed;
 }
 
+static void print_graph(const Graph *graph)
+{
+    for (int i = 0; i < graph->count; i++) {
+        const NodeInfo *info = node_info(graph->nodes[i].kind);
+        printf("%2d %-9s", i, info->name);
+        for (int j = 0; j < info->input_count; j++) {
+            const int from = graph->nodes[i].inputs[j];
+            printf("%s %s", j == 0 ? " <-" : ",", from == NO_NODE ? "(empty)" : node_info(graph->nodes[from].kind)->name);
+        }
+        printf("\n");
+    }
+}
+
+static void check_connections(void)
+{
+    Graph graph = {0};
+    const int blade = graph_add(&graph, NODE_BLADE);
+    const int guard = graph_add(&graph, NODE_GUARD);
+    const int handle = graph_add(&graph, NODE_HANDLE);
+    const int pommel = graph_add(&graph, NODE_POMMEL);
+    const int assemble = graph_add(&graph, NODE_ASSEMBLE);
+    const int rotate = graph_add(&graph, NODE_ROTATE);
+    const int shade = graph_add(&graph, NODE_SHADE);
+    const int palette = graph_add(&graph, NODE_PALETTE);
+    const int color = graph_add(&graph, NODE_COLOR);
+    const int outline = graph_add(&graph, NODE_OUTLINE);
+
+    const bool connected = graph_connect(&graph, blade, assemble, 0)
+        && graph_connect(&graph, guard, assemble, 1)
+        && graph_connect(&graph, handle, assemble, 2)
+        && graph_connect(&graph, pommel, assemble, 3)
+        && graph_connect(&graph, assemble, rotate, 0)
+        && graph_connect(&graph, rotate, shade, 0)
+        && graph_connect(&graph, shade, color, 0)
+        && graph_connect(&graph, palette, color, 1)
+        && graph_connect(&graph, color, outline, 0);
+    check(connected, "the sword graph can be connected");
+    check(graph.nodes[color].inputs[0] == shade && graph.nodes[color].inputs[1] == palette,
+        "each connection goes to the right input");
+    print_graph(&graph);
+
+    check(!graph_connect(&graph, palette, rotate, 0), "a palette can't be rotated");
+    check(graph.nodes[rotate].inputs[0] == assemble, "a refused connection changes nothing");
+    check(!graph_connect(&graph, blade, rotate, 1), "an input that doesn't exist is refused");
+    check(!graph_connect(&graph, color, assemble, -1), "a negative input is refused");
+    check(!graph_connect(&graph, 99, assemble, 0), "a node that doesn't exist is refused");
+    check(!graph_connect(&graph, blade, NO_NODE, 0), "connecting to no node is refused");
+
+    const int dagger = graph_add(&graph, NODE_BLADE);
+    graph_connect(&graph, dagger, assemble, 0);
+    check(graph.nodes[assemble].inputs[0] == dagger, "a new connection replaces the old one");
+}
+
 int main(void)
 {
+    check_connections();
+
     const char *types[] = {"part", "object", "shaded object", "palette", "image"};
     bool all_named = true;
     for (int kind = 0; kind < NODE_KIND_COUNT; kind++) {

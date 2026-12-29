@@ -2,6 +2,8 @@
 #ifndef NODRAW_GRAPH_H
 #define NODRAW_GRAPH_H
 
+#include <stdbool.h>
+
 #define GRAPH_MAX_NODES 256
 #define NODE_MAX_INPUTS 4
 #define NO_NODE (-1)
@@ -51,5 +53,8 @@ const NodeInfo *node_info(NodeKind kind);
 
 // Returns the new node's index, or NO_NODE if the graph is full.
 int graph_add(Graph *graph, NodeKind kind);
+
+// Replaces any earlier connection. Returns false if the two don't fit together.
+bool graph_connect(Graph *graph, int from, int to, int input);
 
 #endif
