@@ -22,6 +22,10 @@ static double distance_to_edge(const Shape *shape, Point point)
 {
     double nearest = INFINITY;
     for (int i = 0; i < shape->count; i++) {
+        // The surface continues into the next part, so this is not a real edge.
+        if (shape->joined[i]) {
+            continue;
+        }
         const Point a = shape->points[i];
         const Point b = shape->points[(i + 1) % shape->count];
         nearest = fmin(nearest, distance_to_side(a, b, point));

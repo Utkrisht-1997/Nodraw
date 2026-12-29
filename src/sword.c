@@ -15,11 +15,13 @@ Shape blade_shape(Blade blade)
     const double tip_end = fmin(blade.tip_length, blade.length);
     const double base = blade.width / 2;
     const double shoulder = base * (1 - blade.taper);
-    return (Shape){{
+    Shape shape = {{
         {0, 0},
         {shoulder, tip_end}, {base, blade.length},
         {-base, blade.length}, {-shoulder, tip_end},
     }, 5};
+    shape.joined[2] = true;
+    return shape;
 }
 
 Shape guard_shape(Guard guard)
@@ -29,7 +31,10 @@ Shape guard_shape(Guard guard)
 
 Shape handle_shape(Handle handle)
 {
-    return rectangle(handle.width, handle.length);
+    Shape shape = rectangle(handle.width, handle.length);
+    shape.joined[0] = true;
+    shape.joined[2] = true;
+    return shape;
 }
 
 Shape pommel_shape(Pommel pommel)

@@ -12,6 +12,8 @@
 typedef struct {
     Point points[SHAPE_MAX_POINTS];
     int count;
+    // Marks sides that touch another part. Side 0 goes from corner 0 to corner 1.
+    bool joined[SHAPE_MAX_POINTS];
 } Shape;
 
 // Returns false if the shape is full.

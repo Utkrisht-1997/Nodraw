@@ -40,6 +40,8 @@ if(MSVC)
 else()
   set(sanitizers -fsanitize=address,undefined -fno-sanitize-recover=all)
   target_compile_options(options INTERFACE -Wall -Wextra -Wpedantic -Werror
+    # Fields we leave out are meant to be 0.
+    -Wno-missing-field-initializers
     "$<$<CONFIG:Debug>:${sanitizers}>")
   target_link_options(options INTERFACE "$<$<CONFIG:Debug>:${sanitizers}>")
   # Outside Windows, the maths functions are a separate library.
