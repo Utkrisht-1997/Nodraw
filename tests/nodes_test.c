@@ -71,6 +71,21 @@ static void check_picture(const Value *object, double choice, const Palette *exp
     value_free(NODE_OUTLINE, &outlined);
 }
 
+// Someone may have put a single pixel there on purpose.
+static void check_dot(void)
+{
+    Value dot = {0}, outlined = {0};
+    if (!image_create(&dot.image, 3, 3)) {
+        failures++;
+        return;
+    }
+    image_set(&dot.image, 1, 1, (Color){255, 0, 0, 255});
+    const bool ran = node_run(&(Node){NODE_OUTLINE}, (const Value *[NODE_MAX_INPUTS]){&dot}, &outlined);
+    check(ran && image_get(&outlined.image, 1, 1).r == 255, "Outline keeps a single pixel");
+    image_free(&dot.image);
+    value_free(NODE_OUTLINE, &outlined);
+}
+
 int main(void)
 {
     // Unlike the start values, no two settings of a node are the same here.
@@ -110,6 +125,7 @@ int main(void)
     printf("Turned 45 degrees, the tip is at (%.1f, %.1f)\n", tip.x, tip.y);
     check(tip.x > 0 && tip.y < 0, "the tip points to the top right");
 
+    check_dot();
     check_picture(&turned, 0, &PALETTE_CLASSIC, OUTPUT_DIR "/nodes_classic.png");
     check_picture(&turned, 1, &PALETTE_FIRE, OUTPUT_DIR "/nodes_fire.png");
     return failures == 0 ? 0 : 1;

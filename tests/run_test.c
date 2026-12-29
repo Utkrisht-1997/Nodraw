@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "outline.h"
 #include "png.h"
 #include "run.h"
 
@@ -56,6 +57,12 @@ int main(void)
     check(graph_run(&graph, fire_color, &burning) && !same_image(&burning, &plain),
         "one Shade node can feed two Color nodes");
     check(png_save(&burning, OUTPUT_DIR "/graph_fire.png"), "saved " OUTPUT_DIR "/graph_fire.png");
+
+    Image cleaned;
+    check(graph_run(&graph, fire_color, &cleaned) && loose_pixels_remove(&cleaned)
+            && same_image(&cleaned, &burning),
+        "a sword without an outline has no loose pixels");
+    image_free(&cleaned);
 
     graph_set(&graph, blade, 0, 14);
     check(graph_run(&graph, outline, &shorter) && !same_image(&shorter, &sword), "a setting changes the picture");
