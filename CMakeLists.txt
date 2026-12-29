@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 cmake_minimum_required(VERSION 3.25)
-project(nodraw VERSION 0.1.0 LANGUAGES C)
+project(nodraw VERSION 0.1.0 LANGUAGES C CXX)
 
 # Empty for a full release.
 set(NODRAW_STAGE "-alpha.1")
@@ -26,6 +26,7 @@ target_compile_definitions(nodraw PRIVATE NODRAW_VERSION="${NODRAW_VERSION}")
 if(MSVC)
   # Visual Studio's own runtime checks can't be combined with AddressSanitizer.
   string(REPLACE "/RTC1" "" CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG}")
+  string(REPLACE "/RTC1" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
   target_compile_options(options INTERFACE /W4 /WX $<$<CONFIG:Debug>:/fsanitize=address>)
   target_link_options(options INTERFACE $<$<CONFIG:Debug>:/INCREMENTAL:NO>)
   # Visual Studio warns about standard C functions such as fopen.
@@ -60,9 +61,27 @@ foreach(part AUDIO CAMERA GPU HAPTIC HIDAPI JOYSTICK SENSOR)
 endforeach()
 FetchContent_MakeAvailable(SDL3)
 
+# Buttons and sliders. third_party/dear_bindings lets us use this C++ library from C.
+FetchContent_Declare(imgui
+  URL https://github.com/ocornut/imgui/archive/refs/tags/v1.93.1.tar.gz
+  URL_HASH SHA256=ab054563b427b32d3096a1bd975813d355aaabecfeb537f13cfda9d1dedfe2af)
+FetchContent_MakeAvailable(imgui)
+set(bindings ${CMAKE_SOURCE_DIR}/third_party/dear_bindings)
+add_library(imgui STATIC
+  ${imgui_SOURCE_DIR}/imgui.cpp ${imgui_SOURCE_DIR}/imgui_demo.cpp ${imgui_SOURCE_DIR}/imgui_draw.cpp
+  ${imgui_SOURCE_DIR}/imgui_tables.cpp ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+  ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp
+  ${bindings}/dcimgui.cpp ${bindings}/backends/dcimgui_impl_sdl3.cpp
+  ${bindings}/backends/dcimgui_impl_sdlrenderer3.cpp)
+# SYSTEM means that our strict warnings don't apply to these files.
+target_include_directories(imgui SYSTEM PUBLIC ${bindings} ${imgui_SOURCE_DIR}
+  PRIVATE ${imgui_SOURCE_DIR}/backends ${bindings}/backends)
+target_compile_definitions(imgui PRIVATE IMGUI_DISABLE_DEMO_WINDOWS)
+target_link_libraries(imgui PUBLIC SDL3::SDL3-static)
+
 # WIN32 means that no console window opens next to ours.
-add_executable(nodraw-desktop WIN32 src/desktop/main.c src/desktop/view.c)
-target_link_libraries(nodraw-desktop PRIVATE engine SDL3::SDL3-static)
+add_executable(nodraw-desktop WIN32 src/desktop/interface.c src/desktop/main.c src/desktop/view.c)
+target_link_libraries(nodraw-desktop PRIVATE engine imgui)
 target_compile_definitions(nodraw-desktop PRIVATE NODRAW_VERSION="${NODRAW_VERSION}")
 
 enable_testing()
