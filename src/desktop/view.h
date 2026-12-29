@@ -11,4 +11,16 @@ typedef struct {
 // Zoom is always a whole number, so that all pixels get the same size.
 View view_fit(int window_width, int window_height, int picture_width, int picture_height);
 
+// Which part of the node drawing is visible. (left, top) is the point in the
+// corner of the window. With a zoom of 2, everything has twice its normal size.
+typedef struct {
+    double left, top, zoom;
+} Camera;
+
+// Shows a whole area in the middle of the window, but never larger than normal.
+Camera camera_fit(double left, double top, double width, double height, double window_width, double window_height);
+
+// Zooms while the point under the mouse stays where it is.
+Camera camera_zoom(Camera camera, double mouse_x, double mouse_y, double factor);
+
 #endif

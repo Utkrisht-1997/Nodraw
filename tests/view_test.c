@@ -18,6 +18,12 @@ static bool is_view(View view, int left, int top, int zoom)
     return view.left == left && view.top == top && view.zoom == zoom;
 }
 
+static bool is_camera(Camera camera, double left, double top, double zoom)
+{
+    printf("left %g, top %g, zoom %g ", camera.left, camera.top, camera.zoom);
+    return camera.left == left && camera.top == top && camera.zoom == zoom;
+}
+
 int main(void)
 {
     // 720 - 48 = 672 pixels are free, and 672 / 32 = 21.
@@ -26,5 +32,17 @@ int main(void)
     check(is_view(view_fit(367, 367, 32, 32), 39, 39, 9), "zoom is rounded down");
     check(is_view(view_fit(1280, 720, 256, 64), 128, 232, 4), "a wide picture fits too");
     check(is_view(view_fit(40, 40, 64, 64), -12, -12, 1), "in a tiny window the picture is cut off");
+
+    check(is_camera(camera_fit(0, 0, 400, 100, 800, 600), -200, -250, 1), "a small area is not enlarged");
+    check(is_camera(camera_fit(0, 0, 1600, 100, 800, 600), 0, -550, 0.5), "a wide area is made smaller");
+    check(is_camera(camera_fit(50, 20, 100, 1200, 800, 600), -700, 20, 0.5), "so is a tall one, anywhere");
+    check(is_camera(camera_fit(0, 0, 400, 100, 0, 0), 200, 50, 0.1), "a window without any size is harmless");
+
+    // The mouse is over 10 + 100 / 1 = 110, and later over 60 + 100 / 2 = 110.
+    const Camera camera = {10, 20, 1};
+    check(is_camera(camera_zoom(camera, 100, 40, 2), 60, 40, 2), "the point under the mouse stays when zooming in");
+    check(is_camera(camera_zoom(camera, 100, 40, 0.5), -90, -20, 0.5), "and when zooming out");
+    check(camera_zoom(camera, 100, 40, 1000).zoom == 4, "zooming in has a limit");
+    check(is_camera(camera_zoom((Camera){10, 20, 4}, 100, 40, 2), 10, 20, 4), "at the limit nothing moves");
     return failures == 0 ? 0 : 1;
 }
