@@ -182,7 +182,9 @@ static void draw(App *app)
     interface_begin();
     const float width = ImGui_GetIO()->DisplaySize.x;
     const float panel = SDL_min(ImGui_GetFontSize() * 20, width / 2);
-    show_nodes(&app->editor, &app->graph, width - panel);
+    if (show_nodes(&app->editor, &app->graph, width - panel) && !update_picture(app)) {
+        app->editor.message = "The picture can't be made.";
+    }
     show_panel(app, panel);
 
     SDL_SetRenderDrawColor(app->renderer, 26, 26, 32, 255);

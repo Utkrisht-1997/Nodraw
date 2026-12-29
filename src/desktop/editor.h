@@ -18,13 +18,18 @@ typedef struct {
     Point grip;
     // The last dragged node is drawn above the others.
     int front;
+    // While a new line is drawn: the node it starts from, and the input under the
+    // mouse. Both nodes can be NO_NODE.
+    int source, target, target_input;
+    // Why the last connection was refused, or empty.
+    const char *message;
 } Editor;
 
 // Puts all nodes back in their columns. Needed whenever the graph is replaced.
 void editor_arrange(Editor *editor, const Graph *graph);
 
 // Shows every node as a box, in the left part of the window. The mouse can drag
-// them, move the view and zoom.
-void show_nodes(Editor *editor, const Graph *graph, float width);
+// them, connect them, move the view and zoom. Returns true if the graph changed.
+bool show_nodes(Editor *editor, Graph *graph, float width);
 
 #endif
