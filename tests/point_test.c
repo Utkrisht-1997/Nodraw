@@ -48,12 +48,12 @@ static void print_sword(double degrees)
 
 int main(void)
 {
-    const Point start = {3, 0};
+    const Point start = {3, 1};
     const Point origin = {0, 0};
-    check(point_move(start, 2, 5), 5, 5, "moving (3, 0) by 2 right and 5 down");
-    check(point_rotate(start, origin, 90), 0, 3, "turning (3, 0) by 90 degrees");
-    check(point_rotate(start, origin, 45), 2.12132034, 2.12132034, "turning (3, 0) by 45 degrees");
-    check(point_rotate(start, (Point){1, 0}, 180), -1, 0, "turning (3, 0) by 180 around (1, 0)");
+    check(point_move(start, 2, 5), 5, 6, "moving (3, 1) by 2 right and 5 down");
+    check(point_rotate(start, origin, 90), -1, 3, "turning (3, 1) by 90 degrees");
+    check(point_rotate(start, origin, 45), 1.41421356, 2.82842712, "turning (3, 1) by 45 degrees");
+    check(point_rotate(start, (Point){1, 0}, 180), -1, -1, "turning (3, 1) by 180 around (1, 0)");
 
     print_sword(0);
     print_sword(45);
