@@ -86,4 +86,5 @@ Reading PNG files is harder and waits until the paint node in M3.
 - The same file and seed always give the same image
 - A broken file gives a clear message instead of a crash
 - All tests pass with memory checking on
-- Every line has been reviewed and approved
+- Every line has been reviewed and approved. **Not met:** from session 4 on, the owner
+  checked results and explanations, not the code. Each pull request can still be read later.
