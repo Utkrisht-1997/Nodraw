@@ -78,6 +78,23 @@ static void check_joined(void)
     check(shape_contains(&turned, (Point){20.1, 0}), "turned 90 degrees, the tip points right");
 }
 
+// Parts can be joined in ways that no ordinary sword uses.
+static void check_any_parts(void)
+{
+    Part parts[SWORD_PARTS] = {
+        blade_part(classic.blade), pommel_part((Pommel){7}),
+        handle_part(classic.handle), guard_part((Guard){.width = 7, .thickness = 2}),
+    };
+    sword_assemble(parts);
+
+    // 26 + 7 + 8 + 2 = 43, minus an overlap of 1.05, reaches from -20.98 to 20.98.
+    check(shape_contains(&parts[0].shape, (Point){0, -20.9}), "the tip is at the top");
+    check(has_half_width(&parts[3].shape, 20.9, 3.5), "a flat part can be the pommel");
+    check(has_half_width(&parts[3].shape, 19.1, 3.5), "and it doesn't overlap the handle");
+    check(shape_contains(&parts[1].shape, (Point){-2.45, 5.0}), "a round guard covers the blade's corner");
+    check(!shape_contains(&parts[1].shape, (Point){-2.45, 4.8}), "but moves up no further than that");
+}
+
 static int count_pixels(const Shape *shape)
 {
     int count = 0;
@@ -113,6 +130,7 @@ int main(void)
 {
     check_parts();
     check_joined();
+    check_any_parts();
     check_steady(0);
     check_steady(30);
     check_steady(45);
