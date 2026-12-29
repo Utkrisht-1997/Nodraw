@@ -58,7 +58,7 @@ typedef struct {
 static bool update_picture(App *app)
 {
     Image image;
-    const int output = app->graph.count - 1;
+    const int output = graph_output(&app->graph);
     int node, input;
     // If nothing reaches the output, the picture is empty but keeps its size.
     const int size = app->picture != NULL ? app->picture->w : 32;

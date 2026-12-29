@@ -248,13 +248,13 @@ static void show_usable_dot(ImDrawList *list, const Editor *editor, const Graph 
 }
 
 // Shows why something was refused, or else what the picture still needs.
-static void show_message(ImDrawList *list, const Editor *editor, const Graph *graph, ImVec2 place, float u)
+static void show_message(ImDrawList *list, const Editor *editor, Graph *graph, ImVec2 place, float u)
 {
     const ImU32 color = RGB(255, 140, 120);
     char text[160];
     int node, input;
     SDL_strlcpy(text, editor->reason[0] != '\0' ? editor->reason : editor->message, sizeof(text));
-    if (graph_find_empty(graph, graph->count - 1, &node, &input)) {
+    if (graph_find_empty(graph, graph_output(graph), &node, &input)) {
         if (editor->source == NO_NODE) {
             show_ring(list, input_dot(box_corner(editor, node, u), input, u), u, color);
         }
@@ -338,6 +338,43 @@ void editor_arrange(Editor *editor, const Graph *graph)
     editor->reason[0] = '\0';
 }
 
+// A right click on the background opens a list of all nodes. Returns true if the user
+// has added one.
+static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
+{
+    if (ImGui_IsWindowHovered(0) && ImGui_IsMouseClicked(ImGuiMouseButton_Right) && editor->source == NO_NODE
+        && editor->dragged == NO_NODE && find_node(editor, graph, mouse) == NO_NODE) {
+        editor->menu = mouse;
+        ImGui_OpenPopup("Add a node", 0);
+    }
+    if (!ImGui_BeginPopup("Add a node", 0)) {
+        return false;
+    }
+    int added = NO_NODE;
+    ImGui_TextDisabled("Add a node");
+    if (ImGui_IsKeyPressed(ImGuiKey_Escape)) {
+        ImGui_CloseCurrentPopup();
+    }
+    for (int kind = 0; kind < NODE_KIND_COUNT; kind++) {
+        if (kind == NODE_ASSEMBLE || kind == NODE_SHADE) {
+            ImGui_Separator();
+        }
+        // There is always exactly one Output.
+        const bool possible = graph->count < GRAPH_MAX_NODES;
+        if (kind != NODE_OUTPUT && ImGui_MenuItemEx(node_info((NodeKind)kind)->name, NULL, false, possible)) {
+            added = graph_add(graph, (NodeKind)kind);
+        }
+    }
+    ImGui_EndPopup();
+    if (added == NO_NODE) {
+        return false;
+    }
+    editor->places[added] = editor->menu;
+    editor->front = added;
+    editor->fitted = false;
+    return true;
+}
+
 bool show_nodes(Editor *editor, Graph *graph, float width)
 {
     const float height = ImGui_GetIO()->DisplaySize.y;
@@ -351,8 +388,10 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
     // Keeping the mouse inside means that no box can get lost outside.
     const ImVec2 mouse = ImGui_GetIO()->MousePos;
     const ImVec2 inside = {SDL_clamp(mouse.x, 0, width) / normal, SDL_clamp(mouse.y, 0, height) / normal};
-    const bool changed = editor->dragged == NO_NODE && connect_nodes(editor, graph, under_mouse(editor, inside));
+    bool changed = editor->dragged == NO_NODE && connect_nodes(editor, graph, under_mouse(editor, inside));
     const int highlighted = editor->source == NO_NODE ? handle_mouse(editor, graph, inside) : NO_NODE;
+
+    changed = show_add_menu(editor, graph, under_mouse(editor, inside)) || changed;
 
     const float u = (float)editor->camera.zoom * normal;
     ImDrawList *list = ImGui_GetWindowDrawList();
@@ -374,7 +413,7 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
     }
     show_message(list, editor, graph, (ImVec2){12 * normal, height - 54 * normal}, u);
     ImDrawList_AddText(list, (ImVec2){12 * normal, height - 28 * normal}, RGB(120, 120, 135),
-        "Turn the wheel: zoom    Hold the wheel and drag: move    Double-click the background: show all");
+        "Right-click: add a node    Wheel: zoom    Hold the wheel and drag: move    Double-click: show all");
     ImGui_End();
     return changed;
 }
