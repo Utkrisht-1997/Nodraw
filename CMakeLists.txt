@@ -48,6 +48,23 @@ else()
   target_link_libraries(options INTERFACE m)
 endif()
 
+# Windows, mouse and keyboard. Only the parts we use are built.
+include(FetchContent)
+FetchContent_Declare(SDL3
+  URL https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz
+  URL_HASH SHA256=60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427)
+set(SDL_SHARED OFF)
+set(SDL_STATIC ON)
+foreach(part AUDIO CAMERA GPU HAPTIC HIDAPI JOYSTICK SENSOR)
+  set(SDL_${part} OFF)
+endforeach()
+FetchContent_MakeAvailable(SDL3)
+
+# WIN32 means that no console window opens next to ours.
+add_executable(nodraw-desktop WIN32 src/desktop/main.c)
+target_link_libraries(nodraw-desktop PRIVATE engine SDL3::SDL3-static)
+target_compile_definitions(nodraw-desktop PRIVATE NODRAW_VERSION="${NODRAW_VERSION}")
+
 enable_testing()
 add_test(NAME prints_version COMMAND nodraw)
 set_tests_properties(prints_version PROPERTIES
