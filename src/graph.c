@@ -79,6 +79,26 @@ bool graph_connect(Graph *graph, int from, int to, int input)
     return true;
 }
 
+int graph_output(Graph *graph)
+{
+    for (int i = 0; i < graph->count; i++) {
+        if (graph->nodes[i].kind == NODE_OUTPUT) {
+            return i;
+        }
+    }
+    const int last = graph->count - 1;
+    if (last < 0 || node_info(graph->nodes[last].kind)->output != VALUE_IMAGE) {
+        return NO_NODE;
+    }
+    const int output = graph_add(graph, NODE_OUTPUT);
+    if (output == NO_NODE) {
+        // The graph is full, but the last node gives the same picture.
+        return last;
+    }
+    graph_connect(graph, last, output, 0);
+    return output;
+}
+
 bool graph_can_connect(const Graph *graph, int from, int to, int input, char *reason, size_t size)
 {
     static const char *const types[] = {

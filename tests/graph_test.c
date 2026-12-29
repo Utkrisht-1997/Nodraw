@@ -185,12 +185,35 @@ static void check_reasons(void)
     check_reason(&graph, guard, guard, 0, "");
 }
 
+static void check_output(void)
+{
+    Graph graph = {0};
+    check(graph_output(&graph) == NO_NODE, "an empty graph has no output");
+    const int color = graph_add(&graph, NODE_COLOR);
+    const int output = graph_output(&graph);
+    check(output == 1 && graph.nodes[output].kind == NODE_OUTPUT, "an output is added");
+    check(graph.nodes[output].inputs[0] == color, "it shows the last node");
+
+    graph_add(&graph, NODE_BLADE);
+    check(graph_output(&graph) == output && graph.count == 3, "later nodes don't add another one");
+    graph.nodes[output].inputs[0] = NO_NODE;
+    check(graph_output(&graph) == output && graph.nodes[output].inputs[0] == NO_NODE, "it can stay unconnected");
+
+    graph = (Graph){0};
+    graph_add(&graph, NODE_BLADE);
+    check(graph_output(&graph) == NO_NODE && graph.count == 1, "a blade is not an image to show");
+    while (graph_add(&graph, NODE_COLOR) != NO_NODE) {
+    }
+    check(graph_output(&graph) == GRAPH_MAX_NODES - 1, "a full graph shows its last node");
+}
+
 int main(void)
 {
     check_connections();
     check_order();
     check_settings();
     check_reasons();
+    check_output();
 
     const char *types[] = {"part", "object", "shaded object", "palette", "image"};
     bool all_named = true;

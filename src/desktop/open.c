@@ -54,8 +54,9 @@ bool open_graph(const char *path, Graph *graph)
     if (!read) {
         return SDL_SetError("%s, line %d: %s", name, error.line, error.message);
     }
-    if (graph->count == 0 || node_info(graph->nodes[graph->count - 1].kind)->output != VALUE_IMAGE) {
-        return SDL_SetError("%s: the last node must make an image, like Color or Outline.", name);
+    const int output = graph_output(graph);
+    if (output == NO_NODE || output != graph->count - 1) {
+        return SDL_SetError("%s: the last node must be Output, or make an image like Color or Outline.", name);
     }
     return true;
 }

@@ -56,12 +56,13 @@ static bool make_picture(const char *input, const char *text, uint32_t seed, con
         fprintf(stderr, "%s, line %d: %s\n", input, error.line, error.message);
         return false;
     }
-    if (graph.count == 0 || node_info(graph.nodes[graph.count - 1].kind)->output != VALUE_IMAGE) {
-        fprintf(stderr, "%s: the last node must make an image, like Color or Outline\n", input);
+    const int result = graph_output(&graph);
+    if (result == NO_NODE) {
+        fprintf(stderr, "%s: there must be an Output, or a last node that makes an image, like Color\n", input);
         return false;
     }
     Image image;
-    if (!graph_run(&graph, graph.count - 1, &image)) {
+    if (!graph_run(&graph, result, &image)) {
         fprintf(stderr, "There is not enough memory for this picture\n");
         return false;
     }
