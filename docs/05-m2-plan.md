@@ -67,8 +67,10 @@ It comes after the nodes, because those are what the owner needs for proper feed
 |---|---|---|---|
 | SDL3: window, mouse, keyboard, drawing | Session 21 | zlib | C |
 | Dear ImGui: buttons and sliders | Session 24 | MIT | C++ |
+| Roboto Medium: the font, included in Dear ImGui's download | Session 24 | Apache 2.0 | - |
 
-All of these licences allow use in a GPL program.
+All of these licences allow use in a GPL program. The first release with a window must
+include their texts.
 
 - The version is fixed, and CMake downloads it and checks that it is unchanged.
 - The first build after adding one takes a few minutes longer.

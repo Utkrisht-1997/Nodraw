@@ -5,11 +5,26 @@
 #include <backends/dcimgui_impl_sdlrenderer3.h>
 #include <dcimgui.h>
 
+// The Roboto font. CMake makes font.c from the font file.
+extern const unsigned char font_data[];
+extern const int font_size;
+
+static void use_font(void)
+{
+    // Dear ImGui frees the copy when it stops.
+    void *copy = ImGui_MemAlloc((size_t)font_size);
+    SDL_memcpy(copy, font_data, (size_t)font_size);
+    ImFontAtlas_AddFontFromMemoryTTF(ImGui_GetIO()->Fonts, copy, font_size, 0, NULL, NULL);
+    ImGui_GetStyle()->FontSizeBase = 16;
+}
+
 bool interface_start(SDL_Window *window, SDL_Renderer *renderer)
 {
     ImGui_CreateContext(NULL);
     // Otherwise it would leave a settings file wherever Nodraw is started.
     ImGui_GetIO()->IniFilename = NULL;
+
+    use_font();
 
     ImGuiStyle *style = ImGui_GetStyle();
     style->FrameRounding = 4;
