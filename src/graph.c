@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "graph.h"
 
+#include <stddef.h>
+
 static const NodeInfo infos[NODE_KIND_COUNT] = {
-    [NODE_BLADE] = {"Blade", VALUE_PART, 0, {0}},
-    [NODE_GUARD] = {"Guard", VALUE_PART, 0, {0}},
-    [NODE_HANDLE] = {"Handle", VALUE_PART, 0, {0}},
-    [NODE_POMMEL] = {"Pommel", VALUE_PART, 0, {0}},
+    [NODE_BLADE] = {"Blade", VALUE_PART, 0, {0},
+        {{"Length", 26, 1, 256}, {"Width", 5, 1, 64}, {"Tip length", 4, 0, 256}, {"Taper", 0.1, 0, 1}}},
+    [NODE_GUARD] = {"Guard", VALUE_PART, 0, {0}, {{"Width", 11, 1, 256}, {"Thickness", 2, 1, 64}}},
+    [NODE_HANDLE] = {"Handle", VALUE_PART, 0, {0}, {{"Length", 8, 1, 256}, {"Width", 3, 1, 64}}},
+    [NODE_POMMEL] = {"Pommel", VALUE_PART, 0, {0}, {{"Size", 5, 1, 64}}},
     [NODE_ASSEMBLE] = {"Assemble", VALUE_OBJECT, 4, {VALUE_PART, VALUE_PART, VALUE_PART, VALUE_PART}},
-    [NODE_ROTATE] = {"Rotate", VALUE_OBJECT, 1, {VALUE_OBJECT}},
-    [NODE_SHADE] = {"Shade", VALUE_SHADED, 1, {VALUE_OBJECT}},
+    [NODE_ROTATE] = {"Rotate", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Degrees", 45, -360, 360}}},
+    [NODE_SHADE] = {"Shade", VALUE_SHADED, 1, {VALUE_OBJECT}, {{"Canvas", 32, 8, 256}}},
     [NODE_PALETTE] = {"Palette", VALUE_PALETTE, 0, {0}},
     [NODE_COLOR] = {"Color", VALUE_IMAGE, 2, {VALUE_SHADED, VALUE_PALETTE}},
     [NODE_OUTLINE] = {"Outline", VALUE_IMAGE, 1, {VALUE_IMAGE}},
@@ -24,13 +27,32 @@ int graph_add(Graph *graph, NodeKind kind)
     if (graph->count >= GRAPH_MAX_NODES) {
         return NO_NODE;
     }
-    graph->nodes[graph->count] = (Node){kind, {NO_NODE, NO_NODE, NO_NODE, NO_NODE}};
+    Node *node = &graph->nodes[graph->count];
+    *node = (Node){kind, {NO_NODE, NO_NODE, NO_NODE, NO_NODE}};
+    for (int i = 0; i < NODE_MAX_SETTINGS; i++) {
+        node->settings[i] = node_info(kind)->settings[i].start;
+    }
     return graph->count++;
 }
 
 static bool has_node(const Graph *graph, int index)
 {
     return index >= 0 && index < graph->count;
+}
+
+bool graph_set(Graph *graph, int index, int setting, double value)
+{
+    if (!has_node(graph, index) || setting < 0 || setting >= NODE_MAX_SETTINGS) {
+        return false;
+    }
+    Node *node = &graph->nodes[index];
+    const SettingInfo *info = &node_info(node->kind)->settings[setting];
+    // Written this way round, this also refuses NaN, which fails every comparison.
+    if (info->name == NULL || !(value >= info->min && value <= info->max)) {
+        return false;
+    }
+    node->settings[setting] = value;
+    return true;
 }
 
 bool graph_connect(Graph *graph, int from, int to, int input)

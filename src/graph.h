@@ -6,6 +6,7 @@
 
 #define GRAPH_MAX_NODES 256
 #define NODE_MAX_INPUTS 4
+#define NODE_MAX_SETTINGS 4
 #define NO_NODE (-1)
 
 // What travels along a connection. Only matching types can be connected.
@@ -31,17 +32,25 @@ typedef enum {
     NODE_KIND_COUNT,
 } NodeKind;
 
+// A new node gets the start value. Settings a node doesn't use have no name.
+typedef struct {
+    const char *name;
+    double start, min, max;
+} SettingInfo;
+
 typedef struct {
     const char *name;
     ValueType output;
     int input_count;
     ValueType inputs[NODE_MAX_INPUTS];
+    SettingInfo settings[NODE_MAX_SETTINGS];
 } NodeInfo;
 
 // Each input holds the index of the node connected to it, or NO_NODE.
 typedef struct {
     NodeKind kind;
     int inputs[NODE_MAX_INPUTS];
+    double settings[NODE_MAX_SETTINGS];
 } Node;
 
 typedef struct {
@@ -53,6 +62,10 @@ const NodeInfo *node_info(NodeKind kind);
 
 // Returns the new node's index, or NO_NODE if the graph is full.
 int graph_add(Graph *graph, NodeKind kind);
+
+// Returns false, changing nothing, if there is no such setting or the value is
+// outside its limits.
+bool graph_set(Graph *graph, int index, int setting, double value);
 
 // Replaces any earlier connection. Returns false, changing nothing, if the two
 // don't fit together or the connection would make a loop.

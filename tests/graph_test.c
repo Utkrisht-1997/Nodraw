@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "graph.h"
 
+#include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
 
@@ -124,10 +125,43 @@ static void check_order(void)
     check(!graph_order(&graph, order), "a graph with a loop has no order");
 }
 
+static void check_settings(void)
+{
+    bool all_fit = true;
+    for (int kind = 0; kind < NODE_KIND_COUNT; kind++) {
+        const NodeInfo *info = node_info((NodeKind)kind);
+        for (int i = 0; i < NODE_MAX_SETTINGS && info->settings[i].name != NULL; i++) {
+            const SettingInfo *setting = &info->settings[i];
+            printf("%-9s %-10s starts at %g, from %g to %g\n", info->name, setting->name, setting->start,
+                setting->min, setting->max);
+            all_fit = all_fit && setting->start >= setting->min && setting->start <= setting->max;
+        }
+    }
+    check(all_fit, "every setting starts within its limits");
+
+    Graph graph = {0};
+    const int first = graph_add(&graph, NODE_GUARD);
+    const int second = graph_add(&graph, NODE_GUARD);
+    const double *settings = graph.nodes[second].settings;
+    check(settings[0] == 11 && settings[1] == 2, "a new guard is 11 wide and 2 thick");
+    check(graph_set(&graph, second, 1, 3) && settings[1] == 3, "a setting can be changed");
+    check(settings[0] == 11 && graph.nodes[first].settings[1] == 2, "nothing else changes");
+
+    check(graph_set(&graph, second, 1, 1) && graph_set(&graph, second, 1, 64), "both limits are allowed");
+    check(!graph_set(&graph, second, 1, 0.9) && !graph_set(&graph, second, 1, 64.1), "values past them are not");
+    check(!graph_set(&graph, second, 1, NAN), "a value that isn't a number is refused");
+    check(settings[1] == 64, "a refused value changes nothing");
+    check(!graph_set(&graph, second, 2, 0), "a setting without a name is refused");
+    check(!graph_set(&graph, second, -1, 0) && !graph_set(&graph, second, NODE_MAX_SETTINGS, 0),
+        "a setting that doesn't exist is refused");
+    check(!graph_set(&graph, NO_NODE, 0, 11) && !graph_set(&graph, 2, 0, 11), "so is a node that doesn't exist");
+}
+
 int main(void)
 {
     check_connections();
     check_order();
+    check_settings();
 
     const char *types[] = {"part", "object", "shaded object", "palette", "image"};
     bool all_named = true;
