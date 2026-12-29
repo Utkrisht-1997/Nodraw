@@ -28,4 +28,16 @@ Shape guard_shape(Guard guard);
 Shape handle_shape(Handle handle);
 Shape pommel_shape(Pommel pommel);
 
+typedef struct {
+    Blade blade;
+    Guard guard;
+    Handle handle;
+    Pommel pommel;
+} Sword;
+
+#define SWORD_PARTS 4
+
+// Joins the parts from tip to pommel, with (0, 0) in the middle of the sword.
+void sword_shapes(Sword sword, Shape parts[SWORD_PARTS]);
+
 #endif

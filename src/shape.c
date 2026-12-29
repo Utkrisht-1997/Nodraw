@@ -30,3 +30,19 @@ bool shape_contains(const Shape *shape, Point point)
     }
     return inside;
 }
+
+Shape shape_move(Shape shape, double right, double down)
+{
+    for (int i = 0; i < shape.count; i++) {
+        shape.points[i] = point_move(shape.points[i], right, down);
+    }
+    return shape;
+}
+
+Shape shape_rotate(Shape shape, Point center, double degrees)
+{
+    for (int i = 0; i < shape.count; i++) {
+        shape.points[i] = point_rotate(shape.points[i], center, degrees);
+    }
+    return shape;
+}
