@@ -14,8 +14,8 @@ set(CMAKE_C_EXTENSIONS OFF)
 add_library(options INTERFACE)
 
 add_library(engine STATIC
-  src/draw.c src/graph.c src/image.c src/outline.c src/part.c src/png.c src/point.c
-  src/shade.c src/shape.c src/surface.c src/sword.c)
+  src/draw.c src/graph.c src/image.c src/nodes.c src/outline.c src/part.c src/png.c
+  src/point.c src/shade.c src/shape.c src/surface.c src/sword.c)
 target_include_directories(engine PUBLIC src)
 target_link_libraries(engine PUBLIC options)
 
@@ -103,3 +103,7 @@ add_test(NAME outline COMMAND outline_test)
 add_executable(graph_test tests/graph_test.c)
 target_link_libraries(graph_test PRIVATE engine)
 add_test(NAME graph COMMAND graph_test)
+
+add_executable(nodes_test tests/nodes_test.c)
+target_link_libraries(nodes_test PRIVATE engine)
+add_test(NAME nodes COMMAND nodes_test)
