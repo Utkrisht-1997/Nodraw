@@ -104,15 +104,23 @@ static double top_at(const Shape *shape, double x)
 void sword_assemble(Part parts[SWORD_PARTS])
 {
     double tops[SWORD_PARTS] = {0};
+    int last = 0;
     for (int i = 1; i < SWORD_PARTS; i++) {
-        const Shape *above = &parts[i - 1].shape;
+        const Shape *above = &parts[last].shape;
         const Shape *below = &parts[i].shape;
+        if (above->count == 0) {
+            last = i;
+        }
+        if (above->count == 0 || below->count == 0) {
+            continue;
+        }
         // A round part moves up until it covers the corners of the part above.
         const double corner = fmax(left_end(above), left_end(below));
-        tops[i] = tops[i - 1] + bottom_end(above) - top_at(below, corner);
+        tops[i] = tops[last] + bottom_end(above) - top_at(below, corner);
+        last = i;
     }
 
-    const double total = tops[SWORD_PARTS - 1] + bottom_end(&parts[SWORD_PARTS - 1].shape);
+    const double total = tops[last] + bottom_end(&parts[last].shape);
     for (int i = 0; i < SWORD_PARTS; i++) {
         parts[i].shape = shape_move(parts[i].shape, 0, tops[i] - total / 2);
     }
@@ -175,10 +183,15 @@ void sword_place(Part parts[SWORD_PARTS], Point center, double degrees)
         parts[i].shape = shape_move(turned, center.x, center.y);
     }
 
-    // The whole sword follows the guard, so no gaps can open around it.
-    const Point guard_move = to_pixel(middle_of(&parts[1].shape), false);
+    // The whole sword follows the guard, so no gaps can open around it. Without a
+    // guard, it follows the first part there is.
+    int leader = parts[1].shape.count > 0 ? 1 : 0;
+    while (leader < SWORD_PARTS - 1 && parts[leader].shape.count == 0) {
+        leader++;
+    }
+    const Point move = to_pixel(middle_of(&parts[leader].shape), false);
     for (int i = 0; i < SWORD_PARTS; i++) {
-        parts[i].shape = shape_move(parts[i].shape, guard_move.x, guard_move.y);
+        parts[i].shape = shape_move(parts[i].shape, move.x, move.y);
     }
     const Shape *pommel = &parts[3].shape;
     const Point pommel_move = to_pixel(middle_of(pommel), has_even_size(pommel));

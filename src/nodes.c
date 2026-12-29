@@ -44,7 +44,8 @@ static bool run_assemble(const double *settings, const Value *const *inputs, Val
 {
     (void)settings;
     for (int i = 0; i < SWORD_PARTS; i++) {
-        output->object[i] = inputs[i]->part;
+        // A part without any corners takes no space and draws nothing.
+        output->object[i] = inputs[i] != NULL ? inputs[i]->part : (Part){0};
     }
     sword_assemble(output->object);
     return true;
@@ -88,7 +89,7 @@ static bool run_color(const double *settings, const Value *const *inputs, Value 
     if (!image_create(&output->image, shaded->width, shaded->height)) {
         return false;
     }
-    shaded_color(shaded, inputs[1]->palette, &output->image);
+    shaded_color(shaded, inputs[1] != NULL ? inputs[1]->palette : &PALETTE_CLASSIC, &output->image);
     // Not in Outline: art without an outline needs this too.
     return loose_pixels_remove(&output->image);
 }

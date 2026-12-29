@@ -2,6 +2,7 @@
 #include "outline.h"
 #include "png.h"
 #include "run.h"
+#include "sword.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -20,6 +21,53 @@ static bool same_image(const Image *a, const Image *b)
         && memcmp(a->pixels, b->pixels, (size_t)a->width * a->height * sizeof(Color)) == 0;
 }
 
+static int count_pixels(const Image *image)
+{
+    int count = 0;
+    for (int i = 0; i < image->width * image->height; i++) {
+        count += image->pixels[i].a != 0;
+    }
+    return count;
+}
+
+// Runs a sword with every choice of parts, and prints how many pixels each one has.
+static void check_missing_parts(void)
+{
+    Graph graph = {0};
+    const int assemble = graph_add(&graph, NODE_ASSEMBLE), shade = graph_add(&graph, NODE_SHADE);
+    const int color = graph_add(&graph, NODE_COLOR), palette = graph_add(&graph, NODE_PALETTE);
+    // An upright sword is taller than the usual canvas.
+    graph_set(&graph, shade, 0, 64);
+    graph_connect(&graph, assemble, shade, 0);
+    graph_connect(&graph, shade, color, 0);
+    int parts[SWORD_PARTS], pixels[1 << SWORD_PARTS] = {0};
+    for (int i = 0; i < SWORD_PARTS; i++) {
+        parts[i] = graph_add(&graph, (NodeKind)(NODE_BLADE + i));
+    }
+    bool ran = true, smaller = true;
+    Image image, classic;
+    for (int choice = 0; choice < 1 << SWORD_PARTS; choice++) {
+        for (int i = 0; i < SWORD_PARTS; i++) {
+            graph.nodes[assemble].inputs[i] = choice >> i & 1 ? parts[i] : NO_NODE;
+        }
+        ran = graph_run(&graph, color, &image) && ran;
+        pixels[choice] = count_pixels(&image);
+        image_free(&image);
+        printf("%d ", pixels[choice]);
+        for (int i = 0; i < SWORD_PARTS; i++) {
+            smaller = smaller && (!(choice >> i & 1) || pixels[choice] > pixels[choice & ~(1 << i)]);
+        }
+    }
+    check(ran && smaller, "every part can be left out, and is then missing in the picture");
+    check(pixels[0] == 0, "without any parts, the picture is empty");
+
+    check(graph_run(&graph, color, &image) && graph_connect(&graph, palette, color, 1)
+            && graph_run(&graph, color, &classic) && same_image(&image, &classic),
+        "without a palette, the colors are the classic ones");
+    image_free(&image);
+    image_free(&classic);
+}
+
 static void check_empty_inputs(void)
 {
     Graph graph = {0};
@@ -29,9 +77,8 @@ static void check_empty_inputs(void)
     int node = NO_NODE, input = NO_NODE;
     check(graph_find_empty(&graph, outline, &node, &input) && node == outline && input == 0, "its own input is empty");
     graph_connect(&graph, color, outline, 0);
+    check(graph_find_empty(&graph, outline, &node, &input) && node == color && input == 0, "so is one before it");
     graph_connect(&graph, shade, color, 0);
-    check(graph_find_empty(&graph, outline, &node, &input) && node == color && input == 1, "so is one before it");
-    graph_connect(&graph, palette, color, 1);
     check(graph_find_empty(&graph, outline, &node, &input) && node == shade && input == 0, "or one further back");
     check(!graph_find_empty(&graph, palette, &node, &input), "a node without inputs needs nothing");
     check(graph_find_empty(&graph, unused, &node, &input) && node == unused, "an unused node only matters for itself");
@@ -41,6 +88,7 @@ static void check_empty_inputs(void)
 int main(void)
 {
     check_empty_inputs();
+    check_missing_parts();
 
     // Added back to front, so running them by number would not work.
     Graph graph = {0};
@@ -66,7 +114,8 @@ int main(void)
     graph_connect(&graph, color, outline, 0);
 
     Image sword, plain, burning, shorter, none;
-    check(!graph_run(&graph, outline, &none), "without a pommel, the sword can't be made");
+    check(graph_run(&graph, outline, &shorter), "a sword without a pommel can be made");
+    image_free(&shorter);
     graph_connect(&graph, graph_add(&graph, NODE_POMMEL), assemble, 3);
     graph_add(&graph, NODE_ROTATE);
     check(graph_run(&graph, outline, &sword), "a node that isn't needed may be unconnected");
