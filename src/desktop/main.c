@@ -2,6 +2,7 @@
 #include "interface.h"
 #include "read.h"
 #include "run.h"
+#include "settings.h"
 #include "view.h"
 
 #include <SDL3/SDL.h>
@@ -42,18 +43,40 @@ static SDL_Texture *make_texture(SDL_Renderer *renderer, const Image *image)
     return texture;
 }
 
-static SDL_Texture *make_sword(SDL_Renderer *renderer)
-{
+typedef struct {
+    SDL_Renderer *renderer;
     Graph graph;
-    ReadError error;
+    SDL_Texture *picture;
+    int brightness;
+} App;
+
+// Returns false, keeping the old picture, if the graph can't make one.
+static bool update_picture(App *app)
+{
     Image image;
-    if (!graph_read(&graph, start_sword, 0, &error) || !graph_run(&graph, graph.count - 1, &image)) {
-        SDL_SetError("The first sword can't be made. %s", error.message);
-        return NULL;
+    if (!graph_run(&app->graph, app->graph.count - 1, &image)) {
+        SDL_SetError("The picture can't be made.");
+        return false;
     }
-    SDL_Texture *texture = make_texture(renderer, &image);
+    SDL_Texture *texture = make_texture(app->renderer, &image);
     image_free(&image);
-    return texture;
+    if (texture == NULL) {
+        return false;
+    }
+    SDL_DestroyTexture(app->picture);
+    app->picture = texture;
+    return true;
+}
+
+static bool reset(App *app)
+{
+    ReadError error;
+    app->brightness = START_BRIGHTNESS;
+    if (!graph_read(&app->graph, start_sword, 0, &error)) {
+        SDL_SetError("The first sword can't be read. %s", error.message);
+        return false;
+    }
+    return update_picture(app);
 }
 
 // Shows which parts of the picture are transparent.
@@ -74,25 +97,34 @@ static void draw_checkerboard(SDL_Renderer *renderer, View view, int width, int 
 }
 
 // Returns the panel's width, so that the picture can stay out of its way.
-static int show_panel(int *brightness)
+static int show_panel(App *app)
 {
     const ImVec2 window = ImGui_GetIO()->DisplaySize;
     const float width = SDL_min(ImGui_GetFontSize() * 20, window.x / 2);
     ImGui_SetNextWindowPos((ImVec2){window.x - width, 0}, ImGuiCond_Always);
     ImGui_SetNextWindowSize((ImVec2){width, window.y}, ImGuiCond_Always);
-    ImGui_Begin("Picture", NULL, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
-    ImGui_SliderIntEx("Background", brightness, 0, 239, "%d", ImGuiSliderFlags_AlwaysClamp);
-    if (ImGui_Button("Reset")) {
-        *brightness = START_BRIGHTNESS;
+    ImGui_Begin("Sword", NULL, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
+    // Leaves the same room for names everywhere, so that the sliders line up.
+    ImGui_PushItemWidth(ImGui_GetFontSize() * -6);
+    if (show_settings(&app->graph)) {
+        update_picture(app);
+    }
+    ImGui_SeparatorText("View");
+    ImGui_SliderIntEx("Background", &app->brightness, 0, 239, "%d", ImGuiSliderFlags_AlwaysClamp);
+    ImGui_PopItemWidth();
+    if (ImGui_Button("Reset everything")) {
+        reset(app);
     }
     ImGui_End();
     return (int)(width * ImGui_GetIO()->DisplayFramebufferScale.x);
 }
 
-static void draw(SDL_Renderer *renderer, SDL_Texture *picture, int *brightness)
+static void draw(App *app)
 {
     interface_begin();
-    const int panel = show_panel(brightness);
+    const int panel = show_panel(app);
+    SDL_Renderer *renderer = app->renderer;
+    SDL_Texture *picture = app->picture;
 
     SDL_SetRenderDrawColor(renderer, 38, 38, 46, 255);
     SDL_RenderClear(renderer);
@@ -100,7 +132,7 @@ static void draw(SDL_Renderer *renderer, SDL_Texture *picture, int *brightness)
     int width = 0, height = 0;
     SDL_GetCurrentRenderOutputSize(renderer, &width, &height);
     const View view = view_fit(width - panel, height, picture->w, picture->h);
-    draw_checkerboard(renderer, view, picture->w, picture->h, *brightness);
+    draw_checkerboard(renderer, view, picture->w, picture->h, app->brightness);
     const SDL_FRect area = {
         (float)view.left, (float)view.top, (float)(picture->w * view.zoom), (float)(picture->h * view.zoom),
     };
@@ -119,25 +151,23 @@ int main(int argc, char **argv)
     }
 
     SDL_Window *window = NULL;
-    SDL_Renderer *renderer = NULL;
+    App app = {0};
     const SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
-    SDL_Texture *picture = NULL;
-    if (SDL_CreateWindowAndRenderer("Nodraw " NODRAW_VERSION, 1280, 720, flags, &window, &renderer)) {
-        SDL_SetRenderVSync(renderer, 1);
-        picture = make_sword(renderer);
+    bool opened = false;
+    if (SDL_CreateWindowAndRenderer("Nodraw " NODRAW_VERSION, 1280, 720, flags, &window, &app.renderer)) {
+        SDL_SetRenderVSync(app.renderer, 1);
+        opened = reset(&app) && interface_start(window, app.renderer);
     }
-    const bool opened = picture != NULL && interface_start(window, renderer);
     if (!opened) {
         show_error();
     }
 
-    int brightness = START_BRIGHTNESS;
     // The interface handles about one key or click per frame, so fast typing needs several.
     const int frames_after_event = 20;
     int frames = frames_after_event;
     bool running = opened;
     while (running) {
-        draw(renderer, picture, &brightness);
+        draw(&app);
         frames--;
         // With nothing left to draw, sleep until something happens.
         SDL_Event event;
@@ -153,8 +183,8 @@ int main(int argc, char **argv)
     if (opened) {
         interface_stop();
     }
-    SDL_DestroyTexture(picture);
-    SDL_DestroyRenderer(renderer);
+    SDL_DestroyTexture(app.picture);
+    SDL_DestroyRenderer(app.renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
     return opened ? 0 : 1;
