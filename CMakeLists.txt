@@ -13,7 +13,7 @@ set(CMAKE_C_EXTENSIONS OFF)
 # Warnings and memory checks, shared by all our code.
 add_library(options INTERFACE)
 
-add_library(engine STATIC src/image.c src/png.c)
+add_library(engine STATIC src/image.c src/png.c src/point.c)
 target_include_directories(engine PUBLIC src)
 target_link_libraries(engine PUBLIC options)
 
@@ -40,6 +40,8 @@ else()
   target_compile_options(options INTERFACE -Wall -Wextra -Wpedantic -Werror
     "$<$<CONFIG:Debug>:${sanitizers}>")
   target_link_options(options INTERFACE "$<$<CONFIG:Debug>:${sanitizers}>")
+  # Outside Windows, the maths functions are a separate library.
+  target_link_libraries(options INTERFACE m)
 endif()
 
 enable_testing()
@@ -55,3 +57,7 @@ add_executable(png_test tests/png_test.c)
 target_link_libraries(png_test PRIVATE engine)
 target_compile_definitions(png_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
 add_test(NAME png COMMAND png_test)
+
+add_executable(point_test tests/point_test.c)
+target_link_libraries(point_test PRIVATE engine)
+add_test(NAME point COMMAND point_test)
