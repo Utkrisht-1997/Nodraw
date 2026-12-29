@@ -49,12 +49,12 @@ static ImVec2 input_dot(ImVec2 corner, int input, float u)
     return (ImVec2){corner.x, SDL_roundf(corner.y + TITLE_HEIGHT * u) + (input * ROW_HEIGHT + 5 + ROW_HEIGHT / 2) * u};
 }
 
-static void show_line(ImDrawList *list, ImVec2 from, ImVec2 to, float u, ValueType type, bool highlighted)
+static void show_line(ImDrawList *list, ImVec2 from, ImVec2 to, float u, ImU32 color, bool highlighted)
 {
     // The line leaves to the right and arrives from the left, even if it must go back.
     const float bend = SDL_max(30 * u, SDL_fabsf(to.x - from.x) / 2);
     ImDrawList_AddBezierCubic(list, from, (ImVec2){from.x + bend, from.y}, (ImVec2){to.x - bend, to.y}, to,
-        type_colors[type], (highlighted ? 4 : 2) * u, 0, 0);
+        color, (highlighted ? 4 : 2) * u, 0, 0);
 }
 
 // The lines of the highlighted node are thicker.
@@ -66,7 +66,7 @@ static void show_lines(ImDrawList *list, const Editor *editor, const Graph *grap
             if (source != NO_NODE) {
                 const ImVec2 from = output_dot(box_corner(editor, source, u), u);
                 const ImVec2 to = input_dot(box_corner(editor, i, u), j, u);
-                show_line(list, from, to, u, node_info(graph->nodes[source].kind)->output,
+                show_line(list, from, to, u, type_colors[node_info(graph->nodes[source].kind)->output],
                     i == highlighted || source == highlighted);
             }
         }
@@ -116,6 +116,84 @@ static int find_node(const Editor *editor, const Graph *graph, Point mouse)
     return NO_NODE;
 }
 
+static Point under_mouse(const Editor *editor, ImVec2 mouse)
+{
+    const Camera camera = editor->camera;
+    return (Point){camera.left + mouse.x / camera.zoom, camera.top + mouse.y / camera.zoom};
+}
+
+// Finds the dot under the mouse. If input is NULL it looks at the outputs, otherwise
+// at the inputs. Returns the node it belongs to, or NO_NODE.
+static int find_dot(const Editor *editor, const Graph *graph, Point mouse, int *input)
+{
+    const int top = find_node(editor, graph, mouse);
+    double nearest = 11 * 11;
+    int found = NO_NODE;
+    for (int i = 0; i < graph->count; i++) {
+        // A box that lies above this one hides its dots.
+        if (top != NO_NODE && i != top && i != editor->front && (top == editor->front || top > i)) {
+            continue;
+        }
+        const ImVec2 corner = {(float)editor->places[i].x, (float)editor->places[i].y};
+        const int count = input == NULL ? 1 : node_info(graph->nodes[i].kind)->input_count;
+        for (int j = 0; j < count; j++) {
+            const ImVec2 dot = input == NULL ? output_dot(corner, 1) : input_dot(corner, j, 1);
+            const double x = mouse.x - dot.x, y = mouse.y - dot.y;
+            if (x * x + y * y < nearest) {
+                nearest = x * x + y * y;
+                found = i;
+                if (input != NULL) {
+                    *input = j;
+                }
+            }
+        }
+    }
+    return found;
+}
+
+// Tries it on a copy, so that the rules are only in one place: graph_connect.
+static bool can_connect(const Graph *graph, int from, int to, int input)
+{
+    Graph copy = *graph;
+    return graph_connect(&copy, from, to, input);
+}
+
+// Draws a new connection with the mouse. Returns true if one was made.
+static bool connect_nodes(Editor *editor, Graph *graph, Point mouse)
+{
+    if (editor->source == NO_NODE) {
+        if (ImGui_IsWindowHovered(0) && ImGui_IsMouseClicked(ImGuiMouseButton_Left)) {
+            editor->message = "";
+            editor->source = find_dot(editor, graph, mouse, NULL);
+        }
+        return false;
+    }
+    editor->target = find_dot(editor, graph, mouse, &editor->target_input);
+    const bool fits = can_connect(graph, editor->source, editor->target, editor->target_input);
+    editor->message = editor->target == NO_NODE || fits ? "" : "These two can't be connected.";
+    if (ImGui_IsMouseDown(ImGuiMouseButton_Left)) {
+        return false;
+    }
+    if (fits) {
+        graph_connect(graph, editor->source, editor->target, editor->target_input);
+    }
+    editor->source = NO_NODE;
+    return fits;
+}
+
+static void show_new_line(ImDrawList *list, const Editor *editor, const Graph *graph, ImVec2 mouse, float u)
+{
+    const bool refused = editor->message[0] != '\0';
+    const ImU32 color = type_colors[node_info(graph->nodes[editor->source].kind)->output];
+    ImVec2 end = mouse;
+    if (editor->target != NO_NODE && !refused) {
+        // Snaps to the input, to show what letting go would do.
+        end = input_dot(box_corner(editor, editor->target, u), editor->target_input, u);
+    }
+    show_line(list, output_dot(box_corner(editor, editor->source, u), u), end, u,
+        refused ? RGB(240, 90, 80) : color, true);
+}
+
 // Moves the camera so that all nodes are visible, wherever they were dragged to.
 static void fit_camera(Editor *editor, const Graph *graph, float width, float height)
 {
@@ -131,12 +209,6 @@ static void fit_camera(Editor *editor, const Graph *graph, float width, float he
     const double margin = 24;
     editor->camera = camera_fit(low.x - margin, low.y - margin, high.x - low.x + 2 * margin,
         high.y - low.y + 2 * margin, width, height);
-}
-
-static Point under_mouse(const Editor *editor, ImVec2 mouse)
-{
-    const Camera camera = editor->camera;
-    return (Point){camera.left + mouse.x / camera.zoom, camera.top + mouse.y / camera.zoom};
 }
 
 // Returns the node to highlight, or NO_NODE.
@@ -187,9 +259,12 @@ void editor_arrange(Editor *editor, const Graph *graph)
     editor->panning = false;
     editor->dragged = NO_NODE;
     editor->front = NO_NODE;
+    editor->source = NO_NODE;
+    editor->target = NO_NODE;
+    editor->message = "";
 }
 
-void show_nodes(Editor *editor, const Graph *graph, float width)
+bool show_nodes(Editor *editor, Graph *graph, float width)
 {
     const float height = ImGui_GetIO()->DisplaySize.y;
     ImGui_SetNextWindowPos((ImVec2){0, 0}, ImGuiCond_Always);
@@ -202,7 +277,8 @@ void show_nodes(Editor *editor, const Graph *graph, float width)
     // Keeping the mouse inside means that no box can get lost outside.
     const ImVec2 mouse = ImGui_GetIO()->MousePos;
     const ImVec2 inside = {SDL_clamp(mouse.x, 0, width) / normal, SDL_clamp(mouse.y, 0, height) / normal};
-    const int highlighted = handle_mouse(editor, graph, inside);
+    const bool changed = editor->dragged == NO_NODE && connect_nodes(editor, graph, under_mouse(editor, inside));
+    const int highlighted = editor->source == NO_NODE ? handle_mouse(editor, graph, inside) : NO_NODE;
 
     const float u = (float)editor->camera.zoom * normal;
     ImDrawList *list = ImGui_GetWindowDrawList();
@@ -216,7 +292,12 @@ void show_nodes(Editor *editor, const Graph *graph, float width)
         }
     }
     ImGui_PopFont();
+    if (editor->source != NO_NODE) {
+        show_new_line(list, editor, graph, (ImVec2){inside.x * normal, inside.y * normal}, u);
+    }
+    ImDrawList_AddText(list, (ImVec2){12 * normal, height - 54 * normal}, RGB(255, 140, 120), editor->message);
     ImDrawList_AddText(list, (ImVec2){12 * normal, height - 28 * normal}, RGB(120, 120, 135),
         "Turn the wheel: zoom    Hold the wheel and drag: move    Double-click the background: show all");
     ImGui_End();
+    return changed;
 }
