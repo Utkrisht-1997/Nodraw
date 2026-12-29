@@ -14,7 +14,7 @@ typedef union {
     Image image;
 } Value;
 
-// Every input the node has must be given. Returns false if memory runs out.
+// An empty input is NULL. Only parts and palettes can be empty. Returns false if memory runs out.
 // The caller must free the output with value_free, even after a failure.
 bool node_run(const Node *node, const Value *const inputs[NODE_MAX_INPUTS], Value *output);
 

@@ -5,8 +5,14 @@
 
 #include <stdlib.h>
 
-// Marks the node and everything it depends on. If an input is empty, it returns false
-// and gives the node and the number of that input.
+// Parts can be left out, and Color has a palette of its own.
+static bool is_optional(ValueType type)
+{
+    return type == VALUE_PART || type == VALUE_PALETTE;
+}
+
+// Marks the node and everything it depends on. If a needed input is empty, it returns
+// false and gives the node and the number of that input.
 static bool find_needed(const Graph *graph, int index, const int *order, bool *needed, int *empty, int *input)
 {
     needed[index] = true;
@@ -14,12 +20,13 @@ static bool find_needed(const Graph *graph, int index, const int *order, bool *n
     for (int i = graph->count - 1; i >= 0; i--) {
         const Node *node = &graph->nodes[order[i]];
         for (int j = 0; needed[order[i]] && j < node_info(node->kind)->input_count; j++) {
-            if (node->inputs[j] == NO_NODE) {
+            if (node->inputs[j] != NO_NODE) {
+                needed[node->inputs[j]] = true;
+            } else if (!is_optional(node_info(node->kind)->inputs[j])) {
                 *empty = order[i];
                 *input = j;
                 return false;
             }
-            needed[node->inputs[j]] = true;
         }
     }
     return true;
@@ -29,7 +36,7 @@ static bool run_node(const Node *node, Value *values, Value *output)
 {
     const Value *inputs[NODE_MAX_INPUTS] = {0};
     for (int i = 0; i < node_info(node->kind)->input_count; i++) {
-        inputs[i] = &values[node->inputs[i]];
+        inputs[i] = node->inputs[i] != NO_NODE ? &values[node->inputs[i]] : NULL;
     }
     return node_run(node, inputs, output);
 }
