@@ -45,7 +45,7 @@ static bool draw_without_nodes(const Part object[SWORD_PARTS], const Palette *pa
 
 static void check_picture(const Value *object, double choice, const Palette *expected_palette, const char *path)
 {
-    Value shaded, palette, colored, outlined;
+    Value shaded = {0}, palette = {0}, colored = {0}, outlined = {0};
     const bool ran = node_run(&(Node){NODE_SHADE, .settings = {40}}, (const Value *[NODE_MAX_INPUTS]){object}, &shaded)
         && node_run(&(Node){NODE_PALETTE, .settings = {choice}}, (const Value *[NODE_MAX_INPUTS]){0}, &palette)
         && node_run(&(Node){NODE_COLOR}, (const Value *[NODE_MAX_INPUTS]){&shaded, &palette}, &colored)
@@ -92,7 +92,7 @@ int main(void)
 
     Part joined[SWORD_PARTS];
     sword_parts(sword, joined);
-    Value assembled, turned;
+    Value assembled = {0}, turned = {0};
     ran = node_run(&(Node){NODE_ASSEMBLE}, inputs, &assembled);
     for (int i = 0; i < SWORD_PARTS; i++) {
         printf("Part %d: ", i + 1);
