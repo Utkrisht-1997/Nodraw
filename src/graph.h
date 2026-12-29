@@ -10,7 +10,8 @@
 #define NODE_MAX_SETTINGS 4
 #define NO_NODE (-1)
 
-// What travels along a connection. Only matching types can be connected.
+// What travels along a connection. Types must match, except that shading and
+// coloring happen by themselves if their nodes are left out.
 typedef enum {
     VALUE_PART,
     VALUE_OBJECT,

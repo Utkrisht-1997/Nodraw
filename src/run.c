@@ -32,13 +32,51 @@ static bool find_needed(const Graph *graph, int index, const int *order, bool *n
     return true;
 }
 
-static bool run_node(const Node *node, Value *values, Value *output)
+// Runs the nodes that were left out between two types: Shade, Color or both.
+// The caller must free the result with value_free, even after a failure.
+static bool convert(const Value *value, ValueType from, ValueType to, Value *result)
 {
-    const Value *inputs[NODE_MAX_INPUTS] = {0};
-    for (int i = 0; i < node_info(node->kind)->input_count; i++) {
-        inputs[i] = node->inputs[i] != NO_NODE ? &values[node->inputs[i]] : NULL;
+    const Node shade = {.kind = NODE_SHADE, .settings = {node_info(NODE_SHADE)->settings[0].start}};
+    const Node color = {.kind = NODE_COLOR};
+    if (to == VALUE_SHADED) {
+        return node_run(&shade, (const Value *[NODE_MAX_INPUTS]){value}, result);
     }
-    return node_run(node, inputs, output);
+    if (from == VALUE_SHADED) {
+        return node_run(&color, (const Value *[NODE_MAX_INPUTS]){value}, result);
+    }
+    Value shaded = {0};
+    const bool ran = node_run(&shade, (const Value *[NODE_MAX_INPUTS]){value}, &shaded)
+        && node_run(&color, (const Value *[NODE_MAX_INPUTS]){&shaded}, result);
+    value_free(NODE_SHADE, &shaded);
+    return ran;
+}
+
+static bool run_node(const Graph *graph, int index, Value *values)
+{
+    const Node *node = &graph->nodes[index];
+    const NodeInfo *info = node_info(node->kind);
+    const Value *inputs[NODE_MAX_INPUTS] = {0};
+    Value converted[NODE_MAX_INPUTS] = {0};
+    bool ran = true;
+    for (int i = 0; ran && i < info->input_count; i++) {
+        const int source = node->inputs[i];
+        if (source == NO_NODE) {
+            continue;
+        }
+        const ValueType type = node_info(graph->nodes[source].kind)->output;
+        inputs[i] = &values[source];
+        if (type != info->inputs[i]) {
+            ran = convert(&values[source], type, info->inputs[i], &converted[i]);
+            inputs[i] = &converted[i];
+        }
+    }
+    ran = ran && node_run(node, inputs, &values[index]);
+    for (int i = 0; i < info->input_count; i++) {
+        if (inputs[i] == &converted[i]) {
+            value_free(info->inputs[i] == VALUE_SHADED ? NODE_SHADE : NODE_COLOR, &converted[i]);
+        }
+    }
+    return ran;
 }
 
 bool graph_find_empty(const Graph *graph, int index, int *node, int *input)
@@ -69,7 +107,7 @@ bool graph_run(const Graph *graph, int index, Image *image)
     bool ran = true;
     for (int i = 0; ran && i < graph->count; i++) {
         if (needed[order[i]]) {
-            ran = run_node(&graph->nodes[order[i]], values, &values[order[i]]);
+            ran = run_node(graph, order[i], values);
         }
     }
     if (ran) {
