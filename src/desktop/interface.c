@@ -32,6 +32,8 @@ bool interface_start(SDL_Window *window, SDL_Renderer *renderer)
     style->FrameRounding = 4;
     style->GrabRounding = 4;
     style->FramePadding = (ImVec2){8, 4};
+    // Without this, the panel's title turns black after a click on a node.
+    style->Colors[ImGuiCol_TitleBg] = style->Colors[ImGuiCol_TitleBgActive];
     // Follows the text size chosen in Windows, for example 150%.
     const float scale = SDL_GetWindowDisplayScale(window) / SDL_GetWindowPixelDensity(window);
     ImGuiStyle_ScaleAllSizes(style, scale);
