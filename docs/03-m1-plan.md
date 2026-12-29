@@ -20,7 +20,7 @@ biggest question, whether it can look good, by session 13 instead of session 20.
 
 | # | Piece | What you can see | C ideas |
 |---|---|---|---|
-| 1 | Project setup and first test | A program builds and a test passes | Files, functions, compiling |
+| 1 | Project setup and first test (pipeline piece 1) | A program builds and a test passes | Files, functions, compiling |
 | 2 | Image in memory | A small image printed as text | Structs, pointers, allocating and freeing |
 | 3 | PNG writer | **First picture opens on your PC** | Bytes, arrays, writing files |
 

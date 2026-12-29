@@ -133,7 +133,7 @@ C does not catch memory mistakes, and the owner is new to it. From day one:
 
 | | Milestone | Done when |
 |---|---|---|
-| M0 | Paper test | The sword graph is designed and judged understandable |
+| M0 | Paper test | The sword graph is designed; judging it moves to M1 and M2 |
 | M1 | Engine proof | A sword graph written in a file produces a good PNG |
 | M2 | Interface proof | Nodes can be connected on screen with a live preview |
 | M3 | Usable tool | Save, undo, paint node and export all work |

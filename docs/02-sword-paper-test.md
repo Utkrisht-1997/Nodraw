@@ -1,6 +1,7 @@
 # Paper test: one sword
 
-Status: draft 1, for review. This is milestone M0.
+Status: accepted as a starting point. The owner can only judge it in use, so the
+real test moves to session 13 (how it looks) and M2 (how it feels to use).
 
 The question: could someone who can't draw understand this graph and change it
 to get the sword they want?
