@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "png.h"
 #include "read.h"
+#include "run.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -21,11 +23,42 @@ static void check_error(const char *text, int line, const char *message)
     check(!read && error.line == line && strcmp(error.message, message) == 0, "the error is clear");
 }
 
-int main(void)
+static const char *const sword =
+    "blade    = Blade length 20 width 7 tip_length 6\n"
+    "guard    = Guard width 13\n"
+    "handle   = Handle\n"
+    "pommel   = Pommel size 6\n"
+    "sword    = Assemble blade guard handle pommel\n"
+    "turned   = Rotate sword degrees 45\n"
+    "shaded   = Shade turned\n"
+    "colors   = Palette\n"
+    "picture  = Color shaded colors\n"
+    "finished = Outline picture";
+
+static void check_sword(void)
 {
     Graph graph;
     ReadError error;
-    check(graph_read(&graph, "# My sword\nblade = Blade\n\nedge = blade # Again\ncolors = PALETTE", &error),
+    check(graph_read(&graph, sword, &error) && graph.count == 10, "a whole sword can be read");
+    const Node *blade = &graph.nodes[0], *assemble = &graph.nodes[4], *color = &graph.nodes[8];
+    check(blade->settings[0] == 20 && blade->settings[2] == 6, "settings are read");
+    check(blade->settings[3] == 0.1, "a setting that is left out keeps its start value");
+    check(assemble->inputs[0] == 0 && assemble->inputs[3] == 3, "nodes are connected in the order they are written");
+    check(color->inputs[0] == 6 && color->inputs[1] == 7, "different inputs work too");
+
+    Image image;
+    check(graph_run(&graph, graph.count - 1, &image) && png_save(&image, OUTPUT_DIR "/from_text.png"),
+        "saved " OUTPUT_DIR "/from_text.png");
+    image_free(&image);
+}
+
+int main(void)
+{
+    check_sword();
+
+    Graph graph;
+    ReadError error;
+    check(graph_read(&graph, "# My sword\nblade = Blade\n\nedge = blade width 6 # Again\ncolors = PALETTE", &error),
         "a text can be read");
     check(graph.count == 3, "every line with a name is one node");
     check(graph.nodes[0].kind == NODE_BLADE && graph.nodes[2].kind == NODE_PALETTE, "the kinds are right");
@@ -38,14 +71,28 @@ int main(void)
     check_error("blade = Blde", 1, "there is no kind of node called \"Blde\"");
     check_error("blade = Blades", 1, "there is no kind of node called \"Blades\"");
     check_error("blade = Blad", 1, "there is no kind of node called \"Blad\"");
-    check_error("blade = Blade !", 1, "there is something after \"Blade\" that can't be there");
+    check_error("blade = Blade !", 1, "there is something that is not a node or a setting");
+    check_error("a = Blade\nA = Guard", 2, "there is already a node called \"A\"");
 
-    char many[GRAPH_MAX_NODES * 8 + 16] = "";
+    check_error("a = Blade length 500", 1, "Length of Blade must be from 1 to 256, not 500");
+    check_error("a = Blade size 5", 1, "Blade has no setting called \"size\"");
+    check_error("a = Blade length width 5", 1, "\"length\" needs a number after it");
+    check_error("a = Rotate gaurd", 1, "there is no node called \"gaurd\" above this line");
+    check_error("a = Rotate b\nb = Blade", 1, "there is no node called \"b\" above this line");
+    check_error("a = Rotate a", 1, "there is no node called \"a\" above this line");
+    check_error("a = Palette\nb = Rotate a", 2, "Rotate needs an object here, but \"a\" is a palette");
+    check_error("degrees = Palette\nb = Rotate degrees", 2, "Rotate needs an object here, but \"degrees\" is a palette");
+    check_error("blades = Blade\nb = Rotate blade", 2, "there is no node called \"blade\" above this line");
+    check_error("a = Blade\nb = Guard a", 2, "\"a\" is one node too many for Guard");
+    check_error("a = Blade\nb = Assemble a", 2, "Assemble needs 4 nodes, not 1");
+    check_error("a = Rotate degrees 45", 1, "Rotate needs 1 node, not 0");
+
+    char many[(GRAPH_MAX_NODES + 1) * 12] = "";
     for (int i = 0; i < GRAPH_MAX_NODES; i++) {
-        memcpy(many + i * 8, "a=Blade\n", 9);
+        snprintf(many + i * 11, 12, "n%03d=Blade\n", i);
     }
     check(graph_read(&graph, many, &error) && graph.count == GRAPH_MAX_NODES, "256 nodes can be read");
-    memcpy(many + GRAPH_MAX_NODES * 8, "a=Blade", 8);
+    snprintf(many + GRAPH_MAX_NODES * 11, 12, "last=Blade");
     check_error(many, 257, "there can't be more than 256 nodes");
 
     char long_name[400] = "";

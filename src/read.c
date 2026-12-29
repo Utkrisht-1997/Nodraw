@@ -4,6 +4,7 @@
 #include "token.h"
 
 #include <stdarg.h>
+#include <stddef.h>
 #include <stdio.h>
 
 // Works like printf. Always returns false, so that callers can return it.
@@ -34,8 +35,65 @@ static bool is_word(const Token *token, const char *name)
     return name[token->length] == '\0';
 }
 
+// Returns the index of the node with this name, or NO_NODE.
+static int find_node(const Token *names, int count, const Token *word)
+{
+    for (int i = 0; i < count; i++) {
+        bool same = names[i].length == word->length;
+        for (int j = 0; same && j < word->length; j++) {
+            same = to_lower(names[i].start[j]) == to_lower(word->start[j]);
+        }
+        if (same) {
+            return i;
+        }
+    }
+    return NO_NODE;
+}
+
+static int find_setting(const NodeInfo *info, const Token *word)
+{
+    for (int i = 0; i < NODE_MAX_SETTINGS && info->settings[i].name != NULL; i++) {
+        if (is_word(word, info->settings[i].name)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static bool read_setting(Graph *graph, int index, const Token *word, double value, ReadError *error)
+{
+    const NodeInfo *info = node_info(graph->nodes[index].kind);
+    const int setting = find_setting(info, word);
+    if (setting < 0) {
+        return fail(error, word->line, "%s has no setting called \"%.*s\"", info->name, word->length, word->start);
+    }
+    const SettingInfo *limits = &info->settings[setting];
+    return graph_set(graph, index, setting, value)
+        || fail(error, word->line, "%s of %s must be from %g to %g, not %g", limits->name, info->name,
+            limits->min, limits->max, value);
+}
+
+static bool read_input(Graph *graph, int index, int input, const Token *names, const Token *word, ReadError *error)
+{
+    static const char *const types[] = {"a part", "an object", "a shaded object", "a palette", "an image"};
+    const NodeInfo *info = node_info(graph->nodes[index].kind);
+    const int from = find_node(names, index, word);
+    if (from == NO_NODE && find_setting(info, word) >= 0) {
+        return fail(error, word->line, "\"%.*s\" needs a number after it", word->length, word->start);
+    }
+    if (from == NO_NODE) {
+        return fail(error, word->line, "there is no node called \"%.*s\" above this line", word->length, word->start);
+    }
+    if (input >= info->input_count) {
+        return fail(error, word->line, "\"%.*s\" is one node too many for %s", word->length, word->start, info->name);
+    }
+    return graph_connect(graph, from, index, input)
+        || fail(error, word->line, "%s needs %s here, but \"%.*s\" is %s", info->name, types[info->inputs[input]],
+            word->length, word->start, types[node_info(graph->nodes[from].kind)->output]);
+}
+
 // Reads the rest of a line that starts with this name.
-static bool read_node(Graph *graph, const Token *name, Reader *reader, ReadError *error)
+static bool read_node(Graph *graph, Token *names, const Token *name, Reader *reader, ReadError *error)
 {
     if (name->kind != TOKEN_WORD) {
         return fail(error, name->line, "a line must start with a name");
@@ -54,22 +112,50 @@ static bool read_node(Graph *graph, const Token *name, Reader *reader, ReadError
     if (kind == NODE_KIND_COUNT) {
         return fail(error, name->line, "there is no kind of node called \"%.*s\"", word.length, word.start);
     }
-    if (graph_add(graph, (NodeKind)kind) == NO_NODE) {
+    if (find_node(names, graph->count, name) != NO_NODE) {
+        return fail(error, name->line, "there is already a node called \"%.*s\"", name->length, name->start);
+    }
+    const int index = graph_add(graph, (NodeKind)kind);
+    if (index == NO_NODE) {
         return fail(error, name->line, "there can't be more than %d nodes", GRAPH_MAX_NODES);
     }
 
-    const Token end = token_read(reader);
-    return end.kind == TOKEN_LINE_END || end.kind == TOKEN_TEXT_END
-        || fail(error, name->line, "there is something after \"%.*s\" that can't be there", word.length, word.start);
+    names[index] = *name;
+
+    int inputs = 0;
+    Token token = token_read(reader);
+    while (token.kind == TOKEN_WORD) {
+        // A word is a setting if a number follows it. Otherwise it is a node.
+        const Token next = token_read(reader);
+        if (next.kind == TOKEN_NUMBER) {
+            if (!read_setting(graph, index, &token, next.number, error)) {
+                return false;
+            }
+            token = token_read(reader);
+        } else {
+            if (!read_input(graph, index, inputs++, names, &token, error)) {
+                return false;
+            }
+            token = next;
+        }
+    }
+    if (token.kind != TOKEN_LINE_END && token.kind != TOKEN_TEXT_END) {
+        return fail(error, name->line, "there is something that is not a node or a setting");
+    }
+    const NodeInfo *info = node_info((NodeKind)kind);
+    return inputs == info->input_count
+        || fail(error, name->line, "%s needs %d node%s, not %d", info->name, info->input_count,
+            info->input_count == 1 ? "" : "s", inputs);
 }
 
 bool graph_read(Graph *graph, const char *text, ReadError *error)
 {
     *graph = (Graph){0};
     *error = (ReadError){0};
+    Token names[GRAPH_MAX_NODES];
     Reader reader = {text, 1};
     for (Token token = token_read(&reader); token.kind != TOKEN_TEXT_END; token = token_read(&reader)) {
-        if (token.kind != TOKEN_LINE_END && !read_node(graph, &token, &reader, error)) {
+        if (token.kind != TOKEN_LINE_END && !read_node(graph, names, &token, &reader, error)) {
             return false;
         }
     }

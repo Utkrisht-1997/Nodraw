@@ -120,4 +120,5 @@ add_test(NAME token COMMAND token_test)
 
 add_executable(read_test tests/read_test.c)
 target_link_libraries(read_test PRIVATE engine)
+target_compile_definitions(read_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
 add_test(NAME read COMMAND read_test)
