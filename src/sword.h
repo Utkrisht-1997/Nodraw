@@ -28,6 +28,12 @@ Shape guard_shape(Guard guard);
 Shape handle_shape(Handle handle);
 Shape pommel_shape(Pommel pommel);
 
+// The same shapes, with their surfaces and materials.
+Part blade_part(Blade blade);
+Part guard_part(Guard guard);
+Part handle_part(Handle handle);
+Part pommel_part(Pommel pommel);
+
 typedef struct {
     Blade blade;
     Guard guard;
@@ -37,11 +43,13 @@ typedef struct {
 
 #define SWORD_PARTS 4
 
-// Joins the parts from tip to pommel, with (0, 0) in the middle of the sword.
-void sword_shapes(Sword sword, Shape parts[SWORD_PARTS]);
+// Joins any four parts from top to bottom, with (0, 0) in the middle. Each part
+// must hang down from (0, 0) and look the same on its left and right side.
+void sword_assemble(Part parts[SWORD_PARTS]);
 
-// The same shapes, with their surfaces and materials.
+// Makes the parts of a sword and joins them.
 void sword_parts(Sword sword, Part parts[SWORD_PARTS]);
+void sword_shapes(Sword sword, Shape shapes[SWORD_PARTS]);
 
 // Turns the sword and puts its middle within a pixel of center. It lines up
 // with the pixels, so the guard and pommel look the same wherever they land.

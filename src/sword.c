@@ -49,47 +49,91 @@ Shape pommel_shape(Pommel pommel)
     return circle;
 }
 
-// How far a round pommel must move up to cover the handle's corners.
-static double pommel_overlap(Sword sword)
+Part blade_part(Blade blade)
 {
-    const double radius = sword.pommel.size / 2;
-    const double half_handle = fmin(sword.handle.width / 2, radius);
-    return radius - sqrt(radius * radius - half_handle * half_handle);
+    return (Part){blade_shape(blade), {SURFACE_RIDGE, 0}, MATERIAL_STEEL};
 }
 
-void sword_shapes(Sword sword, Shape parts[SWORD_PARTS])
+Part guard_part(Guard guard)
 {
-    parts[0] = blade_shape(sword.blade);
-    parts[1] = guard_shape(sword.guard);
-    parts[2] = handle_shape(sword.handle);
-    parts[3] = pommel_shape(sword.pommel);
+    return (Part){guard_shape(guard), {SURFACE_BEVEL, 1}, MATERIAL_GOLD};
+}
 
-    const double lengths[SWORD_PARTS] = {
-        sword.blade.length, sword.guard.thickness,
-        sword.handle.length - pommel_overlap(sword), sword.pommel.size,
-    };
-    double total = 0;
-    for (int i = 0; i < SWORD_PARTS; i++) {
-        total += lengths[i];
+Part handle_part(Handle handle)
+{
+    return (Part){handle_shape(handle), {SURFACE_ROUND, handle.width / 2}, MATERIAL_LEATHER};
+}
+
+Part pommel_part(Pommel pommel)
+{
+    return (Part){pommel_shape(pommel), {SURFACE_ROUND, pommel.size / 2}, MATERIAL_GOLD};
+}
+
+static double left_end(const Shape *shape)
+{
+    double left = 0;
+    for (int i = 0; i < shape->count; i++) {
+        left = fmin(left, shape->points[i].x);
+    }
+    return left;
+}
+
+static double bottom_end(const Shape *shape)
+{
+    double bottom = 0;
+    for (int i = 0; i < shape->count; i++) {
+        bottom = fmax(bottom, shape->points[i].y);
+    }
+    return bottom;
+}
+
+// How far below its highest point the shape begins at this x.
+static double top_at(const Shape *shape, double x)
+{
+    double top = bottom_end(shape);
+    for (int i = 0; i < shape->count; i++) {
+        const Point a = shape->points[i];
+        const Point b = shape->points[(i + 1) % shape->count];
+        if ((a.x <= x) != (b.x <= x)) {
+            top = fmin(top, a.y + (x - a.x) * (b.y - a.y) / (b.x - a.x));
+        }
+    }
+    return top;
+}
+
+void sword_assemble(Part parts[SWORD_PARTS])
+{
+    double tops[SWORD_PARTS] = {0};
+    for (int i = 1; i < SWORD_PARTS; i++) {
+        const Shape *above = &parts[i - 1].shape;
+        const Shape *below = &parts[i].shape;
+        // A round part moves up until it covers the corners of the part above.
+        const double corner = fmax(left_end(above), left_end(below));
+        tops[i] = tops[i - 1] + bottom_end(above) - top_at(below, corner);
     }
 
-    // Each part starts where the one above it ends.
-    double top = -total / 2;
+    const double total = tops[SWORD_PARTS - 1] + bottom_end(&parts[SWORD_PARTS - 1].shape);
     for (int i = 0; i < SWORD_PARTS; i++) {
-        parts[i] = shape_move(parts[i], 0, top);
-        top += lengths[i];
+        parts[i].shape = shape_move(parts[i].shape, 0, tops[i] - total / 2);
     }
 }
 
 void sword_parts(Sword sword, Part parts[SWORD_PARTS])
 {
-    Shape shapes[SWORD_PARTS];
-    sword_shapes(sword, shapes);
+    parts[0] = blade_part(sword.blade);
+    parts[1] = guard_part(sword.guard);
+    parts[2] = handle_part(sword.handle);
+    parts[3] = pommel_part(sword.pommel);
+    sword_assemble(parts);
+}
 
-    parts[0] = (Part){shapes[0], {SURFACE_RIDGE, 0}, MATERIAL_STEEL};
-    parts[1] = (Part){shapes[1], {SURFACE_BEVEL, 1}, MATERIAL_GOLD};
-    parts[2] = (Part){shapes[2], {SURFACE_ROUND, sword.handle.width / 2}, MATERIAL_LEATHER};
-    parts[3] = (Part){shapes[3], {SURFACE_ROUND, sword.pommel.size / 2}, MATERIAL_GOLD};
+void sword_shapes(Sword sword, Shape shapes[SWORD_PARTS])
+{
+    Part parts[SWORD_PARTS];
+    sword_parts(sword, parts);
+    for (int i = 0; i < SWORD_PARTS; i++) {
+        shapes[i] = parts[i].shape;
+    }
 }
 
 // The move that puts the middle of a shape on the middle of a pixel.
