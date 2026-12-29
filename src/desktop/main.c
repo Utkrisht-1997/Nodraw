@@ -39,8 +39,6 @@ static SDL_Texture *make_texture(SDL_Renderer *renderer, const Image *image)
         renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, image->width, image->height);
     if (texture != NULL) {
         SDL_UpdateTexture(texture, NULL, image->pixels, image->width * (int)sizeof(Color));
-        // Without this, enlarging the picture would blur it.
-        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
     }
     return texture;
 }
@@ -139,7 +137,11 @@ static void show_picture(const App *app)
     }
     const ImTextureRef texture = {._TexID = (ImTextureID)(uintptr_t)picture};
     const ImVec2 end = {left + picture->w * zoom, top + picture->h * zoom};
+    // Dear ImGui smooths all pictures, unless we switch that off around ours.
+    const ImGuiPlatformIO *platform = ImGui_GetPlatformIO();
+    ImDrawList_AddCallback(list, platform->DrawCallback_SetSamplerNearest);
     ImDrawList_AddImage(list, texture, (ImVec2){left, top}, end);
+    ImDrawList_AddCallback(list, platform->DrawCallback_SetSamplerLinear);
     // Moves on to the space below the picture.
     ImGui_Dummy((ImVec2){width, height});
 }
