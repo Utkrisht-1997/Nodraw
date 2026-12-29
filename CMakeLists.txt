@@ -10,29 +10,41 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
+# Warnings and memory checks, shared by all our code.
+add_library(options INTERFACE)
+
+add_library(engine STATIC src/image.c)
+target_include_directories(engine PUBLIC src)
+target_link_libraries(engine PUBLIC options)
+
 add_executable(nodraw src/main.c)
+target_link_libraries(nodraw PRIVATE engine)
 target_compile_definitions(nodraw PRIVATE NODRAW_VERSION="${NODRAW_VERSION}")
 
 if(MSVC)
   # Visual Studio's own runtime checks can't be combined with AddressSanitizer.
   string(REPLACE "/RTC1" "" CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG}")
-  target_compile_options(nodraw PRIVATE /W4 /WX $<$<CONFIG:Debug>:/fsanitize=address>)
-  target_link_options(nodraw PRIVATE $<$<CONFIG:Debug>:/INCREMENTAL:NO>)
+  target_compile_options(options INTERFACE /W4 /WX $<$<CONFIG:Debug>:/fsanitize=address>)
+  target_link_options(options INTERFACE $<$<CONFIG:Debug>:/INCREMENTAL:NO>)
 
-  # Without this DLL beside it, the debug program won't start.
+  # Without this DLL beside them, debug programs won't start.
   cmake_path(GET CMAKE_C_COMPILER PARENT_PATH compiler_dir)
   set(asan_dll "${compiler_dir}/clang_rt.asan_dynamic-x86_64.dll")
-  add_custom_command(TARGET nodraw POST_BUILD COMMAND_EXPAND_LISTS VERBATIM
+  add_custom_command(TARGET engine POST_BUILD COMMAND_EXPAND_LISTS VERBATIM
     COMMAND ${CMAKE_COMMAND} -E
-      "$<IF:$<CONFIG:Debug>,copy_if_different;${asan_dll};$<TARGET_FILE_DIR:nodraw>,true>")
+      "$<IF:$<CONFIG:Debug>,copy_if_different;${asan_dll};$<TARGET_FILE_DIR:engine>,true>")
 else()
   set(sanitizers -fsanitize=address,undefined -fno-sanitize-recover=all)
-  target_compile_options(nodraw PRIVATE -Wall -Wextra -Wpedantic -Werror
+  target_compile_options(options INTERFACE -Wall -Wextra -Wpedantic -Werror
     "$<$<CONFIG:Debug>:${sanitizers}>")
-  target_link_options(nodraw PRIVATE "$<$<CONFIG:Debug>:${sanitizers}>")
+  target_link_options(options INTERFACE "$<$<CONFIG:Debug>:${sanitizers}>")
 endif()
 
 enable_testing()
 add_test(NAME prints_version COMMAND nodraw)
 set_tests_properties(prints_version PROPERTIES
   PASS_REGULAR_EXPRESSION "^Nodraw ${NODRAW_VERSION}\n$")
+
+add_executable(image_test tests/image_test.c)
+target_link_libraries(image_test PRIVATE engine)
+add_test(NAME image COMMAND image_test)
