@@ -15,7 +15,7 @@ add_library(options INTERFACE)
 
 add_library(engine STATIC
   src/draw.c src/graph.c src/image.c src/nodes.c src/outline.c src/part.c src/png.c
-  src/point.c src/shade.c src/shape.c src/surface.c src/sword.c)
+  src/point.c src/run.c src/shade.c src/shape.c src/surface.c src/sword.c)
 target_include_directories(engine PUBLIC src)
 target_link_libraries(engine PUBLIC options)
 
@@ -108,3 +108,8 @@ add_executable(nodes_test tests/nodes_test.c)
 target_link_libraries(nodes_test PRIVATE engine)
 target_compile_definitions(nodes_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
 add_test(NAME nodes COMMAND nodes_test)
+
+add_executable(run_test tests/run_test.c)
+target_link_libraries(run_test PRIVATE engine)
+target_compile_definitions(run_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
+add_test(NAME run COMMAND run_test)
