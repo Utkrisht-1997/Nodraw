@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "editor.h"
 
-#include <dcimgui.h>
+#include "layout.h"
 
-// All sizes are for a text size of 16 and grow with it.
-#define BOX_WIDTH 136
-#define TITLE_HEIGHT 28
-#define ROW_HEIGHT 24
+#include <SDL3/SDL.h>
+#include <dcimgui.h>
 
 #define RGB(red, green, blue) (0xFF000000u | (ImU32)(blue) << 16 | (ImU32)(green) << 8 | (ImU32)(red))
 
@@ -27,6 +25,7 @@ static const char *const input_names[NODE_KIND_COUNT][NODE_MAX_INPUTS] = {
     [NODE_OUTLINE] = {"Image"},
 };
 
+// All sizes are for a text size of 16 and grow with it.
 static float unit(void)
 {
     return ImGui_GetFontSize() / 16;
@@ -42,8 +41,7 @@ static void show_box(ImDrawList *list, NodeKind kind, float x, float y)
     const NodeInfo *info = node_info(kind);
     const float u = unit(), round = 6 * u, text_top = 6 * u;
     const float right = x + BOX_WIDTH * u, title_bottom = y + TITLE_HEIGHT * u;
-    // Even a node without inputs gets some space below its title.
-    const float bottom = title_bottom + (info->input_count * ROW_HEIGHT + 10) * u;
+    const float bottom = y + (float)box_height(kind) * u;
 
     const ImVec2 corner = {x, y};
     ImDrawList_AddRectFilledEx(list, corner, (ImVec2){right, bottom}, RGB(41, 41, 51), round, 0);
@@ -65,11 +63,20 @@ void show_nodes(const Graph *graph, float width)
     ImGui_SetNextWindowPos((ImVec2){0, 0}, ImGuiCond_Always);
     ImGui_SetNextWindowSize((ImVec2){width, ImGui_GetIO()->DisplaySize.y}, ImGuiCond_Always);
     ImGui_Begin("Nodes", NULL, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground);
-    ImDrawList *list = ImGui_GetWindowDrawList();
-    // In the order of the file, four below each other.
+    Point places[GRAPH_MAX_NODES];
+    const Point size = layout_nodes(graph, places);
+    // Smaller text makes everything smaller, until all nodes fit.
+    const float normal = unit();
+    const float across = width / ((float)size.x * normal);
+    const float down = ImGui_GetIO()->DisplaySize.y / ((float)size.y * normal);
+    const float fit = SDL_min(SDL_min(across, down), 1);
+    // Text sizes are rounded to whole pixels. Up would be too large.
+    ImGui_PushFontFloat(NULL, SDL_floorf(16 * normal * fit) / normal);
+    const float top = (ImGui_GetIO()->DisplaySize.y - (float)size.y * unit()) / 2;
     for (int i = 0; i < graph->count; i++) {
-        const int column = i / 4, row = i % 4;
-        show_box(list, graph->nodes[i].kind, (30 + column * 200) * unit(), (30 + row * 160) * unit());
+        show_box(ImGui_GetWindowDrawList(), graph->nodes[i].kind, (float)places[i].x * unit(),
+            top + (float)places[i].y * unit());
     }
+    ImGui_PopFont();
     ImGui_End();
 }

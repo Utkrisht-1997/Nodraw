@@ -91,8 +91,8 @@ const int font_size = sizeof(font_data);
 
 # WIN32 means that no console window opens next to ours.
 add_executable(nodraw-desktop WIN32
-  src/desktop/editor.c src/desktop/interface.c src/desktop/main.c src/desktop/open.c src/desktop/settings.c
-  src/desktop/view.c ${CMAKE_BINARY_DIR}/font.c)
+  src/desktop/editor.c src/desktop/interface.c src/desktop/layout.c src/desktop/main.c src/desktop/open.c
+  src/desktop/settings.c src/desktop/view.c ${CMAKE_BINARY_DIR}/font.c)
 target_link_libraries(nodraw-desktop PRIVATE engine imgui)
 target_compile_definitions(nodraw-desktop PRIVATE NODRAW_VERSION="${NODRAW_VERSION}")
 
@@ -192,3 +192,8 @@ add_executable(view_test tests/view_test.c src/desktop/view.c)
 target_include_directories(view_test PRIVATE src/desktop)
 target_link_libraries(view_test PRIVATE options)
 add_test(NAME view COMMAND view_test)
+
+add_executable(layout_test tests/layout_test.c src/desktop/layout.c)
+target_include_directories(layout_test PRIVATE src/desktop)
+target_link_libraries(layout_test PRIVATE engine)
+add_test(NAME layout COMMAND layout_test)
