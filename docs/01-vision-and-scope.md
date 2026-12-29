@@ -139,6 +139,10 @@ C does not catch memory mistakes, and the owner is new to it. From day one:
 | M3 | Usable tool | Save, undo, paint node and export all work |
 | M4 | First release | Starter graphs and variations work; new users pass the 30-minute test |
 
+M2 starts with a **shape playground**: drag a shape's corners with the mouse, watch
+the pixels change live, and see whether the mouse is inside or outside. It lets the
+owner test shapes by hand, and is a simple first step before the node editor.
+
 M1 comes before any interface work on purpose. If the engine can't make a good
 sword, the interface doesn't matter.
 

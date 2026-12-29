@@ -13,7 +13,8 @@ set(CMAKE_C_EXTENSIONS OFF)
 # Warnings and memory checks, shared by all our code.
 add_library(options INTERFACE)
 
-add_library(engine STATIC src/image.c src/png.c src/point.c src/shape.c)
+add_library(engine STATIC
+  src/draw.c src/image.c src/png.c src/point.c src/shape.c)
 target_include_directories(engine PUBLIC src)
 target_link_libraries(engine PUBLIC options)
 
@@ -65,3 +66,8 @@ add_test(NAME point COMMAND point_test)
 add_executable(shape_test tests/shape_test.c)
 target_link_libraries(shape_test PRIVATE engine)
 add_test(NAME shape COMMAND shape_test)
+
+add_executable(draw_test tests/draw_test.c)
+target_link_libraries(draw_test PRIVATE engine)
+target_compile_definitions(draw_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
+add_test(NAME draw COMMAND draw_test)
