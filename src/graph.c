@@ -43,6 +43,45 @@ bool graph_connect(Graph *graph, int from, int to, int input)
     if (input < 0 || input >= target->input_count || source->output != target->inputs[input]) {
         return false;
     }
-    graph->nodes[to].inputs[input] = from;
+
+    int *connection = &graph->nodes[to].inputs[input];
+    const int previous = *connection;
+    *connection = from;
+
+    int order[GRAPH_MAX_NODES];
+    if (!graph_order(graph, order)) {
+        *connection = previous;
+        return false;
+    }
+    return true;
+}
+
+static bool is_ready(const Node *node, const bool placed[GRAPH_MAX_NODES])
+{
+    for (int i = 0; i < NODE_MAX_INPUTS; i++) {
+        if (node->inputs[i] != NO_NODE && !placed[node->inputs[i]]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool graph_order(const Graph *graph, int order[GRAPH_MAX_NODES])
+{
+    bool placed[GRAPH_MAX_NODES] = {false};
+    int count = 0;
+    while (count < graph->count) {
+        const int count_before = count;
+        for (int i = 0; i < graph->count; i++) {
+            if (!placed[i] && is_ready(&graph->nodes[i], placed)) {
+                placed[i] = true;
+                order[count++] = i;
+            }
+        }
+        // Every node left is waiting for another one, so there is a loop.
+        if (count == count_before) {
+            return false;
+        }
+    }
     return true;
 }

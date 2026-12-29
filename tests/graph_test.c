@@ -65,9 +65,69 @@ static void check_connections(void)
     check(graph.nodes[assemble].inputs[0] == dagger, "a new connection replaces the old one");
 }
 
+static bool is_valid_order(const Graph *graph, const int order[GRAPH_MAX_NODES])
+{
+    bool done[GRAPH_MAX_NODES] = {false};
+    for (int i = 0; i < graph->count; i++) {
+        const Node *node = &graph->nodes[order[i]];
+        for (int j = 0; j < NODE_MAX_INPUTS; j++) {
+            if (node->inputs[j] != NO_NODE && !done[node->inputs[j]]) {
+                return false;
+            }
+        }
+        if (done[order[i]]) {
+            return false;
+        }
+        done[order[i]] = true;
+    }
+    return true;
+}
+
+// The nodes are added back to front, so their numbers are not the order.
+static void check_order(void)
+{
+    Graph graph = {0};
+    const int outline = graph_add(&graph, NODE_OUTLINE);
+    const int color = graph_add(&graph, NODE_COLOR);
+    const int palette = graph_add(&graph, NODE_PALETTE);
+    const int shade = graph_add(&graph, NODE_SHADE);
+    const int second = graph_add(&graph, NODE_ROTATE);
+    const int first = graph_add(&graph, NODE_ROTATE);
+    const int blade = graph_add(&graph, NODE_BLADE);
+    const int assemble = graph_add(&graph, NODE_ASSEMBLE);
+    const int guard = graph_add(&graph, NODE_GUARD);
+    const bool connected = graph_connect(&graph, color, outline, 0)
+        && graph_connect(&graph, shade, color, 0)
+        && graph_connect(&graph, palette, color, 1)
+        && graph_connect(&graph, second, shade, 0)
+        && graph_connect(&graph, first, second, 0)
+        && graph_connect(&graph, assemble, first, 0)
+        && graph_connect(&graph, guard, assemble, 1);
+    check(connected, "nodes can be connected in any order");
+    check(graph_connect(&graph, blade, assemble, 0) && graph_connect(&graph, blade, assemble, 2),
+        "one node can feed two inputs");
+
+    int order[GRAPH_MAX_NODES] = {0};
+    check(graph_order(&graph, order), "a graph without loops has an order");
+    check(is_valid_order(&graph, order), "every node comes once, after the nodes it needs");
+    printf("Order:");
+    for (int i = 0; i < graph.count; i++) {
+        printf(" %s", node_info(graph.nodes[order[i]].kind)->name);
+    }
+    printf("\n");
+
+    check(!graph_connect(&graph, first, first, 0), "a node can't feed itself");
+    check(!graph_connect(&graph, second, first, 0), "a loop of two nodes is refused");
+    check(graph.nodes[first].inputs[0] == assemble, "a refused loop keeps the old connection");
+
+    graph.nodes[first].inputs[0] = second;
+    check(!graph_order(&graph, order), "a graph with a loop has no order");
+}
+
 int main(void)
 {
     check_connections();
+    check_order();
 
     const char *types[] = {"part", "object", "shaded object", "palette", "image"};
     bool all_named = true;
