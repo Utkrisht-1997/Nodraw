@@ -51,7 +51,7 @@ Sessions 21 to 31 are done.
 
 After session 31, the owner decided that nodes must not be made only for swords. The
 pieces from session 32 on, and the shape playground, are now in the
-[plan for general nodes](06-general-nodes-plan.md). The owner's trial is now session 42.
+[plan for general nodes](06-general-nodes-plan.md). The owner's trial is now session 43.
 
 ## Outside code
 
@@ -97,7 +97,7 @@ and Ctrl+click on a slider lets you type an exact number.
 ## Not in M2
 
 Undo, painting, manual shading and saving pictures from the window. These are M3. Saving
-the graph itself was moved here from M3: it is session 41.
+the graph itself was moved here from M3: it is session 42.
 
 ## M2 is done when
 

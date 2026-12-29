@@ -16,6 +16,7 @@ simpler nodes. Until now the sword parts were fixed in the code.
 | How are parts put together? | Combine takes any number of objects. It replaces Assemble |
 | Where does each one go? | A free position, or attached to another object, plus an offset |
 | What does a node change? | Only the layers that flow through it |
+| Can layers be seen before they are combined? | Yes, with a view of all layers or only the visible ones |
 | What are layers for? | Order and complex shapes now, animating each layer later |
 
 ## Objects and layers
@@ -38,6 +39,21 @@ Ellipse ---> Palette ---+
 
 Only the rectangle is turned, and only the ellipse gets the other colours. The outline
 goes around both.
+
+### Seeing all layers without combining them
+
+A switch above the picture chooses what it shows:
+
+| View | The picture shows |
+|---|---|
+| **Output** | What is connected to Output, as today |
+| **All layers** | Every object that isn't connected to anything yet, and what is connected to Output, on top of each other |
+
+- Every box has an **eye** in its title. A closed eye hides the box in the All layers view.
+- Every object is drawn where it is: Move changes its place, also before Combine.
+- The object that was added last is in front. Combine decides the final order.
+- The view only helps while working. It changes no connections, and the finished picture
+  is always what reaches Output.
 
 ### What this changes for Shade, Color and Outline
 
@@ -75,25 +91,26 @@ one attached part into the next, as in today's sword.
 | 32 | Objects made of layers | Connect a Blade straight to Output. The sword looks the same as before |
 | 33 | Basic shapes and materials | **Make a round golden shield from one Ellipse** |
 | 34 | Move, Scale, Mirror and Taper | Turn a rectangle into a blade |
-| 35 | Combine | Put any number of shapes together, change their order and hide one |
-| 36 | Attaching | Make a part longer, and the others follow |
-| 37 | A look for each layer | Give one layer its own palette or outline |
-| 38 | Cut | **Make an axe:** cut a bite out of a round head |
-| 39 | Make a node | Select boxes, turn them into one, choose its settings, and open it again |
-| 40 | The sword from general nodes | Open the Blade node and see how it is made. Assemble and Color are gone |
-| 41 | Save and open | Close Nodraw and continue the next day |
-| 42 | **Trial by the owner** | Make something that is not a sword, without help |
+| 35 | Viewing all layers | **See all your shapes together before you combine them**, and hide some |
+| 36 | Combine | Put any number of shapes together, change their order and hide one |
+| 37 | Attaching | Make a part longer, and the others follow |
+| 38 | A look for each layer | Give one layer its own palette or outline |
+| 39 | Cut | **Make an axe:** cut a bite out of a round head |
+| 40 | Make a node | Select boxes, turn them into one, choose its settings, and open it again |
+| 41 | The sword from general nodes | Open the Blade node and see how it is made. Assemble and Color are gone |
+| 42 | Save and open | Close Nodraw and continue the next day |
+| 43 | **Trial by the owner** | Make something that is not a sword, without help |
 
 Most of them need two to four pull requests of the usual size.
 
-**Session 42 is the stop-or-go point** that session 34 was before.
+**Session 43 is the stop-or-go point** that session 34 was before.
 
 ## After the trial
 
 These pieces were planned before, and move behind the trial. Any of them can come earlier
 if it is missed:
 
-- Looking at the result of any node
+- Looking at the result of a node in the middle of a chain
 - Ranges and the "new sword" button
 - Undo
 - The shape playground: dragging the corners of a Polygon with the mouse
@@ -101,16 +118,16 @@ if it is missed:
 
 ## How we stay safe
 
-- **Today's sword is the test.** Until session 40, the starting sword must keep the same
+- **Today's sword is the test.** Until session 41, the starting sword must keep the same
   pixels after every pull request. If one has to change, its pull request says why.
 - The old nodes stay until the new ones can replace them, so there is always a working
   program.
-- Two example files are the only saved graphs so far. They are converted in session 40.
+- Two example files are the only saved graphs so far. They are converted in session 41.
 
 ## Still open
 
 | Question | Proposal | Decide before |
 |---|---|---|
-| Should the canvas grow if the object doesn't fit? | A choice in Output: fixed size, or grow to fit | Session 37 |
-| Can a node after Combine change just one layer? | Not at first. Put the node before Combine | Session 42 |
+| Should the canvas grow if the object doesn't fit? | A choice in Output: fixed size, or grow to fit | Session 38 |
+| Can a node after Combine change just one layer? | Not at first. Put the node before Combine | Session 43 |
 | Can a node that was made be used in other files? | Later. First only inside the same file | After the trial |
