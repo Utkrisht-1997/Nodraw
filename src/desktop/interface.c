@@ -24,6 +24,8 @@ bool interface_start(SDL_Window *window, SDL_Renderer *renderer)
     // Otherwise it would leave a settings file wherever Nodraw is started.
     ImGui_GetIO()->IniFilename = NULL;
 
+    // SDL's software renderer leaves gaps in ready-made round corners.
+    ImGui_GetIO()->Fonts->Flags |= ImFontAtlasFlags_NoBakedRoundCorners;
     use_font();
 
     ImGuiStyle *style = ImGui_GetStyle();
