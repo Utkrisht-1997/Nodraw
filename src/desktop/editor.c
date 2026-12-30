@@ -617,7 +617,13 @@ static bool change_node(Editor *editor, Graph *graph, Point mouse)
     return true;
 }
 
-// A right click on the background opens a list of all nodes. Returns true if the user
+// Each group holds the kinds after the group before it, up to its last one.
+static const struct {
+    const char *name;
+    NodeKind last;
+} groups[] = {{"Shapes", NODE_POLYGON}, {"Sword parts", NODE_ASSEMBLE}, {"Place", NODE_TAPER}, {"Look", NODE_OUTLINE}};
+
+// A right click on the background opens a menu with all nodes. Returns true if the user
 // has added one.
 static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
 {
@@ -629,15 +635,17 @@ static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
     if (!begin_menu("Add a node")) {
         return false;
     }
-    int added = NO_NODE;
-    for (int kind = 0; kind < NODE_KIND_COUNT; kind++) {
-        if (kind == NODE_ASSEMBLE || kind == NODE_SHADE) {
-            ImGui_Separator();
+    int added = NO_NODE, kind = 0;
+    const bool possible = graph->count < GRAPH_MAX_NODES;
+    for (int i = 0; i < (int)SDL_arraysize(groups); i++) {
+        const bool open = ImGui_BeginMenu(groups[i].name);
+        for (; kind <= (int)groups[i].last; kind++) {
+            if (open && ImGui_MenuItemEx(node_info((NodeKind)kind)->name, NULL, false, possible)) {
+                added = graph_add(graph, (NodeKind)kind);
+            }
         }
-        // There is always exactly one Output.
-        const bool possible = graph->count < GRAPH_MAX_NODES;
-        if (kind != NODE_OUTPUT && ImGui_MenuItemEx(node_info((NodeKind)kind)->name, NULL, false, possible)) {
-            added = graph_add(graph, (NodeKind)kind);
+        if (open) {
+            ImGui_EndMenu();
         }
     }
     ImGui_EndPopup();
