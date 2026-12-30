@@ -227,8 +227,7 @@ bool graph_move_input(Graph *graph, int index, int from, int to)
     return true;
 }
 
-// Tells whether a node is marked, or inside of one that is.
-static bool is_marked(const Graph *graph, int index, const bool marked[GRAPH_MAX_NODES])
+bool graph_is_marked(const Graph *graph, int index, const bool marked[GRAPH_MAX_NODES])
 {
     while (index != NO_NODE && !marked[index]) {
         index = graph->nodes[index].group;
@@ -246,11 +245,11 @@ static int count_results(const Graph *graph, const bool marked[GRAPH_MAX_NODES],
         for (int j = 0; j < graph->count * NODE_MAX_INPUTS; j++) {
             const int user = j / NODE_MAX_INPUTS;
             if (graph->nodes[user].inputs[j % NODE_MAX_INPUTS] == i) {
-                inside = inside || is_marked(graph, user, marked);
-                outside = outside || !is_marked(graph, user, marked);
+                inside = inside || graph_is_marked(graph, user, marked);
+                outside = outside || !graph_is_marked(graph, user, marked);
             }
         }
-        if (graph->nodes[i].kind != NODE_GROUP && is_marked(graph, i, marked) && (outside || !inside)) {
+        if (graph->nodes[i].kind != NODE_GROUP && graph_is_marked(graph, i, marked) && (outside || !inside)) {
             count++;
             *last = i;
         }
@@ -284,6 +283,30 @@ int graph_group(Graph *graph, const bool chosen[GRAPH_MAX_NODES], char *reason, 
     }
     graph->nodes[group].group = outer;
     return group;
+}
+
+int graph_outermost(const Graph *graph, int index)
+{
+    while (graph->nodes[index].group != NO_NODE) {
+        index = graph->nodes[index].group;
+    }
+    return index;
+}
+
+bool graph_group_dot(const Graph *graph, int group, int dot, int *node, int *input)
+{
+    bool marked[GRAPH_MAX_NODES] = {false};
+    marked[group] = true;
+    for (int i = 0; i < graph->count * NODE_MAX_INPUTS; i++) {
+        *node = i / NODE_MAX_INPUTS;
+        *input = i % NODE_MAX_INPUTS;
+        const int source = graph->nodes[*node].inputs[*input];
+        if (source != NO_NODE && graph_is_marked(graph, *node, marked)
+            && !graph_is_marked(graph, source, marked) && dot-- == 0) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void graph_remove(Graph *graph, int index)

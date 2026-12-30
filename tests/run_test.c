@@ -496,6 +496,14 @@ static void check_groups(void)
             && graph.nodes[inner].group == outer && graph.nodes[combine].group == outer
             && graph.nodes[square].group == NO_NODE && graph.nodes[outer].group == NO_NODE,
         "a group can be inside another one");
+    int node, input;
+    check(graph_group_dot(&graph, inner, 0, &node, &input) && node == move && input == 0
+            && !graph_group_dot(&graph, inner, 1, &node, &input),
+        "a dot for the line from outside, but not for lines inside");
+    check(graph_group_dot(&graph, outer, 0, &node, &input) && node == move
+            && !graph_group_dot(&graph, outer, 1, &node, &input),
+        "the outer group has the same dot");
+    check(graph_outermost(&graph, move) == outer && graph_outermost(&graph, output) == output, "the box to show");
     check(graph_run(&graph, output, &after) && same_image(&before, &after), "groups don't change the picture");
     image_free(&after);
     check(graph_run_all(&graph, &after) && same_image(&before, &after), "also not in the view of all layers");
