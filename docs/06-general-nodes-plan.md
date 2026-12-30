@@ -1,0 +1,170 @@
+# Plan: general nodes and layers
+
+Status: draft 1, for review.
+
+**Goal:** make any small item, not only swords. Basic shapes are combined into objects
+with layers, and a group of nodes can become a new node.
+
+This is principle 2 of the vision: every object can be opened, and a blade is a group of
+simpler nodes. Until now the sword parts were fixed in the code.
+
+## What was decided
+
+| Question | Decision |
+|---|---|
+| What travels between nodes? | Objects. Almost any node can be connected to any other |
+| How are parts put together? | Combine takes any number of objects. It replaces Assemble |
+| Where does each one go? | A free position, or attached to another object, plus an offset |
+| What does a node change? | Only the layers that flow through it |
+| Can layers be seen before they are combined? | Yes, with a view of all layers or only the visible ones |
+| Can materials and surfaces be changed? | Yes: more built-in materials, own colours, and own surfaces drawn as a curve |
+| Can layers be saved separately? | Yes, each one as its own picture |
+| What are layers for? | Order and complex shapes now, animating each layer later |
+
+## Objects and layers
+
+An **object is a stack of layers**. A layer is a shape with its own look: what it is made
+of, how it bulges, its palette and its outline.
+
+- A Rectangle node makes an object with one layer.
+- Combine puts objects on top of each other. Each one becomes a layer.
+- A layer can be a stack itself, like a folder in a drawing program. So a sword with four
+  layers can be one layer of a picture with a shield.
+
+**A node before Combine changes one layer. A node after Combine changes the whole stack.**
+
+```
+Rectangle --> Rotate ---+
+                        +--> Combine --> Outline --> Output
+Ellipse ---> Palette ---+
+```
+
+Only the rectangle is turned, and only the ellipse gets the other colours. The outline
+goes around both.
+
+### Seeing all layers without combining them
+
+A switch above the picture chooses what it shows:
+
+| View | The picture shows |
+|---|---|
+| **Output** | What is connected to Output, as today |
+| **All layers** | Every object that isn't connected to anything yet, and what is connected to Output, on top of each other |
+| **Separate layers** | The same objects and layers side by side, each in its own small picture with its name |
+
+- Every box has an **eye** in its title. A closed eye hides the box in the last two views.
+- Every object is drawn where it is: Move changes its place, also before Combine.
+- The object that was added last is in front. Combine decides the final order.
+- The view only helps while working. It changes no connections, and the finished picture
+  is always what reaches Output.
+
+### Saving layers separately
+
+Saving gives a choice: the finished picture, or one PNG for every layer.
+
+- All of them have the size of the canvas, and each layer stays in its place. Put on top
+  of each other in a game engine, they give the finished picture again.
+- The files are numbered from back to front and named after the node, such as
+  `sword_1_blade.png`.
+- A layer that is a stack itself is saved as one picture.
+- Pixels are the same as in the finished picture. An outline around the whole stack
+  belongs to no single layer, so it gets a file of its own.
+
+### What this changes for Shade, Color and Outline
+
+Today they work on the finished picture, so they can't change a single layer. In the new
+system, they give a layer its look, and **Output draws everything at the end**.
+
+| Today | New |
+|---|---|
+| Shade makes shaded pixels, with a canvas size | Optional: changes the light for its layers. The canvas size moves to Output |
+| Palette is connected to Color | Palette is a node that the object flows through. Color is no longer needed |
+| Outline changes the finished picture | Outline goes around the layers that flow through it |
+
+A new graph therefore needs fewer boxes: the parts, Combine, Rotate, Outline and Output.
+
+## Materials and surfaces
+
+Today they are fixed for each sword part. In the new system, a **Material** node gives
+them to the layers that flow through it. A new shape has a default look, so that it is
+shaded from the start.
+
+| | Decides | Built in | Your own |
+|---|---|---|---|
+| **Material** | Which colours are used: four shades, from dark to bright | Steel, gold, leather, wood, stone, glass, cloth, leaf | Pick one colour, and Nodraw makes the four shades. Each shade can be changed |
+| **Surface** | How bright each pixel is | Flat, round, ridge, bevel | A curve whose points can be dragged |
+
+- A material of your own keeps its colours when the palette changes.
+- Glass has the colours of glass, but isn't see-through at first.
+- The curve says how high the surface is at each distance from the edge. The built-in
+  surfaces are such curves too, and one of them is always the starting point.
+- The curve is the same all around the shape. A single dent or scratch needs another
+  layer, or manual shading, which is part of M3.
+- With "Make a node", a material and a surface can become a node with its own name, such
+  as "Rusty iron".
+- Textures, such as wood grain, are not part of this plan.
+
+## The nodes
+
+| Group | Nodes | Main settings |
+|---|---|---|
+| Shapes | Rectangle, Ellipse, Polygon | Size; number of corners |
+| Change | Move, Rotate, Scale, Mirror, Taper | How far, how much, which side |
+| Look | Material, Palette, Outline, Shade | Material or own colour; surface or own curve |
+| Together | Combine, Cut | Position, attachment, order and visibility of each layer |
+| End | Output | Canvas size |
+
+Combine always has one free dot at the end. Connecting something adds the next one.
+
+**Attaching:** in Combine, an object can be above, below, left or right of another one,
+or on its middle. If the blade gets longer, the guard moves along. Shading continues from
+one attached part into the next, as in today's sword.
+
+## Order of work
+
+| # | Piece | What you can do |
+|---|---|---|
+| 32 | Objects made of layers | Connect a Blade straight to Output. The sword looks the same as before |
+| 33 | Basic shapes and materials | **Make a round golden shield from one Ellipse**, or give it a colour of your own |
+| 34 | Move, Scale, Mirror and Taper | Turn a rectangle into a blade |
+| 35 | Viewing all layers | **See all your shapes before you combine them**, together or side by side, and hide some |
+| 36 | Combine | Put any number of shapes together, change their order and hide one |
+| 37 | Attaching | Make a part longer, and the others follow |
+| 38 | A look for each layer | Give one layer its own palette or outline, or a surface with your own curve |
+| 39 | Cut | **Make an axe:** cut a bite out of a round head |
+| 40 | Make a node | Select boxes, turn them into one, choose its settings, and open it again |
+| 41 | The sword from general nodes | Open the Blade node and see how it is made. Assemble and Color are gone |
+| 42 | Save and open | Close Nodraw and continue the next day |
+| 43 | Save pictures | Save the finished picture, **or every layer as its own picture** |
+| 44 | **Trial by the owner** | Make something that is not a sword, without help |
+
+Most of them need two to four pull requests of the usual size.
+
+**Session 44 is the stop-or-go point** that session 34 was before.
+
+## After the trial
+
+These pieces were planned before, and move behind the trial. Any of them can come earlier
+if it is missed:
+
+- Looking at the result of a node in the middle of a chain
+- Ranges and the "new sword" button
+- Undo
+- The shape playground: dragging the corners of a Polygon with the mouse
+- Animation, where each layer moves on its own
+
+## How we stay safe
+
+- **Today's sword is the test.** Until session 41, the starting sword must keep the same
+  pixels after every pull request. If one has to change, its pull request says why.
+- The old nodes stay until the new ones can replace them, so there is always a working
+  program.
+- Two example files are the only saved graphs so far. They are converted in session 41.
+
+## Still open
+
+| Question | Proposal | Decide before |
+|---|---|---|
+| Should the canvas grow if the object doesn't fit? | A choice in Output: fixed size, or grow to fit | Session 38 |
+| Can a node after Combine change just one layer? | Not at first. Put the node before Combine | Session 44 |
+| Can a node that was made be used in other files? | Later. First only inside the same file | After the trial |

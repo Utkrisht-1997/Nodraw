@@ -89,9 +89,9 @@ program, without outside help.
 - **Language:** C for all code we write.
 - **Structure:** an engine with no knowledge of windows or buttons, and a
   separate desktop program that uses it. The engine can then be tested alone.
-- **Typed connections:** part, image, palette, colour, number. A part is a shape
-  plus its material, surface form and attach points (see the sword paper test).
-  Parts stay exact until a "to pixels" node, which keeps vector art possible later.
+- **Connections carry objects:** stacks of layers. A layer is a shape plus its look:
+  material, surface, palette and outline (see the plan for general nodes). Layers stay
+  exact until Output draws them, which keeps vector art possible later.
 - **Processing:** CPU first. Only nodes affected by a change are recalculated.
 - **Window and input:** SDL3 **(proposed)**.
 - **Interface:** Dear ImGui, a C++ library that our C code calls through generated files.

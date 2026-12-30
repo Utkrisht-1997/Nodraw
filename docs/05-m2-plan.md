@@ -44,22 +44,14 @@ every pull request. If a piece can't be seen in the program, its pull request sa
 | 29 | Connecting with the mouse | **Drag a line from node to node**; wrong ones are refused | Reusing the engine's rules |
 | 30 | Adding and deleting nodes | Build a sword from an empty window | Removing from an array others refer to |
 | 31 | Settings inside nodes | Move sliders in each node and watch the picture | Combining parts B and C |
-| 32 | Looking at any node | Click a node to see its result | Pictures of things that aren't images |
-| 33 | Ranges and a "new sword" button | Click for another sword | Ranges stored in the graph |
-| 34 | Trial by the owner | Make swords without help | None: feedback and a decision |
 
-**Session 34 is the next stop-or-go point, and the moment for the owner's feedback.**
-Is it pleasant to use? What is missing? The feedback decides what comes next.
+Sessions 21 to 31 are done.
 
-### Part D: the shape playground
+### Part D: general nodes and layers
 
-| # | Piece | What you can do | New ideas |
-|---|---|---|---|
-| 35 | A shape and the mouse | See whether the mouse is inside a shape | Screen and shape coordinates |
-| 36 | Dragging corners | Change a shape and watch its pixels | Keeping track of what the mouse is doing |
-| 37 | Adding and removing corners | Build your own shape | Changing an array in the middle |
-
-It comes after the nodes, because those are what the owner needs for proper feedback.
+After session 31, the owner decided that nodes must not be made only for swords. The
+pieces from session 32 on, and the shape playground, are now in the
+[plan for general nodes](06-general-nodes-plan.md). The owner's trial is now session 44.
 
 ## Outside code
 
@@ -104,12 +96,13 @@ and Ctrl+click on a slider lets you type an exact number.
 
 ## Not in M2
 
-Saving from the window, undo, painting and manual shading. These are M3. Until then
-the window can open sword files, but changes are lost when it closes.
+Undo, painting and manual shading. These are M3. Saving graphs and pictures was moved
+here from M3: these are sessions 42 and 43.
 
 ## M2 is done when
 
 - A sword can be built from an empty window with the mouse alone
+- So can an item that is not a sword, from basic shapes
 - The picture changes while a slider moves, without a noticeable delay
 - Connections that make no sense are refused, and the user can see why
 - All tests pass with memory checking on
