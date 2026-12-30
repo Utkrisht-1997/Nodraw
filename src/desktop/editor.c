@@ -130,6 +130,21 @@ static bool show_eye(bool *hidden, ImVec2 middle, float u)
     return clicked;
 }
 
+// A small triangle shows on which side of another object this one is. A dot means on its middle.
+static void show_side(ImDrawList *list, Side side, ImVec2 middle, float u)
+{
+    static const ImVec2 directions[] = {[SIDE_ABOVE] = {0, -1}, [SIDE_BELOW] = {0, 1}, [SIDE_LEFT] = {-1, 0},
+        [SIDE_RIGHT] = {1, 0}, [SIDE_MIDDLE] = {0, 0}};
+    const ImU32 color = RGB(150, 200, 255);
+    if (side == SIDE_MIDDLE) {
+        ImDrawList_AddCircleFilled(list, middle, 3 * u, color, 0);
+        return;
+    }
+    const float x = directions[side].x * 4 * u, y = directions[side].y * 4 * u;
+    ImDrawList_AddTriangleFilled(list, (ImVec2){middle.x + x, middle.y + y},
+        (ImVec2){middle.x - x - y, middle.y - y + x}, (ImVec2){middle.x - x + y, middle.y - y - x}, color);
+}
+
 // Lights up a name in a Combine box.
 static void show_row(ImDrawList *list, ImVec2 corner, int row, float u, ImU32 color)
 {
@@ -156,6 +171,12 @@ static bool show_objects(Editor *editor, Graph *graph, int index, ImVec2 corner,
         ImGui_PushIDInt(i);
         const ImVec2 eye = {corner.x + EYE_LEFT * u, top + ((float)i + 0.5f) * height};
         changed = show_eye(&node->hidden_inputs[i], eye, u) || changed;
+        ImDrawList *list = ImGui_GetWindowDrawList();
+        const Attachment attached = node->attached[i];
+        const bool is_attached = attached.side != SIDE_NONE && node->inputs[attached.to] != NO_NODE;
+        if (is_attached) {
+            show_side(list, attached.side, (ImVec2){eye.x - 17 * u, eye.y}, u);
+        }
         ImGui_SetCursorScreenPos((ImVec2){corner.x + 11 * u, top + (float)i * height});
         ImGui_InvisibleButton("row", (ImVec2){(EYE_LEFT - 21) * u, height}, 0);
         ImGui_SetItemTooltip("Drag: change the order    Right-click: attach");
@@ -178,8 +199,11 @@ static bool show_objects(Editor *editor, Graph *graph, int index, ImVec2 corner,
             continue;
         }
         ImGui_SetMouseCursor(ImGuiMouseCursor_Hand);
-        ImDrawList *list = ImGui_GetWindowDrawList();
         show_row(list, corner, row, u, 0x28FFFFFF);
+        // While it is dragged, the numbers of the rows change.
+        if (is_attached && !ImGui_IsItemActive()) {
+            show_row(list, corner, attached.to, u, 0x38FFC896);
+        }
         // Boxes can have the same name, so its line shows which one this is.
         if (node->inputs[row] != NO_NODE) {
             show_line(list, output_dot(box_corner(editor, node->inputs[row], u), u), input_dot(corner, row, u), u,
