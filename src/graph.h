@@ -89,7 +89,7 @@ typedef struct {
     bool hidden_inputs[NODE_MAX_INPUTS]; // The same for each object of Combine, but only there.
     Attachment attached[NODE_MAX_INPUTS]; // Only used by Combine.
     int group;                            // The Group node that it is inside of, or NO_NODE.
-    bool open[NODE_MAX_INPUTS];           // Stays a dot of its Group, even if nothing is connected.
+    bool open[NODE_MAX_INPUTS];           // For Combine: stays a dot of its Group without a line too.
     char name[NODE_NAME_SIZE];            // No other node in the graph has the same.
 } Node;
 
@@ -133,11 +133,12 @@ int graph_group(Graph *graph, const bool chosen[GRAPH_MAX_NODES], char *reason, 
 // Tells whether a node is marked, or inside of one that is.
 bool graph_is_marked(const Graph *graph, int index, const bool marked[GRAPH_MAX_NODES]);
 
-// Returns the outermost Group around a node, or the node itself if it isn't in one.
-int graph_outermost(const Graph *graph, int index);
+// Returns the box that shows a node to someone who looks into this Group, or at everything if it is
+// NO_NODE: the node itself or a Group around it. Returns NO_NODE if the node is outside.
+int graph_box(const Graph *graph, int index, int group);
 
-// Finds the node and input behind a dot of a Group. Its dots are the inputs that are connected
-// to a node outside, or were free when the Group was made. Returns false if it has fewer dots.
+// Finds the node and input behind a dot of a Group. Its dots are the free inputs, and those that
+// are connected to a node outside. Returns false if it has fewer dots.
 bool graph_group_dot(const Graph *graph, int group, int dot, int *node, int *input);
 
 // Returns the node inside a Group that gives its result, or NO_NODE if there is none.

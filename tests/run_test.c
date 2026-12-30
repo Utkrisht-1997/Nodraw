@@ -503,7 +503,10 @@ static void check_groups(void)
     check(graph_group_dot(&graph, outer, 0, &node, &input) && node == move
             && !graph_group_dot(&graph, outer, 1, &node, &input),
         "the outer group has the same dot");
-    check(graph_outermost(&graph, move) == outer && graph_outermost(&graph, output) == output, "the box to show");
+    check(graph_box(&graph, move, NO_NODE) == outer && graph_box(&graph, output, NO_NODE) == output
+            && graph_box(&graph, move, outer) == inner && graph_box(&graph, move, inner) == move
+            && graph_box(&graph, square, outer) == NO_NODE,
+        "the box to show, from everywhere");
     check(graph_run(&graph, output, &after) && same_image(&before, &after), "groups don't change the picture");
     image_free(&after);
     check(graph_run_all(&graph, &after) && same_image(&before, &after), "also not in the view of all layers");
@@ -530,6 +533,14 @@ static void check_groups(void)
     check(graph.nodes[move].group == NO_NODE && graph.nodes[combine].group == NO_NODE, "then in none");
     const int free = graph_group(&graph, (bool[GRAPH_MAX_NODES]){[1] = true, [2] = true}, reason, sizeof(reason));
     check(graph_group_dot(&graph, free, 0, &node, &input) && node == move, "a free input is a dot too");
+    graph.nodes[graph_add(&graph, NODE_CUT)].group = free;
+    check(graph_group_result(&graph, free) == gold, "what is needed outside stays the result");
+    check(graph_group_dot(&graph, free, 2, &node, &input) && input == 1, "a new node inside brings new dots");
+    const int alone = graph_group(&graph, (bool[GRAPH_MAX_NODES]){[3] = true}, reason, sizeof(reason));
+    graph.nodes[combine].inputs[0] = NO_NODE;
+    check(graph_group_dot(&graph, alone, 0, &node, &input) && node == combine && input == 0
+            && !graph_group_dot(&graph, alone, 1, &node, &input),
+        "a dot of Combine stays without a line, but its free places are none");
     image_free(&before);
 }
 
