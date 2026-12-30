@@ -470,6 +470,71 @@ void graph_changed(Graph *graph, Graph *originals, int box, int index, const Nod
     }
 }
 
+// Copies the original of what was added into a box, unless it is there already, and links the two.
+static Added link_added(Graph *graph, const Graph *originals, Added original, int box, const Added *present)
+{
+    Added copy = {graph->count, original.size, graph->count + original.root - original.first};
+    if (present != NULL) {
+        copy = *present;
+    } else {
+        graph_copy(graph, originals, original.root, graph != originals);
+        graph->nodes[copy.root].group = box;
+    }
+    for (int i = 0; i < copy.size; i++) {
+        graph->nodes[copy.first + i].original = original.first + i;
+        memset(graph->nodes[copy.first + i].own, 0, sizeof(graph->nodes[0].own));
+    }
+    return copy;
+}
+
+// Puts what was added to an original into all copies of it. The box where the user added it has it.
+static void add_to_copies(Graph *graph, Graph *originals, Added original, Added added)
+{
+    const int box = originals->nodes[original.root].group, count = graph->count, all = originals->count;
+    for (int i = 0; i < count; i++) {
+        if (graph->nodes[i].original == box) {
+            link_added(graph, originals, original, i, graph->nodes[added.root].group == i ? &added : NULL);
+        }
+    }
+    for (int i = 0; i < all; i++) {
+        if (originals->nodes[i].original == box) {
+            add_to_copies(graph, originals, link_added(originals, originals, original, i, NULL), added);
+        }
+    }
+}
+
+bool graph_add_to_original(Graph *graph, Graph *originals, Added added, char *reason, size_t size)
+{
+    const int box = graph->nodes[added.root].group;
+    const int target = graph_first_original(originals, graph->nodes[box].original);
+    int boxes = -1, original_boxes = 0;
+    if (target == NO_NODE) {
+        return true;
+    }
+    for (int i = 0; i < graph->count; i++) {
+        const bool same = graph_first_original(originals, graph->nodes[i].original) == target;
+        if (same && i >= added.first) {
+            snprintf(reason, size, "%s would be inside of itself, again and again. Without the tick, it can go here.",
+                originals->nodes[target].name);
+            return false;
+        }
+        boxes += same;
+    }
+    for (int i = 0; i < originals->count; i++) {
+        original_boxes += graph_first_original(originals, i) == target;
+    }
+    if (graph->count + boxes * added.size > GRAPH_MAX_NODES
+        || originals->count + original_boxes * added.size > GRAPH_MAX_NODES) {
+        snprintf(reason, size, "There is no room to add this to the original and all its copies.");
+        return false;
+    }
+    const Added original = {originals->count, added.size, originals->count + added.root - added.first};
+    graph_copy(originals, graph, added.root, false);
+    originals->nodes[original.root].group = target;
+    add_to_copies(graph, originals, original, added);
+    return true;
+}
+
 void graph_remove(Graph *graph, int index)
 {
     if (!has_node(graph, index)) {

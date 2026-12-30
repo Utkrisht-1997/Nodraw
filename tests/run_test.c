@@ -710,6 +710,56 @@ static void check_modify_inside(void)
     check(nodes[added].settings[0] == 6 && originals.nodes[0].settings[0] == 9, "a node without an original is alone");
 }
 
+// Original 1 is a box with square 0. Original 3 is a copy of it, inside of box 4.
+static void check_add_to_original(void)
+{
+    static Graph graph, originals, before;
+    char reason[160];
+    add_square(&originals, 9);
+    graph_group(&originals, (bool[GRAPH_MAX_NODES]){[0] = true}, reason, sizeof(reason));
+    add_copy(&originals, &originals, 1);
+    graph_group(&originals, (bool[GRAPH_MAX_NODES]){[3] = true}, reason, sizeof(reason));
+    Node *nodes = graph.nodes;
+    const int plain = add_copy(&graph, &originals, 1), outer = add_copy(&graph, &originals, 4), inner = outer - 1;
+
+    // Added in the box that is a copy of a copy.
+    const int added = add_square(&graph, 5);
+    nodes[added].group = inner;
+    check(graph_add_to_original(&graph, &originals, (Added){added, 1, added}, reason, sizeof(reason)), "added");
+    check(graph.count == added + 2 && nodes[added + 1].group == plain, "only the other box gets one");
+    check(originals.count == 7 && originals.nodes[5].group == 1 && originals.nodes[6].group == 3, "both originals too");
+    check(strcmp(nodes[added].name, nodes[added + 1].name) != 0, "the copy has its own name");
+    Node old = nodes[added];
+    graph_set(&graph, added, 0, 7);
+    graph_changed(&graph, &originals, inner, added, &old, true);
+    check(nodes[added + 1].settings[0] == 7 && originals.nodes[6].settings[0] == 7, "they are linked");
+
+    // A whole box, with its contents.
+    add_square(&originals, 3);
+    const int other = graph_group(&originals, (bool[GRAPH_MAX_NODES]){[7] = true}, reason, sizeof(reason));
+    const int box = add_copy(&graph, &originals, other), count = graph.count;
+    nodes[box].group = plain;
+    check(graph_add_to_original(&graph, &originals, (Added){box - 1, 2, box}, reason, sizeof(reason)), "a box added");
+    check(graph.count == count + 2 && nodes[count + 1].group == inner && nodes[count].group == count + 1, "all of it");
+    check(graph_first_original(&originals, nodes[count].original) == 7, "which still have their own original");
+
+    // The outer box contains a copy of the inner one, so it can't go in there.
+    const int again = add_copy(&graph, &originals, 4), size = graph.count - count - 2;
+    nodes[again].group = plain;
+    before = graph;
+    const Added loop = {count + 2, size, again};
+    check(!graph_add_to_original(&graph, &originals, loop, reason, sizeof(reason)) && strstr(reason, "itself") != NULL
+            && memcmp(&before, &graph, sizeof(graph)) == 0, "no box is inside of itself");
+
+    graph.count = count + 2;
+    while (graph.count < GRAPH_MAX_NODES) {
+        add_square(&graph, 5);
+    }
+    nodes[GRAPH_MAX_NODES - 1].group = plain;
+    const Added last = {GRAPH_MAX_NODES - 1, 1, GRAPH_MAX_NODES - 1};
+    check(!graph_add_to_original(&graph, &originals, last, reason, sizeof(reason)), "a full graph takes no more");
+}
+
 static void check_combine_eyes(void)
 {
     Graph graph = {0};
@@ -866,6 +916,7 @@ int main(void)
     check_copy();
     check_modify();
     check_modify_inside();
+    check_add_to_original();
     check_combine_eyes();
     check_layer_node();
     check_layers();

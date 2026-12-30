@@ -944,6 +944,33 @@ static int show_originals(Editor *editor, Graph *graph)
     return added;
 }
 
+// Places the copies of what was added at the same distance from the result of their box.
+static void place_added(const Editor *editor, const Graph *graph, Added added, const Graph *to, Point *places, int next)
+{
+    const int box = graph->nodes[added.root].group, result = graph_box(graph, graph_result(graph, box), box);
+    for (int i = next; i < to->count; i++) {
+        const int part = (i - next) % added.size, other = to->nodes[i - part + added.root - added.first].group;
+        const int same = graph_box(to, graph_result(to, other), other);
+        const Point from = result == NO_NODE || same == NO_NODE ? (Point){0, 0} : editor->places[result];
+        const Point there = result == NO_NODE || same == NO_NODE ? (Point){0, 0} : places[same];
+        places[i] = point_move(editor->places[added.first + part], there.x - from.x, there.y - from.y);
+    }
+}
+
+// Puts what was added inside of a box into its original too. If it can't, it is not added at all.
+static bool add_to_original(Editor *editor, Graph *graph, int first, int index)
+{
+    const Added added = {first, graph->count - first, index};
+    const int count = graph->count, all = originals.graph.count;
+    if (!graph_add_to_original(graph, &originals.graph, added, editor->reason, sizeof(editor->reason))) {
+        graph->count = first;
+        return false;
+    }
+    place_added(editor, graph, added, graph, editor->places, count);
+    place_added(editor, graph, added, &originals.graph, originals.places, all);
+    return true;
+}
+
 // A right click on the background opens a menu with all nodes. Returns true if the user
 // has added one.
 static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
@@ -957,6 +984,7 @@ static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
         return false;
     }
     int added = NO_NODE, kind = 0;
+    const int first = graph->count;
     const bool possible = graph->count < GRAPH_MAX_NODES;
     for (int i = 0; i < (int)SDL_arraysize(groups); i++) {
         const bool open = ImGui_BeginMenu(groups[i].name);
@@ -977,6 +1005,10 @@ static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
     added = added == NO_NODE ? made : added;
     graph->nodes[added].group = editor->inside;
     editor->places[added] = editor->menu;
+    if (editor->inside != NO_NODE && editor->modifies && !add_to_original(editor, graph, first, added)) {
+        return false;
+    }
+    editor->reason[0] = '\0';
     editor->front = added;
     select_only(editor, added);
     editor->fitted = false;
