@@ -186,6 +186,17 @@ enum { GRAPH_RESULT = -1 };
 // that had the same get the new one. If the original can't, it returns false, and reason says why.
 bool graph_line_changed(Graph *graph, Graph *originals, int box, int node, int input, char *reason, size_t size);
 
+// What the user did with an object of Combine. It is in this row now, and only for ROW_MOVED was it in
+// another one before.
+typedef struct {
+    enum { ROW_EYE, ROW_MOVED } kind;
+    int row;
+    int row_before;
+} RowChange;
+
+// The same for a row of Combine. Copies where the row has changed already keep it as it is.
+bool graph_row_changed(Graph *graph, Graph *originals, int box, int node, RowChange change, char *reason, size_t size);
+
 // Removes a node. What was connected to its first input takes its place, if that
 // fits. What is inside a Group comes out of it. All later nodes move down by one, so their index changes.
 void graph_remove(Graph *graph, int index);

@@ -34,8 +34,8 @@ typedef struct {
     int source, target, target_input;
     // If that line was taken off an input: which one. Otherwise moved is NO_NODE.
     int moved, moved_input;
-    // While a name in a Combine box is dragged: its row.
-    int held_row;
+    // While a name in a Combine box is dragged: its row now, and where it started.
+    int held_row, first_row;
     // The object of a Combine box whose menu is open, or was the last one.
     int menu_node, menu_row;
     bool menu_opens;

@@ -586,6 +586,15 @@ static int find_copy(const Graph *graph, int original, int box)
     return NO_NODE;
 }
 
+// Returns the copy of this box that a node is inside of, or NO_NODE.
+static int find_around(const Graph *graph, int index, int box)
+{
+    while (index != NO_NODE && graph->nodes[index].original != box) {
+        index = graph->nodes[index].group;
+    }
+    return index;
+}
+
 // Changes a line in the original box, and in all copies of it that had the same line.
 static bool change_line(Graph *graph, Graph *originals, int box, int from, int node, int input)
 {
@@ -600,10 +609,7 @@ static bool change_line(Graph *graph, Graph *originals, int box, int from, int n
         if (owner->nodes[copy].original != node) {
             continue;
         }
-        int around = copy;
-        while (around != NO_NODE && owner->nodes[around].original != box) {
-            around = owner->nodes[around].group;
-        }
+        const int around = find_around(owner, copy, box);
         const int same = find_copy(owner, before, around), next = find_copy(owner, from, around);
         // Without one of the two nodes, this box was changed on its own.
         if (around == NO_NODE || get_line(owner, copy, input) != same || (before == NO_NODE) != (same == NO_NODE)
@@ -637,6 +643,88 @@ bool graph_line_changed(Graph *graph, Graph *originals, int box, int node, int i
         snprintf(reason, size, "This would make a loop in the original, so it changed only here.");
         return false;
     }
+    return true;
+}
+
+// Stands for an object that a copy or the original doesn't have.
+enum { MISSING = -2 };
+
+// Returns the row with this object, or NO_NODE. If there are several, this one comes first.
+static int find_row(const Node *node, int source, int first)
+{
+    int row = node->inputs[first] == source ? first : NODE_MAX_INPUTS - 1;
+    while (row >= 0 && node->inputs[row] != source) {
+        row--;
+    }
+    return row;
+}
+
+// Does to a node what was done to model. Sources are the objects of model, as this graph has them. With
+// before, which is how model was, it returns false if the row was different here.
+static bool change_row(Graph *graph, int index, const Node *model, const int sources[NODE_MAX_INPUTS],
+    const Node *before, RowChange change)
+{
+    Node *node = &graph->nodes[index];
+    if (change.kind == ROW_MOVED) {
+        const int from = change.row_before, to = change.row, step = from < to ? 1 : -1;
+        for (int i = from; i != to + step; i += step) {
+            if (node->inputs[i] != sources[i == from ? to : i - step]) {
+                return false;
+            }
+        }
+        return graph_move_input(graph, index, from, to);
+    }
+    const int row = find_row(node, sources[change.row], change.row);
+    if (row == NO_NODE) {
+        return false;
+    }
+    const bool same = before == NULL || node->hidden_inputs[row] == before->hidden_inputs[change.row];
+    node->hidden_inputs[row] = same ? model->hidden_inputs[change.row] : node->hidden_inputs[row];
+    return same;
+}
+
+// Does the same to all copies of a node in the originals. The one the user has changed is done.
+static void change_rows(Graph *graph, Graph *originals, int box, int node, const Node *before, RowChange change,
+    int done)
+{
+    for (int i = 0; i < graph->count + originals->count; i++) {
+        Graph *owner = i < graph->count ? graph : originals;
+        const int copy = i < graph->count ? i : i - graph->count, around = find_around(owner, copy, box);
+        if (owner->nodes[copy].original != node || around == NO_NODE || i == done) {
+            continue;
+        }
+        const Node old = owner->nodes[copy], *model = &originals->nodes[node];
+        int sources[NODE_MAX_INPUTS];
+        for (int j = 0; j < NODE_MAX_INPUTS; j++) {
+            const int source = find_copy(owner, model->inputs[j], around);
+            sources[j] = source == NO_NODE && model->inputs[j] != NO_NODE ? MISSING : source;
+        }
+        if (change_row(owner, copy, model, sources, before, change) && owner == originals) {
+            change_rows(graph, originals, around, copy, &old, change, done);
+        }
+    }
+}
+
+bool graph_row_changed(Graph *graph, Graph *originals, int box, int node, RowChange change, char *reason, size_t size)
+{
+    const int first = graph_first_original(originals, graph->nodes[box].original);
+    const Node *model = &graph->nodes[node];
+    if (first == NO_NODE) {
+        return true;
+    }
+    const int original = find_original(originals, model, first);
+    int sources[NODE_MAX_INPUTS];
+    for (int i = 0; i < NODE_MAX_INPUTS; i++) {
+        const int source = model->inputs[i];
+        sources[i] = source == NO_NODE ? NO_NODE : find_original(originals, &graph->nodes[source], first);
+        sources[i] = source != NO_NODE && sources[i] == NO_NODE ? MISSING : sources[i];
+    }
+    const Node before = originals->nodes[original == NO_NODE ? 0 : original];
+    if (original == NO_NODE || !change_row(originals, original, model, sources, NULL, change)) {
+        snprintf(reason, size, "The original has other objects in %s, so this changed only here.", model->name);
+        return false;
+    }
+    change_rows(graph, originals, first, original, &before, change, node);
     return true;
 }
 
