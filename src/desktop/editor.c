@@ -49,6 +49,20 @@ static ImVec2 box_corner(const Editor *editor, int index, float u)
     return on_screen(editor, editor->places[index], u);
 }
 
+static int count_dots(const Graph *graph, int box)
+{
+    int count = dot_count(&graph->nodes[box]), node, input;
+    while (graph->nodes[box].kind == NODE_GROUP && graph_group_dot(graph, box, count, &node, &input)) {
+        count++;
+    }
+    return count;
+}
+
+static double find_height(const Graph *graph, int box)
+{
+    return box_height(&graph->nodes[box]) + (count_dots(graph, box) - dot_count(&graph->nodes[box])) * ROW_HEIGHT;
+}
+
 static ImVec2 output_dot(ImVec2 corner, float u)
 {
     return (ImVec2){SDL_roundf(corner.x + BOX_WIDTH * u), corner.y + TITLE_HEIGHT * u / 2};
@@ -57,6 +71,23 @@ static ImVec2 output_dot(ImVec2 corner, float u)
 static ImVec2 input_dot(ImVec2 corner, int input, float u)
 {
     return (ImVec2){corner.x, SDL_roundf(corner.y + TITLE_HEIGHT * u) + (input * ROW_HEIGHT + 5 + ROW_HEIGHT / 2) * u};
+}
+
+// Where the result of a node is on the screen, which may be inside of a box.
+static ImVec2 output_place(const Editor *editor, const Graph *graph, int node, float u)
+{
+    return output_dot(box_corner(editor, graph_outermost(graph, node), u), u);
+}
+
+static ImVec2 input_place(const Editor *editor, const Graph *graph, int node, int input, float u)
+{
+    const int box = graph_outermost(graph, node);
+    int dot = box == node ? input : 0, inner, inner_input;
+    while (box != node && graph_group_dot(graph, box, dot, &inner, &inner_input)
+        && (inner != node || inner_input != input)) {
+        dot++;
+    }
+    return input_dot(box_corner(editor, box, u), dot, u);
 }
 
 static void show_line(ImDrawList *list, ImVec2 from, ImVec2 to, float u, ImU32 color, bool highlighted)
@@ -74,11 +105,10 @@ static void show_lines(ImDrawList *list, const Editor *editor, const Graph *grap
         for (int j = 0; j < NODE_MAX_INPUTS; j++) {
             const int source = graph->nodes[i].inputs[j];
             const bool taken_off = editor->source != NO_NODE && i == editor->moved && j == editor->moved_input;
-            if (source != NO_NODE && !taken_off) {
-                const ImVec2 from = output_dot(box_corner(editor, source, u), u);
-                const ImVec2 to = input_dot(box_corner(editor, i, u), j, u);
-                show_line(list, from, to, u, type_colors[node_info(graph->nodes[source].kind)->output],
-                    i == highlighted || source == highlighted);
+            if (source != NO_NODE && !taken_off && graph_outermost(graph, i) != graph_outermost(graph, source)) {
+                show_line(list, output_place(editor, graph, source, u), input_place(editor, graph, i, j, u), u,
+                    type_colors[node_info(graph->nodes[source].kind)->output],
+                    graph_outermost(graph, i) == highlighted || graph_outermost(graph, source) == highlighted);
             }
         }
     }
@@ -92,13 +122,14 @@ static void show_name(ImDrawList *list, ImVec2 corner, ImVec2 place, float width
     ImDrawList_PopClipRect(list);
 }
 
-static void show_box(ImDrawList *list, const Graph *graph, const Node *node, ImVec2 corner, float u, ImU32 border)
+static void show_box(ImDrawList *list, const Graph *graph, int index, ImVec2 corner, float u, ImU32 border)
 {
+    const Node *node = &graph->nodes[index];
     const NodeKind kind = node->kind;
     const NodeInfo *info = node_info(kind);
     const float x = corner.x, y = corner.y, round = 6 * u, text_top = 6 * u;
     const float right = SDL_roundf(x + BOX_WIDTH * u), title_bottom = SDL_roundf(y + TITLE_HEIGHT * u);
-    const float bottom = SDL_roundf(y + (float)box_height(node) * u);
+    const float bottom = SDL_roundf(y + (float)find_height(graph, index) * u);
 
     ImDrawList_AddRectFilledEx(list, corner, (ImVec2){right, bottom}, RGB(41, 41, 51), round, 0);
     ImDrawList_AddRectFilledEx(list, corner, (ImVec2){right, title_bottom}, RGB(58, 74, 110), round,
@@ -115,14 +146,19 @@ static void show_box(ImDrawList *list, const Graph *graph, const Node *node, ImV
         show_dot(list, output_dot(corner, u), u, info->output);
     }
 
-    for (int i = 0; i < dot_count(node); i++) {
+    for (int i = 0; i < count_dots(graph, index); i++) {
         const float top = title_bottom + (i * ROW_HEIGHT + 5) * u;
         // Many objects can be connected here, so their names say more.
         const bool named = kind == NODE_COMBINE && node->inputs[i] != NO_NODE;
-        const char *name = named ? graph->nodes[node->inputs[i]].name : input_name(kind, i);
+        int inner = index, input = i;
+        const bool behind = kind == NODE_GROUP && graph_group_dot(graph, index, i, &inner, &input);
+        // Inside, most dots are called Object, so the name of the box there says more.
+        const char *name = named ? graph->nodes[graph_outermost(graph, node->inputs[i])].name
+            : behind             ? graph->nodes[inner].name
+                                 : input_name(kind, i);
         show_name(list, corner, (ImVec2){x + 12 * u, top + 4 * u}, (named ? EYE_LEFT - 24 : BOX_WIDTH) * u,
             RGB(200, 200, 210), name);
-        show_dot(list, input_dot(corner, i, u), u, info->inputs[i]);
+        show_dot(list, input_dot(corner, i, u), u, node_info(graph->nodes[inner].kind)->inputs[input]);
     }
 }
 
@@ -290,7 +326,7 @@ static bool show_box_settings(Editor *editor, Graph *graph, int index, ImVec2 co
         show_rename(editor, graph, corner, u);
     }
     const ImVec2 eye = {corner.x + EYE_LEFT * u, corner.y + TITLE_HEIGHT * u / 2};
-    bool changed = show_eye(&graph->nodes[index].hidden, eye, u);
+    bool changed = kind != NODE_GROUP && show_eye(&graph->nodes[index].hidden, eye, u);
     if (kind == NODE_COMBINE) {
         changed = show_objects(editor, graph, index, corner, u) || changed;
     }
@@ -315,8 +351,8 @@ static bool show_box_settings(Editor *editor, Graph *graph, int index, ImVec2 co
 static bool is_inside(const Editor *editor, const Graph *graph, int index, Point mouse)
 {
     const Point corner = editor->places[index];
-    return mouse.x >= corner.x && mouse.x < corner.x + BOX_WIDTH && mouse.y >= corner.y
-        && mouse.y < corner.y + box_height(&graph->nodes[index]);
+    return graph->nodes[index].group == NO_NODE && mouse.x >= corner.x && mouse.x < corner.x + BOX_WIDTH
+        && mouse.y >= corner.y && mouse.y < corner.y + find_height(graph, index);
 }
 
 // Where boxes overlap, this finds the one that is drawn on top.
@@ -347,7 +383,9 @@ static int find_dot(const Editor *editor, const Graph *graph, Point mouse, int *
     double nearest = 11 * 11;
     int found = NO_NODE;
     for (int i = 0; i < graph->count; i++) {
-        if (input == NULL && graph->nodes[i].kind == NODE_OUTPUT) {
+        // The dots of a group can't be used yet.
+        if (graph->nodes[i].group != NO_NODE || graph->nodes[i].kind == NODE_GROUP
+            || (input == NULL && graph->nodes[i].kind == NODE_OUTPUT)) {
             continue;
         }
         // A box that lies above this one hides its dots.
@@ -436,7 +474,7 @@ static void show_fitting_inputs(ImDrawList *list, const Editor *editor, const Gr
 {
     char reason[160];
     for (int i = 0; i < graph->count; i++) {
-        for (int j = 0; j < dot_count(&graph->nodes[i]); j++) {
+        for (int j = 0; graph->nodes[i].group == NO_NODE && j < dot_count(&graph->nodes[i]); j++) {
             if (graph_can_connect(graph, editor->source, i, j, reason, sizeof(reason))) {
                 show_ring(list, input_dot(box_corner(editor, i, u), j, u), u, RGB(255, 255, 255));
             }
@@ -451,9 +489,9 @@ static void show_new_line(ImDrawList *list, const Editor *editor, const Graph *g
     ImVec2 end = mouse;
     if (editor->target != NO_NODE && !refused) {
         // Snaps to the input, to show what letting go would do.
-        end = input_dot(box_corner(editor, editor->target, u), editor->target_input, u);
+        end = input_place(editor, graph, editor->target, editor->target_input, u);
     }
-    show_line(list, output_dot(box_corner(editor, editor->source, u), u), end, u,
+    show_line(list, output_place(editor, graph, editor->source, u), end, u,
         refused ? RGB(240, 90, 80) : color, true);
 }
 
@@ -463,9 +501,9 @@ static void show_usable_dot(ImDrawList *list, const Editor *editor, const Graph 
     int input = 0;
     const int output = find_dot(editor, graph, mouse, NULL), node = find_dot(editor, graph, mouse, &input);
     if (output != NO_NODE) {
-        show_ring(list, output_dot(box_corner(editor, output, u), u), u, RGB(255, 255, 255));
+        show_ring(list, output_place(editor, graph, output, u), u, RGB(255, 255, 255));
     } else if (node != NO_NODE && graph->nodes[node].inputs[input] != NO_NODE) {
-        show_ring(list, input_dot(box_corner(editor, node, u), input, u), u, RGB(255, 255, 255));
+        show_ring(list, input_place(editor, graph, node, input, u), u, RGB(255, 255, 255));
     }
 }
 
@@ -478,7 +516,7 @@ static void show_message(ImDrawList *list, const Editor *editor, Graph *graph, I
     SDL_strlcpy(text, editor->reason[0] != '\0' ? editor->reason : editor->message, sizeof(text));
     if (graph_find_empty(graph, graph_output(graph), &node, &input)) {
         if (editor->source == NO_NODE) {
-            show_ring(list, input_dot(box_corner(editor, node, u), input, u), u, color);
+            show_ring(list, input_place(editor, graph, node, input, u), u, color);
         }
         if (editor->reason[0] == '\0') {
             const NodeKind kind = graph->nodes[node].kind;
@@ -492,14 +530,13 @@ static void show_message(ImDrawList *list, const Editor *editor, Graph *graph, I
 // Moves the camera so that all nodes are visible, wherever they were dragged to.
 static void fit_camera(Editor *editor, const Graph *graph, float width, float height)
 {
-    Point low = {0, 0}, high = {1, 1};
+    Point low = {SDL_MAX_SINT32, SDL_MAX_SINT32}, high = {SDL_MIN_SINT32, SDL_MIN_SINT32};
     for (int i = 0; i < graph->count; i++) {
         const Point corner = editor->places[i];
-        const double bottom = corner.y + box_height(&graph->nodes[i]);
-        low.x = i == 0 ? corner.x : SDL_min(low.x, corner.x);
-        low.y = i == 0 ? corner.y : SDL_min(low.y, corner.y);
-        high.x = i == 0 ? corner.x + BOX_WIDTH : SDL_max(high.x, corner.x + BOX_WIDTH);
-        high.y = i == 0 ? bottom : SDL_max(high.y, bottom);
+        if (graph->nodes[i].group == NO_NODE) {
+            low = (Point){SDL_min(low.x, corner.x), SDL_min(low.y, corner.y)};
+            high = (Point){SDL_max(high.x, corner.x + BOX_WIDTH), SDL_max(high.y, corner.y + find_height(graph, i))};
+        }
     }
     const double margin = 24;
     editor->camera = camera_fit(low.x - margin, low.y - margin, high.x - low.x + 2 * margin,
@@ -523,8 +560,9 @@ static void select_framed(Editor *editor, const Graph *graph, Point end)
     int count = 0, last = NO_NODE;
     for (int i = 0; i < graph->count; i++) {
         const Point place = editor->places[i];
-        editor->chosen[i] = SDL_max(start.x, end.x) > place.x && SDL_min(start.x, end.x) < place.x + BOX_WIDTH
-            && SDL_max(start.y, end.y) > place.y && SDL_min(start.y, end.y) < place.y + box_height(&graph->nodes[i]);
+        editor->chosen[i] = graph->nodes[i].group == NO_NODE && SDL_max(start.x, end.x) > place.x
+            && SDL_min(start.x, end.x) < place.x + BOX_WIDTH
+            && SDL_max(start.y, end.y) > place.y && SDL_min(start.y, end.y) < place.y + find_height(graph, i);
         count += editor->chosen[i];
         last = editor->chosen[i] ? i : last;
     }
@@ -535,7 +573,7 @@ static void move_chosen(Editor *editor, const Graph *graph, Point to)
 {
     const Point from = editor->places[editor->dragged];
     for (int i = 0; i < graph->count; i++) {
-        if (editor->chosen[i]) {
+        if (graph_is_marked(graph, i, editor->chosen)) {
             editor->places[i] = point_move(editor->places[i], to.x - from.x, to.y - from.y);
         }
     }
@@ -633,6 +671,30 @@ static bool begin_menu(const char *name)
     return true;
 }
 
+// Makes the selected boxes into one, and lets the user type its name.
+static bool group_chosen(Editor *editor, Graph *graph)
+{
+    const int group = graph_group(graph, editor->chosen, editor->reason, sizeof(editor->reason));
+    if (group == NO_NODE) {
+        return false;
+    }
+    editor->reason[0] = '\0';
+    Point sum = {0, 0};
+    int count = 0;
+    for (int i = 0; i < group; i++) {
+        if (editor->chosen[i]) {
+            sum = point_move(sum, editor->places[i].x, editor->places[i].y);
+            count++;
+        }
+    }
+    editor->places[group] = (Point){sum.x / count, sum.y / count};
+    editor->front = group;
+    select_only(editor, group);
+    start_rename(editor, graph, group);
+    editor->fitted = false;
+    return true;
+}
+
 // Returns true if a node is gone.
 static bool delete_chosen(Editor *editor, Graph *graph)
 {
@@ -657,8 +719,8 @@ static bool delete_chosen(Editor *editor, Graph *graph)
     return true;
 }
 
-// Renames or deletes the selected nodes with a key or the menu of a right click.
-// Returns true if one is gone.
+// Renames, groups or deletes the selected nodes with a key or the menu of a right click.
+// Returns true if the graph changed.
 static bool change_node(Editor *editor, Graph *graph, Point mouse)
 {
     const bool busy = editor->source != NO_NODE || editor->dragged != NO_NODE || editor->framing;
@@ -679,17 +741,20 @@ static bool change_node(Editor *editor, Graph *graph, Point mouse)
         && !ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup)) {
         start_rename(editor, graph, editor->selected);
     }
+    bool grouped = false;
+    const bool is_group = editor->selected != NO_NODE && graph->nodes[editor->selected].kind == NODE_GROUP;
     if (begin_menu("Node")) {
         if (ImGui_MenuItemEx("Rename", "F2", false, editor->selected != NO_NODE)) {
             start_rename(editor, graph, editor->selected);
         }
-        chosen = ImGui_MenuItemEx("Delete", "Del", false, true) || pressed;
+        grouped = ImGui_MenuItem("Make a node") && group_chosen(editor, graph);
+        chosen = ImGui_MenuItemEx(is_group ? "Take apart" : "Delete", "Del", false, true) || pressed;
         if (chosen) {
             ImGui_CloseCurrentPopup();
         }
         ImGui_EndPopup();
     }
-    return chosen && delete_chosen(editor, graph);
+    return grouped || (chosen && delete_chosen(editor, graph));
 }
 
 // Each group holds the kinds after the group before it, up to its last one.
@@ -842,9 +907,9 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
     for (int i = 0; i <= graph->count; i++) {
         // The one in front comes last instead of in its normal place.
         const int index = i < graph->count ? i : editor->front;
-        if (index != NO_NODE && (i == graph->count || i != editor->front)) {
+        if (index != NO_NODE && (i == graph->count || i != editor->front) && graph->nodes[index].group == NO_NODE) {
             const ImU32 normal_border = index == highlighted ? RGB(150, 170, 220) : RGB(72, 72, 86);
-            show_box(list, graph, &graph->nodes[index], box_corner(editor, index, u), u,
+            show_box(list, graph, index, box_corner(editor, index, u), u,
                 editor->chosen[index] ? RGB(255, 255, 255) : normal_border);
             // A slider keeps the mouse until it is let go, and an open list reaches out of its box.
             const bool usable = ImGui_IsAnyItemActive() || ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup)

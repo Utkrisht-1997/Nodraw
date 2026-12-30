@@ -129,6 +129,16 @@ bool graph_move_input(Graph *graph, int index, int from, int to);
 // and reason says why.
 int graph_group(Graph *graph, const bool chosen[GRAPH_MAX_NODES], char *reason, size_t size);
 
+// Tells whether a node is marked, or inside of one that is.
+bool graph_is_marked(const Graph *graph, int index, const bool marked[GRAPH_MAX_NODES]);
+
+// Returns the outermost Group around a node, or the node itself if it isn't in one.
+int graph_outermost(const Graph *graph, int index);
+
+// Finds the node and input behind a dot of a Group. Its dots are the inputs that are connected
+// to a node outside. Returns false if it has fewer dots.
+bool graph_group_dot(const Graph *graph, int group, int dot, int *node, int *input);
+
 // Removes a node. What was connected to its first input takes its place, if that
 // fits. What is inside a Group comes out of it. All later nodes move down by one, so their index changes.
 void graph_remove(Graph *graph, int index);
