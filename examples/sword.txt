@@ -11,11 +11,10 @@ pommel = Pommel size 5
 sword  = Assemble blade guard handle pommel
 turned = Rotate sword degrees 45
 
-# Turn it into a picture. Palette choice 1 has fire colors.
+# Turn it into a picture. The other palette is called Fire.
 shaded   = Shade turned
-colors   = Palette choice 0
-picture  = Color shaded colors
-finished = Outline picture
+colors   = Colorize shaded palette Classic
+finished = Outline colors
 
 # The canvas is the size of the picture.
 result = Output finished canvas 32

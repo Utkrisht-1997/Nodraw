@@ -280,12 +280,12 @@ int main(void)
     check(graph_read(&graph, "", 0, &error) && graph.count == 0, "an empty text gives an empty graph");
 
     const char *colors = "a = Blade\nb = Color a color 255\nc = Shade b\nd = Palette\n"
-                         "e = Color c d\nf = Color b d\ng = Colorize c d";
+                         "e = Color c d\nf = Color b d\ng = Old_colorize c d";
     check(graph_read(&graph, colors, 0, &error) && graph.nodes[1].kind == NODE_OWN_COLOR
             && graph.nodes[1].settings[0] == 255 && graph.nodes[4].kind == NODE_COLOR
             && graph.nodes[5].kind == NODE_COLOR && graph.nodes[6].kind == NODE_COLOR,
-        "older files can still call Colorize Color");
-    check_error("a = Blade\nb = Shade a\nc = Colorize b", 3, "Colorize needs 2 nodes, not 1");
+        "older files can still use Color with a palette");
+    check_error("a = Blade\nb = Shade a\nc = Old_colorize b", 3, "Old colorize needs 2 nodes, not 1");
     check_error("a = Blade\nb = Color a a", 2, "\"a\" is one node too many for Color");
 
     check_error("a = Blade\n= Guard", 2, "a line must start with a name");
@@ -335,6 +335,6 @@ int main(void)
     check_meeting();
     check_attached_order();
     check_one_layer("Shade", "light From_right", "light From_bottom");
-    check_one_layer("Layer_palette", "choice Fire", "choice Classic");
+    check_one_layer("Colorize", "palette Fire", "palette Classic");
     return failures == 0 ? 0 : 1;
 }

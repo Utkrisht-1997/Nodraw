@@ -177,7 +177,7 @@ static void check_reasons(void)
     check(graph.nodes[second].inputs[0] == NO_NODE, "asking connects nothing");
 
     graph_connect(&graph, first, second, 0);
-    check_reason(&graph, guard, color, 1, "Colorize needs a palette here, but Guard makes a part.");
+    check_reason(&graph, guard, color, 1, "Old colorize needs a palette here, but Guard makes a part.");
     check_reason(&graph, first, first, 0, "Rotate can't use its own result.");
     check_reason(&graph, second, first, 0,
         "This would make a loop, because that Rotate already uses the result of this Rotate.");

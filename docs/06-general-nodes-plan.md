@@ -21,6 +21,7 @@ simpler nodes. Until now the sword parts were fixed in the code.
 | Can layers be saved separately? | Yes, each one as its own picture |
 | Can a game engine light the art itself? | Yes. Saving can add pictures with the surface, the height and the material, so that light and shadow follow the lamp |
 | Where is the size of the picture set? | In Output. It is the same for every view, and what doesn't fit is cut off |
+| How is something coloured? | With Colorize, one node for everything: an existing palette, or custom with one colour and its shades |
 | What are layers for? | Order and complex shapes now, animating each layer later |
 | What is a layer? | Every shape is one. A Layer node turns everything that flows into it into one layer instead |
 | How are nodes told apart? | Every node has its own name, which can be changed. A Layer node names its layer |
@@ -45,7 +46,7 @@ of, how it bulges, its palette and its outline.
 ```
 Rectangle --> Rotate ---+
                         +--> Combine --> Outline --> Output
-Ellipse ---> Palette ---+
+Ellipse --> Colorize ---+
 ```
 
 Only the rectangle is turned, and only the ellipse gets the other colours. The outline
@@ -120,7 +121,7 @@ system, they give a layer its look, and **Output draws everything at the end**.
 | Today | New |
 |---|---|
 | Shade makes shaded pixels, with a canvas size | Optional: changes the light for its layers. The canvas size moves to Output |
-| Palette is connected to Color | Palette is a node that the object flows through. Color is no longer needed |
+| Palette is connected to Color | One node, **Colorize**, that the object flows through. It has a palette, or a colour of your own |
 | Outline changes the finished picture | Outline goes around the layers that flow through it |
 
 A new graph therefore needs fewer boxes: the parts, Combine, Rotate, Outline and Output.
@@ -136,7 +137,7 @@ shaded from the start.
 | **Material** | Which colours are used: four shades, from dark to bright | Steel, gold, leather, wood, stone, glass, cloth, leaf | Pick one colour, and Nodraw makes the four shades. Each shade can be changed |
 | **Surface** | How bright each pixel is | Flat, round, ridge, bevel | A curve whose points can be dragged |
 
-- A material of your own keeps its colours when the palette changes.
+- The last Colorize counts. After Combine, it also replaces a colour of your own.
 - Glass has the colours of glass, but isn't see-through at first.
 - The curve says how high the surface is at each distance from the edge. The built-in
   surfaces are such curves too, and one of them is always the starting point.
@@ -152,7 +153,7 @@ shaded from the start.
 |---|---|---|
 | Shapes | Rectangle, Ellipse, Polygon | Size; number of corners |
 | Change | Move, Rotate, Scale, Mirror, Taper | How far, how much, which side |
-| Look | Material, Palette, Outline, Shade | Material or own colour; surface or own curve |
+| Look | Material, Colorize, Outline, Shade | Material or own colour; surface or own curve |
 | Together | Combine, Cut | Position, attachment, order and visibility of each layer |
 | End | Output | Canvas size |
 
@@ -195,6 +196,7 @@ if it is missed:
 - Looking at the result of a node in the middle of a chain
 - Ranges and the "new sword" button
 - Undo
+- Palettes of your own: change single colours of a palette, for each material
 - The shape playground: dragging the corners of a Polygon with the mouse
 - Animation, where each layer moves on its own
 
