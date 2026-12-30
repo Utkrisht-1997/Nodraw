@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "layout.h"
 
+#include "settings.h"
 #include "surface.h"
 
 #include <stddef.h>
@@ -54,6 +55,45 @@ static int larger(int a, int b)
     return a > b ? a : b;
 }
 
+int count_dots(const Graph *graph, int box)
+{
+    int count = dot_count(&graph->nodes[box]), node, input;
+    while (graph->nodes[box].kind == NODE_GROUP && graph_group_dot(graph, box, count, &node, &input)) {
+        count++;
+    }
+    return count;
+}
+
+int count_showable(const Node *node)
+{
+    const int count = setting_count(node);
+    return node->kind == NODE_MATERIAL ? (count < FIRST_HEIGHT ? count : FIRST_HEIGHT) : count;
+}
+
+bool find_shown(const Graph *graph, int box, int number, int *node, int *setting)
+{
+    for (int i = 0; i < graph->count * NODE_MAX_SETTINGS; i++) {
+        *node = i / NODE_MAX_SETTINGS;
+        *setting = i % NODE_MAX_SETTINGS;
+        const Node *owner = &graph->nodes[*node];
+        if (owner->group == box && *setting < count_showable(owner) && owner->shown[*setting] && number-- == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+double find_height(const Graph *graph, int box)
+{
+    const Node *node = &graph->nodes[box];
+    // A group without dots still needs a body to double-click on.
+    int rows = larger(count_dots(graph, box), node->kind == NODE_GROUP ? 1 : 0), inner, setting;
+    for (int i = 0; find_shown(graph, box, i, &inner, &setting); i++) {
+        rows++;
+    }
+    return box_height(node) + (rows - dot_count(node)) * ROW_HEIGHT;
+}
+
 // Finds the columns inside of a group. Another group in it is a single box, whose contents need and
 // give what it does. Returns the number of columns.
 static int find_columns(const Graph *graph, int group, int columns[GRAPH_MAX_NODES])
@@ -95,16 +135,6 @@ static int find_columns(const Graph *graph, int group, int columns[GRAPH_MAX_NOD
     return count;
 }
 
-// The rows for the dots of a group. Without any, it still has an empty one.
-static int group_rows(const Graph *graph, int index)
-{
-    int count = 0, node, input;
-    while (graph->nodes[index].kind == NODE_GROUP && graph_group_dot(graph, index, count, &node, &input)) {
-        count++;
-    }
-    return graph->nodes[index].kind == NODE_GROUP ? larger(count, 1) : 0;
-}
-
 static Point layout_group(const Graph *graph, int group, Point places[GRAPH_MAX_NODES])
 {
     int columns[GRAPH_MAX_NODES] = {0};
@@ -116,7 +146,7 @@ static Point layout_group(const Graph *graph, int group, Point places[GRAPH_MAX_
             double *height = &heights[columns[i]];
             places[i].x = MARGIN + columns[i] * (BOX_WIDTH + COLUMN_GAP);
             places[i].y = *height;
-            *height += box_height(&graph->nodes[i]) + group_rows(graph, i) * ROW_HEIGHT + ROW_GAP;
+            *height += find_height(graph, i) + ROW_GAP;
             tallest = *height > tallest ? *height : tallest;
         }
     }

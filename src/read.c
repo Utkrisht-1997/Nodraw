@@ -268,10 +268,35 @@ static bool read_node(Graph *graph, int group, const Token *name, Reader *reader
             info->input_count == 1 ? "" : "s", inputs);
 }
 
-// Tells whether this is the word "end" alone in its line, and not a node with that name.
-static bool is_end(const Token *token, Reader ahead)
+// Tells whether a line starts with this word, and doesn't make a node with that name.
+static bool is_command(const Token *token, const char *word, Reader ahead)
 {
-    return token->kind == TOKEN_WORD && is_word(token, "end") && token_read(&ahead).kind != TOKEN_EQUALS;
+    return token->kind == TOKEN_WORD && is_word(token, word) && token_read(&ahead).kind != TOKEN_EQUALS;
+}
+
+// Reads the rest of a line such as "show bar width height".
+static bool read_show(Graph *graph, int group, Reader *reader, ReadError *error)
+{
+    const Token name = token_read(reader);
+    Token word = token_read(reader);
+    if (group == NO_NODE || name.kind != TOKEN_WORD || word.kind != TOKEN_WORD) {
+        return fail(error, name.line, "\"show\" must be inside of a Group, with a node and its settings after it");
+    }
+    const int index = find_inside(graph, group, &name);
+    if (index == NO_NODE) {
+        return fail(error, name.line, "there is no node called \"%.*s\" in this Group above this line", name.length,
+            name.start);
+    }
+    const NodeInfo *info = node_info(graph->nodes[index].kind);
+    for (; word.kind == TOKEN_WORD; word = token_read(reader)) {
+        const int setting = find_setting(info, &word);
+        if (setting < 0) {
+            return fail(error, name.line, "%s has no setting called \"%.*s\"", info->name, word.length, word.start);
+        }
+        graph->nodes[index].shown[setting] = true;
+    }
+    return word.kind == TOKEN_LINE_END || word.kind == TOKEN_TEXT_END
+        || fail(error, name.line, "after \"show\" there can only be a node and its settings");
 }
 
 bool graph_read(Graph *graph, const char *text, uint32_t seed, ReadError *error)
@@ -285,7 +310,11 @@ bool graph_read(Graph *graph, const char *text, uint32_t seed, ReadError *error)
         if (token.kind == TOKEN_LINE_END) {
             continue;
         }
-        if (is_end(&token, reader)) {
+        if (is_command(&token, "show", reader)) {
+            if (!read_show(graph, group, &reader, error)) {
+                return false;
+            }
+        } else if (is_command(&token, "end", reader)) {
             if (group == NO_NODE) {
                 return fail(error, token.line, "there is no Group that could end here");
             }

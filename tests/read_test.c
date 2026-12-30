@@ -282,6 +282,16 @@ static void check_groups(void)
     check(graph_read(&graph, "a = Ellipse\nb = Group\nc = Combine a\nend\n", 0, &error) && nodes[2].open[0],
         "that dot stays without its line");
 
+    check(graph_read(&graph, "a = Group\nshow = Blade\nshow show WIDTH tip_length\nend", 0, &error)
+            && nodes[1].shown[1] && nodes[1].shown[2] && !nodes[1].shown[0],
+        "a group can show settings, and a node can still be called show");
+    check_error("a = Blade\nshow a width", 2,
+        "\"show\" must be inside of a Group, with a node and its settings after it");
+    check_error("a = Group\nb = Blade\nshow b\nend", 3,
+        "\"show\" must be inside of a Group, with a node and its settings after it");
+    check_error("b = Blade\na = Group\nshow b width", 3, "there is no node called \"b\" in this Group above this line");
+    check_error("a = Group\nb = Blade\nshow b width size", 3, "Blade has no setting called \"size\"");
+    check_error("a = Group\nb = Blade\nshow b width 5", 3, "after \"show\" there can only be a node and its settings");
     check_error("a = Group\nb = Blade", 1, "A needs an \"end\" after its last node");
     check_error("a = Blade\nend", 2, "there is no Group that could end here");
     check_error("a = Group\n\nend", 3, "there is nothing inside of A");

@@ -56,47 +56,6 @@ static ImVec2 box_corner(const Editor *editor, int index, float u)
     return on_screen(editor, editor->places[index], u);
 }
 
-static int count_dots(const Graph *graph, int box)
-{
-    int count = dot_count(&graph->nodes[box]), node, input;
-    while (graph->nodes[box].kind == NODE_GROUP && graph_group_dot(graph, box, count, &node, &input)) {
-        count++;
-    }
-    return count;
-}
-
-// How many settings of a node can be shown on the box around it. The curve can't.
-static int count_showable(const Node *node)
-{
-    const int count = setting_count(node);
-    return node->kind == NODE_MATERIAL ? SDL_min(count, FIRST_HEIGHT) : count;
-}
-
-// Finds a setting that a group shows. Returns false if it shows fewer.
-static bool find_shown(const Graph *graph, int box, int number, int *node, int *setting)
-{
-    for (int i = 0; i < graph->count * NODE_MAX_SETTINGS; i++) {
-        *node = i / NODE_MAX_SETTINGS;
-        *setting = i % NODE_MAX_SETTINGS;
-        const Node *owner = &graph->nodes[*node];
-        if (owner->group == box && *setting < count_showable(owner) && owner->shown[*setting] && number-- == 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
-static double find_height(const Graph *graph, int box)
-{
-    const Node *node = &graph->nodes[box];
-    // A group without dots still needs a body to double-click on.
-    int rows = SDL_max(count_dots(graph, box), node->kind == NODE_GROUP ? 1 : 0), inner, setting;
-    for (int i = 0; find_shown(graph, box, i, &inner, &setting); i++) {
-        rows++;
-    }
-    return box_height(node) + (rows - dot_count(node)) * ROW_HEIGHT;
-}
-
 static ImVec2 output_dot(ImVec2 corner, float u)
 {
     return (ImVec2){SDL_roundf(corner.x + BOX_WIDTH * u), corner.y + TITLE_HEIGHT * u / 2};
