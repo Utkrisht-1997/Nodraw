@@ -79,6 +79,32 @@ void parts_place(Part *parts, int count, Point center, double degrees)
     }
 }
 
+bool object_create(Object *object, const Part *parts, int count)
+{
+    *object = (Object){0};
+    // Asking for no memory at all may give NULL, which would look like a failure.
+    if (count == 0) {
+        return true;
+    }
+    object->layers = malloc((size_t)count * sizeof(Part));
+    if (object->layers == NULL) {
+        return false;
+    }
+    for (int i = 0; i < count; i++) {
+        if (parts[i].shape.count > 0) {
+            object->layers[object->count] = parts[i];
+            object->count++;
+        }
+    }
+    return true;
+}
+
+void object_free(Object *object)
+{
+    free(object->layers);
+    *object = (Object){0};
+}
+
 bool shaded_create(ShadedImage *shaded, int width, int height)
 {
     *shaded = (ShadedImage){0};

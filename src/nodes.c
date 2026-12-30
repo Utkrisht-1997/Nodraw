@@ -43,19 +43,23 @@ static bool run_pommel(const double *settings, const Value *const *inputs, Value
 static bool run_assemble(const double *settings, const Value *const *inputs, Value *output)
 {
     (void)settings;
+    Part parts[SWORD_PARTS];
     for (int i = 0; i < SWORD_PARTS; i++) {
-        // A part without any corners takes no space and draws nothing.
-        output->object[i] = inputs[i] != NULL ? inputs[i]->part : (Part){0};
+        // A part without any corners takes no space.
+        parts[i] = inputs[i] != NULL ? inputs[i]->part : (Part){0};
     }
-    sword_assemble(output->object);
-    return true;
+    sword_assemble(parts);
+    return object_create(&output->object, parts, SWORD_PARTS);
 }
 
 static bool run_rotate(const double *settings, const Value *const *inputs, Value *output)
 {
-    for (int i = 0; i < SWORD_PARTS; i++) {
-        output->object[i] = inputs[0]->object[i];
-        output->object[i].shape = shape_rotate(output->object[i].shape, (Point){0, 0}, settings[0]);
+    Object *object = &output->object;
+    if (!object_create(object, inputs[0]->object.layers, inputs[0]->object.count)) {
+        return false;
+    }
+    for (int i = 0; i < object->count; i++) {
+        object->layers[i].shape = shape_rotate(object->layers[i].shape, (Point){0, 0}, settings[0]);
     }
     return true;
 }
@@ -63,16 +67,18 @@ static bool run_rotate(const double *settings, const Value *const *inputs, Value
 static bool run_shade(const double *settings, const Value *const *inputs, Value *output)
 {
     const int canvas = (int)settings[0];
-    if (!shaded_create(&output->shaded, canvas, canvas)) {
+    // A copy, because other nodes may use the same object.
+    Object placed;
+    if (!object_create(&placed, inputs[0]->object.layers, inputs[0]->object.count)) {
         return false;
     }
-    Part parts[SWORD_PARTS];
-    memcpy(parts, inputs[0]->object, sizeof(parts));
-    sword_place(parts, (Point){canvas / 2.0, canvas / 2.0}, 0);
-    for (int i = 0; i < SWORD_PARTS; i++) {
-        part_shade(&output->shaded, &parts[i], TOP_LEFT);
+    parts_place(placed.layers, placed.count, (Point){canvas / 2.0, canvas / 2.0}, 0);
+    const bool created = shaded_create(&output->shaded, canvas, canvas);
+    for (int i = 0; created && i < placed.count; i++) {
+        part_shade(&output->shaded, &placed.layers[i], TOP_LEFT);
     }
-    return true;
+    object_free(&placed);
+    return created;
 }
 
 static bool run_palette(const double *settings, const Value *const *inputs, Value *output)
@@ -132,7 +138,9 @@ bool node_run(const Node *node, const Value *const inputs[NODE_MAX_INPUTS], Valu
 
 void value_free(NodeKind kind, Value *value)
 {
-    if (node_info(kind)->output == VALUE_SHADED) {
+    if (node_info(kind)->output == VALUE_OBJECT) {
+        object_free(&value->object);
+    } else if (node_info(kind)->output == VALUE_SHADED) {
         shaded_free(&value->shaded);
     } else if (node_info(kind)->output == VALUE_IMAGE) {
         image_free(&value->image);
