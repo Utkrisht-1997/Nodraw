@@ -2,6 +2,7 @@
 #include "graph.h"
 
 #include <stdio.h>
+#include <string.h>
 
 static const char *const palettes[] = {"Classic", "Fire", NULL};
 static const char *const ends[] = {"Top", "Bottom", "Left", "Right", NULL};
@@ -51,6 +52,51 @@ const NodeInfo *node_info(NodeKind kind)
     return &infos[kind];
 }
 
+// Graph files have no spaces in names, so a _ means the same.
+static char plain(char c)
+{
+    return c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c == '_' ? ' ' : c;
+}
+
+static bool is_same_name(const char *a, const char *b)
+{
+    while (*a != '\0' && plain(*a) == plain(*b)) {
+        a++;
+        b++;
+    }
+    return plain(*a) == plain(*b);
+}
+
+static bool is_name(const char *name)
+{
+    const size_t length = strlen(name);
+    if (length == 0 || length >= NODE_NAME_SIZE || name[0] == ' ' || name[length - 1] == ' ') {
+        return false;
+    }
+    for (size_t i = 0; i < length; i++) {
+        const char c = plain(name[i]);
+        if (!((c >= 'a' && c <= 'z') || c == ' ' || (i > 0 && c >= '0' && c <= '9'))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool graph_rename(Graph *graph, int index, const char *name)
+{
+    if (index < 0 || index >= graph->count || !is_name(name)) {
+        return false;
+    }
+    for (int i = 0; i < graph->count; i++) {
+        if (i != index && is_same_name(graph->nodes[i].name, name)) {
+            return false;
+        }
+    }
+    // The name may be the node's own, which strcpy doesn't allow.
+    memmove(graph->nodes[index].name, name, strlen(name) + 1);
+    return true;
+}
+
 int graph_add(Graph *graph, NodeKind kind)
 {
     if (graph->count >= GRAPH_MAX_NODES) {
@@ -64,7 +110,13 @@ int graph_add(Graph *graph, NodeKind kind)
     for (int i = 0; i < NODE_MAX_SETTINGS; i++) {
         node->settings[i] = node_info(kind)->settings[i].start;
     }
-    return graph->count++;
+    graph->count++;
+    char name[NODE_NAME_SIZE];
+    snprintf(name, sizeof(name), "%s", node_info(kind)->name);
+    for (int number = 2; !graph_rename(graph, graph->count - 1, name); number++) {
+        snprintf(name, sizeof(name), "%s %d", node_info(kind)->name, number);
+    }
+    return graph->count - 1;
 }
 
 static bool has_node(const Graph *graph, int index)

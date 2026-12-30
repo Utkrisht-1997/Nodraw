@@ -7,6 +7,7 @@
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <string.h>
 
 // Works like printf. Always returns false, so that callers can return it.
 static bool fail(ReadError *error, int line, const char *format, ...)
@@ -156,6 +157,22 @@ static bool read_attachment(Graph *graph, int index, int input, const Token *nam
             word->length, word->start, side->length, side->start);
 }
 
+// Shows "small_blade" as "Small blade".
+static bool read_name(Graph *graph, int index, const Token *word, ReadError *error)
+{
+    char name[NODE_NAME_SIZE] = "";
+    if (word->length < NODE_NAME_SIZE) {
+        memcpy(name, word->start, (size_t)word->length);
+        name[0] = name[0] >= 'a' && name[0] <= 'z' ? (char)(name[0] - 'a' + 'A') : name[0];
+        for (int i = 1; i < word->length - 1; i++) {
+            name[i] = name[i] == '_' ? ' ' : name[i];
+        }
+    }
+    return graph_rename(graph, index, name)
+        || fail(error, word->line, "the name \"%.*s\" is longer than %d letters", word->length, word->start,
+            NODE_NAME_SIZE - 1);
+}
+
 static bool read_node(Graph *graph, Token *names, const Token *name, Reader *reader, uint32_t seed, ReadError *error)
 {
     if (name->kind != TOKEN_WORD) {
@@ -184,6 +201,9 @@ static bool read_node(Graph *graph, Token *names, const Token *name, Reader *rea
     }
 
     names[index] = *name;
+    if (!read_name(graph, index, name, error)) {
+        return false;
+    }
 
     int inputs = 0;
     Token token = token_read(reader);
