@@ -527,14 +527,14 @@ static void check_groups(void)
     check(graph_group_dot(&graph, outer - 2, 0, &node, &input) && node == move
             && !graph_group_dot(&graph, outer - 2, 1, &node, &input),
         "a dot stays without a line, but the free place in Combine is none");
-    check(graph_group_result(&graph, outer - 2) == combine, "the result comes from Combine");
+    check(graph_result(&graph, outer - 2) == combine, "the result comes from Combine");
     graph_remove(&graph, outer - 2);
     check(!graph.nodes[move].open[0], "outside of groups, no input is a dot of one");
     check(graph.nodes[move].group == NO_NODE && graph.nodes[combine].group == NO_NODE, "then in none");
     const int free = graph_group(&graph, (bool[GRAPH_MAX_NODES]){[1] = true, [2] = true}, reason, sizeof(reason));
     check(graph_group_dot(&graph, free, 0, &node, &input) && node == move, "a free input is a dot too");
     graph.nodes[graph_add(&graph, NODE_CUT)].group = free;
-    check(graph_group_result(&graph, free) == gold, "what is needed outside stays the result");
+    check(graph_result(&graph, free) == gold, "what is needed outside stays the result");
     check(graph_group_dot(&graph, free, 2, &node, &input) && input == 1, "a new node inside brings new dots");
     const int alone = graph_group(&graph, (bool[GRAPH_MAX_NODES]){[3] = true}, reason, sizeof(reason));
     graph.nodes[combine].inputs[0] = NO_NODE;
@@ -542,6 +542,55 @@ static void check_groups(void)
             && !graph_group_dot(&graph, alone, 1, &node, &input),
         "a dot of Combine stays without a line, but its free places are none");
     image_free(&before);
+}
+
+// Square 0 goes through Material 1 into Move 3. Move 2 is a loose end next to it.
+static void check_result(void)
+{
+    Graph graph = {0};
+    const int square = add_square(&graph, 9), gold = graph_add(&graph, NODE_MATERIAL);
+    const int next = graph_add(&graph, NODE_MOVE), user = graph_add(&graph, NODE_MOVE);
+    graph_connect(&graph, square, gold, 0);
+    graph_connect(&graph, gold, user, 0);
+    char reason[160];
+    const int inner = graph_group(&graph, (bool[GRAPH_MAX_NODES]){[1] = true}, reason, sizeof(reason));
+    bool chosen[GRAPH_MAX_NODES] = {false};
+    chosen[inner] = true;
+    const int outer = graph_group(&graph, chosen, reason, sizeof(reason));
+
+    graph.nodes[next].group = inner;
+    graph_connect(&graph, gold, next, 0);
+    check(graph_result(&graph, inner) == gold && graph_result(&graph, outer) == gold, "the old result stays");
+    check(graph_use_result(&graph, next, reason, sizeof(reason)) && graph.nodes[user].inputs[0] == next
+            && graph.nodes[next].inputs[0] == gold,
+        "the line outside comes from the new result, but not the one inside");
+    check(graph_result(&graph, inner) == next && graph_result(&graph, outer) == next, "it is the one of both groups");
+
+    const int loop = graph_add(&graph, NODE_MOVE);
+    graph.nodes[loop].group = inner;
+    graph_connect(&graph, user, loop, 0);
+    check(!graph_use_result(&graph, loop, reason, sizeof(reason)) && graph.nodes[user].inputs[0] == next
+            && graph_result(&graph, inner) == next,
+        reason);
+    chosen[inner] = false;
+    chosen[outer] = true;
+    check(graph_group(&graph, chosen, reason, sizeof(reason)) != NO_NODE, "a loose end inside is no second result");
+
+    graph.nodes[user].inputs[0] = NO_NODE;
+    check(graph_result(&graph, inner) == next, "it stays the result without a line");
+    graph_use_result(&graph, gold, reason, sizeof(reason));
+    check(graph_group(&graph, chosen, reason, sizeof(reason)) != NO_NODE, "a result may also be used inside");
+    graph_use_result(&graph, next, reason, sizeof(reason));
+
+    // Now a loose end uses Material 1 too.
+    graph.nodes[loop].inputs[0] = gold;
+    graph_remove(&graph, next);
+    check(graph_result(&graph, inner - 1) == gold && graph_result(&graph, outer - 1) == gold,
+        "without it, what it was made from is the result");
+    graph_remove(&graph, square);
+    check(graph_result(&graph, inner - 2) == gold - 1, "it is still the same with a new number");
+    graph_remove(&graph, gold - 1);
+    check(graph_result(&graph, inner - 3) == loop - 3, "without that, it is what is left");
 }
 
 static void check_combine_eyes(void)
@@ -696,6 +745,7 @@ int main(void)
     check_cut_sizes();
     check_cut_edges();
     check_groups();
+    check_result();
     check_combine_eyes();
     check_layer_node();
     check_layers();

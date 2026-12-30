@@ -37,6 +37,8 @@ typedef struct {
     // The object of a Combine box whose menu is open, or was the last one.
     int menu_node, menu_row;
     bool menu_opens;
+    // Whether any menu or list was open in the frame before.
+    bool had_menu;
     // The node whose name is typed right now, or NO_NODE, and what is typed so far.
     int renamed;
     bool rename_starts;

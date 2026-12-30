@@ -110,7 +110,7 @@ int graph_add(Graph *graph, NodeKind kind)
         return NO_NODE;
     }
     Node *node = &graph->nodes[graph->count];
-    *node = (Node){.kind = kind, .group = NO_NODE};
+    *node = (Node){.kind = kind, .group = NO_NODE, .result = NO_NODE};
     for (int i = 0; i < NODE_MAX_INPUTS; i++) {
         node->inputs[i] = NO_NODE;
     }
@@ -235,24 +235,27 @@ bool graph_is_marked(const Graph *graph, int index, const bool marked[GRAPH_MAX_
     return index != NO_NODE;
 }
 
-// Counts the marked nodes whose result is needed outside, or not at all. Last is one of them,
-// if possible one that is needed.
-static int count_results(const Graph *graph, const bool marked[GRAPH_MAX_NODES], int *last)
+// Counts the chosen nodes whose result is needed by others, or not at all. Last is one of these
+// results, if possible one that is needed.
+static int count_results(const Graph *graph, const bool chosen[GRAPH_MAX_NODES], int *last)
 {
     int count = 0;
     *last = NO_NODE;
     for (int i = 0; i < graph->count; i++) {
+        const int result = chosen[i] ? graph_result(graph, i) : NO_NODE;
         bool inside = false, outside = false;
-        for (int j = 0; j < graph->count * NODE_MAX_INPUTS; j++) {
+        for (int j = 0; j < graph->count * NODE_MAX_INPUTS && result != NO_NODE; j++) {
             const int user = j / NODE_MAX_INPUTS;
-            if (graph->nodes[user].inputs[j % NODE_MAX_INPUTS] == i) {
-                inside = inside || graph_is_marked(graph, user, marked);
-                outside = outside || !graph_is_marked(graph, user, marked);
+            if (graph->nodes[user].inputs[j % NODE_MAX_INPUTS] == result) {
+                const bool is_chosen = graph_is_marked(graph, user, chosen);
+                // What a group does with its own result doesn't count.
+                inside = inside || (is_chosen && graph_box(graph, user, graph->nodes[i].group) != i);
+                outside = outside || !is_chosen;
             }
         }
-        if (graph->nodes[i].kind != NODE_GROUP && graph_is_marked(graph, i, marked) && (outside || !inside)) {
+        if (result != NO_NODE && (outside || !inside)) {
             count++;
-            *last = outside || *last == NO_NODE ? i : *last;
+            *last = outside || *last == NO_NODE ? result : *last;
         }
     }
     return count;
@@ -290,6 +293,7 @@ int graph_group(Graph *graph, const bool chosen[GRAPH_MAX_NODES], char *reason, 
         graph->nodes[i].group = chosen[i] ? group : graph->nodes[i].group;
     }
     graph->nodes[group].group = outer;
+    graph->nodes[group].result = last;
     return group;
 }
 
@@ -321,13 +325,42 @@ bool graph_group_dot(const Graph *graph, int group, int dot, int *node, int *inp
     return false;
 }
 
-int graph_group_result(const Graph *graph, int group)
+int graph_result(const Graph *graph, int index)
 {
-    bool marked[GRAPH_MAX_NODES] = {false};
-    marked[group] = true;
-    int result;
-    count_results(graph, marked, &result);
+    int result = graph->nodes[index].kind == NODE_GROUP ? graph->nodes[index].result : index;
+    if (result == NO_NODE) {
+        bool chosen[GRAPH_MAX_NODES];
+        for (int i = 0; i < GRAPH_MAX_NODES; i++) {
+            chosen[i] = i < graph->count && graph->nodes[i].group == index;
+        }
+        count_results(graph, chosen, &result);
+    }
     return result;
+}
+
+bool graph_use_result(Graph *graph, int index, char *reason, size_t size)
+{
+    const int group = graph->nodes[index].group, before = graph_result(graph, group);
+    const int result = graph_result(graph, index);
+    snprintf(reason, size, "%s", "");
+    // The first round only looks whether all lines can move, the second one moves them.
+    for (int i = 0; i < 2 * graph->count * NODE_MAX_INPUTS && before != NO_NODE; i++) {
+        const int user = i / NODE_MAX_INPUTS % graph->count, input = i % NODE_MAX_INPUTS;
+        if (graph->nodes[user].inputs[input] == before && graph_box(graph, user, group) == NO_NODE) {
+            if (!graph_can_connect(graph, result, user, input, reason, size)) {
+                return false;
+            }
+            if (i >= graph->count * NODE_MAX_INPUTS) {
+                graph->nodes[user].inputs[input] = result;
+            }
+        }
+    }
+    // The groups around this one may have the same result.
+    for (int i = graph->nodes[group].group; i != NO_NODE; i = graph->nodes[i].group) {
+        graph->nodes[i].result = graph->nodes[i].result == before ? result : graph->nodes[i].result;
+    }
+    graph->nodes[group].result = result;
+    return true;
 }
 
 void graph_remove(Graph *graph, int index)
@@ -336,6 +369,12 @@ void graph_remove(Graph *graph, int index)
         return;
     }
     const int before = graph->nodes[index].inputs[0], outer = graph->nodes[index].group;
+    for (int i = outer; i != NO_NODE; i = graph->nodes[i].group) {
+        if (graph->nodes[i].result == index) {
+            const bool stays = before != NO_NODE && graph_box(graph, before, i) != NO_NODE;
+            graph->nodes[i].result = stays ? before : NO_NODE;
+        }
+    }
     for (int i = 0; i < graph->count; i++) {
         for (int j = 0; j < NODE_MAX_INPUTS; j++) {
             if (graph->nodes[i].inputs[j] == index) {
@@ -348,6 +387,7 @@ void graph_remove(Graph *graph, int index)
         int *group = &graph->nodes[i].group;
         *group = *group == index ? outer : *group;
         *group -= *group > index;
+        graph->nodes[i].result -= graph->nodes[i].result > index;
         for (int j = 0; j < NODE_MAX_INPUTS; j++) {
             graph->nodes[i].open[j] = graph->nodes[i].open[j] && *group != NO_NODE;
         }
