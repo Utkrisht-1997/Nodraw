@@ -142,8 +142,11 @@ static void check_pommels(void)
             sword_place(parts, (Point){22, 22}, degrees);
             even = even && count_pixels(&parts[3].shape) == expected[size - 2];
         }
+        Part alone = pommel_part(sword.pommel);
+        parts_place(&alone, 1, (Point){22, 22}, 0);
+        even = even && count_pixels(&alone.shape) == expected[size - 2];
         printf("Size %d, %d pixels: ", size, expected[size - 2]);
-        check(even, "the pommel is evenly round at every angle");
+        check(even, "the pommel is evenly round at every angle and on its own");
     }
 }
 

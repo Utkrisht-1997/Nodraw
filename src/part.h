@@ -22,11 +22,22 @@ typedef struct {
 extern const Palette PALETTE_CLASSIC;
 extern const Palette PALETTE_FIRE;
 
+// How a part lines up with the pixels, so that it looks the same wherever it lands.
+typedef enum {
+    SNAP_FOLLOW, // Moves along with the leading part.
+    SNAP_LEAD,   // Lines up, and the others follow. Without one, the first part leads.
+    SNAP_ROUND,  // Follows, then lines up by itself to stay evenly round.
+} Snap;
+
 typedef struct {
     Shape shape;
     Surface surface;
     Material material;
+    Snap snap;
 } Part;
+
+// Turns the parts around (0, 0) and puts that point within a pixel of center.
+void parts_place(Part *parts, int count, Point center, double degrees);
 
 // Step goes from 0 (darkest) to PALETTE_SHADES - 1 (brightest).
 typedef struct {
