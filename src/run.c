@@ -44,22 +44,28 @@ static double canvas_size(const Graph *graph)
     return node_info(NODE_OUTPUT)->settings[0].start;
 }
 
-// Runs the nodes that were left out between two types: Shade, Color or both.
-// The caller must free the result with value_free, even after a failure.
-static bool convert(const Value *value, ValueType from, ValueType to, double canvas, Value *result)
+// Makes the pixels of an object, and also colors them for VALUE_IMAGE. The caller must free
+// the result with free_pixels, even after a failure.
+static bool make_pixels(const Object *object, ValueType to, double canvas, Value *result)
 {
-    const Node color = {.kind = NODE_COLOR};
     if (to == VALUE_SHADED) {
-        return object_shade(&value->object, (int)canvas, &result->shaded);
+        return object_shade(object, (int)canvas, &result->shaded);
     }
-    if (from == VALUE_SHADED) {
-        return node_run(&color, (const Value *[NODE_MAX_INPUTS]){value}, result);
-    }
+    const Node color = {.kind = NODE_COLOR};
     Value shaded = {0};
-    const bool ran = object_shade(&value->object, (int)canvas, &shaded.shaded)
+    const bool ran = object_shade(object, (int)canvas, &shaded.shaded)
         && node_run(&color, (const Value *[NODE_MAX_INPUTS]){&shaded}, result);
     shaded_free(&shaded.shaded);
     return ran;
+}
+
+static void free_pixels(ValueType type, Value *value)
+{
+    if (type == VALUE_SHADED) {
+        shaded_free(&value->shaded);
+    } else {
+        image_free(&value->image);
+    }
 }
 
 // The result keeps its size and place, so that everything else stays where it is.
@@ -68,8 +74,6 @@ static void hide_value(NodeKind kind, Value *value)
     const ValueType type = node_info(kind)->output;
     if (type == VALUE_IMAGE) {
         memset(value->image.pixels, 0, (size_t)value->image.width * value->image.height * sizeof(Color));
-    } else if (type == VALUE_SHADED) {
-        memset(value->shaded.pixels, 0, (size_t)value->shaded.width * value->shaded.height * sizeof(ShadedPixel));
     }
     for (int i = 0; type <= VALUE_OBJECT && i < value->object.count; i++) {
         value->object.layers[i].hidden = true;
@@ -122,16 +126,11 @@ static bool run_node(const Graph *graph, int index, int layer, Value *values)
         inputs[i] = &values[source];
         // A part is an object too, so it needs no conversion.
         if (type != info->inputs[i] && info->inputs[i] > VALUE_OBJECT) {
-            ran = convert(&values[source], type, info->inputs[i], canvas_size(graph), &converted[i]);
+            ran = make_pixels(&values[source].object, info->inputs[i], canvas_size(graph), &converted[i]);
             inputs[i] = &converted[i];
         }
     }
-    Node sized = *node;
-    if (node->kind == NODE_SHADE) {
-        // It makes the pixels, so it needs a setting that belongs to Output.
-        sized.settings[SHADE_CANVAS] = canvas_size(graph);
-    }
-    ran = ran && node_run(&sized, inputs, &values[index]);
+    ran = ran && node_run(node, inputs, &values[index]);
     if (ran && node->kind == NODE_COMBINE) {
         hide_inputs(node, inputs, &values[index].object);
     }
@@ -141,7 +140,7 @@ static bool run_node(const Graph *graph, int index, int layer, Value *values)
     }
     for (int i = 0; i < info->input_count; i++) {
         if (inputs[i] == &converted[i]) {
-            value_free(info->inputs[i] == VALUE_SHADED ? NODE_SHADE : NODE_COLOR, &converted[i]);
+            free_pixels(info->inputs[i], &converted[i]);
         }
     }
     return ran;
@@ -186,7 +185,7 @@ static bool run_result(const Graph *graph, int index, int layer, Image *image)
         if (layer != NO_NODE && type <= VALUE_OBJECT) {
             hide_other_layers(&values[index].object, layer);
         }
-        ran = convert(&values[index], type, VALUE_IMAGE, canvas_size(graph), &converted);
+        ran = make_pixels(&values[index].object, VALUE_IMAGE, canvas_size(graph), &converted);
         *image = converted.image;
     } else if (ran) {
         // The caller owns this image now, so it must not be freed below.
