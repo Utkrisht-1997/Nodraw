@@ -5,6 +5,9 @@
 #include "graph.h"
 #include "sword.h"
 
+// Whoever runs a Shade node puts the canvas size into this setting. People choose it in Output.
+#define SHADE_CANVAS (NODE_MAX_SETTINGS - 1)
+
 // The result of a node. Its kind of node decides which one of these is used.
 typedef union {
     Object object; // Also for a single part, which has one layer.

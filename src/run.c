@@ -48,7 +48,7 @@ static double canvas_size(const Graph *graph)
 // The caller must free the result with value_free, even after a failure.
 static bool convert(const Value *value, ValueType from, ValueType to, double canvas, Value *result)
 {
-    const Node shade = {.kind = NODE_SHADE, .settings = {canvas}};
+    const Node shade = {.kind = NODE_SHADE, .settings = {[SHADE_CANVAS] = canvas}};
     const Node color = {.kind = NODE_COLOR};
     if (to == VALUE_SHADED) {
         return node_run(&shade, (const Value *[NODE_MAX_INPUTS]){value}, result);
@@ -130,7 +130,7 @@ static bool run_node(const Graph *graph, int index, int layer, Value *values)
     Node sized = *node;
     if (node->kind == NODE_SHADE) {
         // It makes the pixels, so it needs a setting that belongs to Output.
-        sized.settings[0] = canvas_size(graph);
+        sized.settings[SHADE_CANVAS] = canvas_size(graph);
     }
     ran = ran && node_run(&sized, inputs, &values[index]);
     if (ran && node->kind == NODE_COMBINE) {
