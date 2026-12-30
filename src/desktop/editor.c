@@ -780,7 +780,21 @@ static int handle_mouse(Editor *editor, const Graph *graph, ImVec2 mouse)
     return node;
 }
 
-void editor_arrange(Editor *editor, const Graph *graph)
+// Gives every group in this one an original, as if the user had made them.
+static void add_originals(Editor *editor, Graph *graph, int group)
+{
+    for (int i = 0; i < graph->count; i++) {
+        if (graph->nodes[i].kind == NODE_GROUP && graph->nodes[i].group == group) {
+            // The inner ones first, so that a copy of the outer one still knows their originals.
+            add_originals(editor, graph, i);
+            if (copy_node(editor, graph, i, true) == NO_NODE) {
+                editor->message = "The menu has no room for all boxes, so you can't add some of them again.";
+            }
+        }
+    }
+}
+
+void editor_arrange(Editor *editor, Graph *graph)
 {
     layout_nodes(graph, editor->places);
     editor->inside = NO_NODE;
@@ -796,6 +810,7 @@ void editor_arrange(Editor *editor, const Graph *graph)
     editor->target = NO_NODE;
     editor->message = "";
     editor->reason[0] = '\0';
+    add_originals(editor, graph, NO_NODE);
 }
 
 static bool begin_menu(const char *name)
