@@ -12,6 +12,28 @@ static void check(bool passed, const char *description)
     failures += !passed;
 }
 
+static void check_dots(void)
+{
+    Graph graph = {0};
+    const int blade = graph_add(&graph, NODE_BLADE), combine = graph_add(&graph, NODE_COMBINE);
+    const Node *node = &graph.nodes[combine];
+    const int most = node_info(NODE_COMBINE)->input_count;
+    const double height = box_height(node);
+    bool grows = dot_count(node) == 2;
+    for (int i = 0; i < most; i++) {
+        grows = grows && graph_connect(&graph, blade, combine, i) && dot_count(node) == (i + 2 < most ? i + 2 : most);
+    }
+    check(grows, "Combine has a free dot until it is full");
+    check(box_height(node) == height + (most - 2) * ROW_HEIGHT, "its box grows with the dots");
+
+    graph.nodes[combine].inputs[0] = NO_NODE;
+    check(dot_count(node) == most, "an empty dot in the middle stays");
+    for (int i = 1; i < most; i++) {
+        graph.nodes[combine].inputs[i] = NO_NODE;
+    }
+    check(dot_count(node) == 2, "free dots at the end go away again");
+}
+
 int main(void)
 {
     const char *sword =
@@ -26,7 +48,7 @@ int main(void)
 
     bool rightwards = true, apart = true, inside = true;
     for (int i = 0; i < graph.count; i++) {
-        const double bottom = places[i].y + box_height(graph.nodes[i].kind);
+        const double bottom = places[i].y + box_height(&graph.nodes[i]);
         printf("%-9s %4.0f %4.0f\n", node_info(graph.nodes[i].kind)->name, places[i].x, places[i].y);
         inside = inside && places[i].x > 0 && places[i].y > 0 && places[i].x + BOX_WIDTH < size.x && bottom < size.y;
         for (int j = 0; j < NODE_MAX_INPUTS; j++) {
@@ -41,8 +63,10 @@ int main(void)
     check(apart, "no boxes overlap");
     check(inside, "everything is inside the drawing");
     check(places[7].x == places[6].x, "the palette is next to Color, not at the far left");
-    check(places[4].y + box_height(NODE_ASSEMBLE) / 2 == places[5].y + box_height(NODE_ROTATE) / 2,
+    check(places[4].y + box_height(&graph.nodes[4]) / 2 == places[5].y + box_height(&graph.nodes[5]) / 2,
         "columns have their middle at the same height");
+
+    check_dots();
 
     graph.count = 0;
     layout_nodes(&graph, places);

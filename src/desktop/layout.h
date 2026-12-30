@@ -10,9 +10,11 @@
 #define TITLE_HEIGHT 28
 #define ROW_HEIGHT 24
 
-// Below its title, a box has one row for every input and then one for every setting.
+// Below its title, a box has one row for every input dot and then one for every setting.
+// Combine always shows a free dot after its last connection, unless it is full.
+int dot_count(const Node *node);
 int setting_count(NodeKind kind);
-double box_height(NodeKind kind);
+double box_height(const Node *node);
 
 // Fills places with the top left corner of every node's box. Each node is to
 // the right of the nodes it needs. Returns the size of the whole drawing.

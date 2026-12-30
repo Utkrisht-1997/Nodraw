@@ -16,9 +16,23 @@ int setting_count(NodeKind kind)
     return count;
 }
 
-double box_height(NodeKind kind)
+int dot_count(const Node *node)
 {
-    return TITLE_HEIGHT + (node_info(kind)->input_count + setting_count(kind)) * ROW_HEIGHT + 10;
+    const int most = node_info(node->kind)->input_count;
+    if (node->kind != NODE_COMBINE) {
+        return most;
+    }
+    int used = most;
+    while (used > 0 && node->inputs[used - 1] == NO_NODE) {
+        used--;
+    }
+    // Two at the start, because combining one object makes no sense.
+    return used == 0 ? 2 : used < most ? used + 1 : most;
+}
+
+double box_height(const Node *node)
+{
+    return TITLE_HEIGHT + (dot_count(node) + setting_count(node->kind)) * ROW_HEIGHT + 10;
 }
 
 static int larger(int a, int b)
@@ -76,7 +90,7 @@ Point layout_nodes(const Graph *graph, Point places[GRAPH_MAX_NODES])
         double *height = &heights[columns[i]];
         places[i].x = MARGIN + columns[i] * (BOX_WIDTH + COLUMN_GAP);
         places[i].y = *height;
-        *height += box_height(graph->nodes[i].kind) + ROW_GAP;
+        *height += box_height(&graph->nodes[i]) + ROW_GAP;
         tallest = *height > tallest ? *height : tallest;
     }
     // Puts the middle of every column at the same height.
