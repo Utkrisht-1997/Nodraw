@@ -7,8 +7,7 @@
 
 // The result of a node. Its kind of node decides which one of these is used.
 typedef union {
-    Part part;
-    Object object;
+    Object object; // Also for a single part, which has one layer.
     ShadedImage shaded;
     const Palette *palette;
     Image image;

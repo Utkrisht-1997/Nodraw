@@ -108,6 +108,31 @@ static void check_many_layers(void)
     value_free(NODE_SHADE, &shaded);
 }
 
+// Assembles four copies of an object, then four copies of the result, and so on.
+static void check_nested(void)
+{
+    Value object = {0};
+    bool ran = node_run(&(Node){NODE_GUARD, .settings = {4, 1}}, (const Value *[NODE_MAX_INPUTS]){0}, &object);
+    int levels = 0;
+    while (ran && levels < 10) {
+        Value larger = {0};
+        const Value *const four[NODE_MAX_INPUTS] = {&object, &object, &object, &object};
+        ran = node_run(&(Node){NODE_ASSEMBLE}, four, &larger);
+        if (ran && levels == 1) {
+            // Sixteen guards, each 1 high, reach from -8 to 8.
+            const Part *layers = larger.object.layers;
+            check(larger.object.count == 16 && fabs(layers[0].shape.points[0].y + 8) < 0.001
+                    && fabs(layers[15].shape.points[2].y - 8) < 0.001,
+                "an assembled object can be a part of another one");
+        }
+        value_free(NODE_ASSEMBLE, &object);
+        object = larger;
+        levels += ran;
+    }
+    check(levels == 5, "more than 1024 layers are refused");
+    value_free(NODE_ASSEMBLE, &object);
+}
+
 // Tries every choice on a blade and a guard. Choice 0 must keep what they had.
 static void check_materials(void)
 {
@@ -157,6 +182,7 @@ static void check_basic_shape(NodeKind kind)
             }
         }
         even = even && ran && filled > 0 && (kind == NODE_ELLIPSE || filled == width * height);
+        value_free(kind, &values[0]);
         value_free(NODE_ASSEMBLE, &values[1]);
         value_free(NODE_SHADE, &values[2]);
     }
@@ -171,7 +197,7 @@ int main(void)
         {NODE_BLADE, .settings = {24, 9, 6, 0.2}}, {NODE_GUARD, .settings = {17, 3}},
         {NODE_HANDLE, .settings = {7, 4}}, {NODE_POMMEL, .settings = {6}},
     };
-    Value values[SWORD_PARTS];
+    Value values[SWORD_PARTS] = {0};
     const Value *inputs[NODE_MAX_INPUTS] = {0};
     bool ran = true;
     for (int i = 0; i < SWORD_PARTS; i++) {
@@ -208,10 +234,14 @@ int main(void)
     check_dot();
     check_many_layers();
     check_materials();
+    check_nested();
     check_basic_shape(NODE_RECTANGLE);
     check_basic_shape(NODE_ELLIPSE);
     check_picture(&turned, 0, &PALETTE_CLASSIC, OUTPUT_DIR "/nodes_classic.png");
     check_picture(&turned, 1, &PALETTE_FIRE, OUTPUT_DIR "/nodes_fire.png");
+    for (int i = 0; i < SWORD_PARTS; i++) {
+        value_free(nodes[i].kind, &values[i]);
+    }
     value_free(NODE_ASSEMBLE, &assembled);
     value_free(NODE_ROTATE, &turned);
     return failures == 0 ? 0 : 1;
