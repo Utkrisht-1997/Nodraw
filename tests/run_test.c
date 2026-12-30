@@ -760,6 +760,58 @@ static void check_add_to_original(void)
     check(!graph_add_to_original(&graph, &originals, last, reason, sizeof(reason)), "a full graph takes no more");
 }
 
+// Original box 3 has the squares 0 and 1, and Combine 2 as its result, with only square 0 in it.
+static void check_line_changed(void)
+{
+    static Graph graph, originals;
+    char reason[160] = "";
+    add_square(&originals, 9);
+    add_square(&originals, 5);
+    graph_add(&originals, NODE_COMBINE);
+    graph_connect(&originals, 0, 2, 0);
+    originals.count = 3;
+    const bool all[GRAPH_MAX_NODES] = {[2] = true, [0] = true};
+    graph_group(&originals, all, reason, sizeof(reason));
+    originals.nodes[1].group = 3;
+    // Original box 7 is a copy of it, inside of box 8.
+    add_copy(&originals, &originals, 3);
+    graph_group(&originals, (bool[GRAPH_MAX_NODES]){[7] = true}, reason, sizeof(reason));
+    Node *nodes = graph.nodes;
+    const int box = add_copy(&graph, &originals, 3), plain = add_copy(&graph, &originals, 3) - 3;
+    const int own = add_copy(&graph, &originals, 3) - 3, far = add_copy(&graph, &originals, 8) - 4;
+    // In each of these two, one of the squares is deleted, so Combine moves down to 1.
+    const int without_1 = add_copy(&graph, &originals, 3) - 3;
+    graph_remove(&graph, without_1 + 1);
+    const int without_0 = add_copy(&graph, &originals, 3) - 3;
+    graph_remove(&graph, without_0);
+
+    graph_set_line(&graph, own, own + 2, 1);
+    nodes[plain + 2].hidden_inputs[1] = true;
+    graph_set_line(&graph, 1, 2, 1);
+    check(graph_line_changed(&graph, &originals, box, 2, 1, reason, sizeof(reason)), "a line goes to the original");
+    check(originals.nodes[2].inputs[1] == 1 && originals.nodes[6].inputs[1] == 5, "to its copy in another original");
+    check(nodes[plain + 2].inputs[1] == plain + 1 && nodes[far + 2].inputs[1] == far + 1, "and to the copies of both");
+    check(!nodes[plain + 2].hidden_inputs[1], "where the new object is visible");
+    check(nodes[own + 2].inputs[1] == own, "but not to a box with another line");
+
+    graph_set_line(&graph, 1, 2, 0);
+    graph_line_changed(&graph, &originals, box, 2, 0, reason, sizeof(reason));
+    check(nodes[plain + 2].inputs[0] == plain + 1, "a line is exchanged");
+    check(nodes[without_1 + 1].inputs[0] == without_1 && nodes[without_0 + 1].inputs[0] == NO_NODE,
+        "but not where one of the two nodes is deleted");
+
+    graph_set_line(&graph, NO_NODE, 2, 0);
+    graph_line_changed(&graph, &originals, box, 2, 0, reason, sizeof(reason));
+    check(nodes[plain + 2].inputs[0] == NO_NODE && nodes[far + 2].inputs[0] == NO_NODE, "a line is taken away");
+
+    const int added = add_square(&graph, 3);
+    nodes[added].group = box;
+    graph_set_line(&graph, added, 2, 0);
+    check(!graph_line_changed(&graph, &originals, box, 2, 0, reason, sizeof(reason))
+            && strstr(reason, "isn't in the original") != NULL && nodes[plain + 2].inputs[0] == NO_NODE,
+        "a node of only one box can't be connected in the others");
+}
+
 static void check_combine_eyes(void)
 {
     Graph graph = {0};
@@ -917,6 +969,7 @@ int main(void)
     check_modify();
     check_modify_inside();
     check_add_to_original();
+    check_line_changed();
     check_combine_eyes();
     check_layer_node();
     check_layers();

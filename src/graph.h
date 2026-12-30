@@ -119,6 +119,10 @@ bool graph_set(Graph *graph, int index, int setting, double value);
 // don't fit together or the connection would make a loop.
 bool graph_connect(Graph *graph, int from, int to, int input);
 
+// Like graph_connect, but for Combine: a new object is visible, and not attached if the input was
+// free. From can be NO_NODE, which takes the line away.
+bool graph_set_line(Graph *graph, int from, int to, int input);
+
 // Attaches an object of Combine to another one, or sets it free. Returns false, changing
 // nothing, if one of them is missing or it would be attached to itself through others.
 bool graph_attach(Graph *graph, int index, int input, Attachment attachment);
@@ -174,6 +178,10 @@ typedef struct {
 // After a node was added inside of a box, puts it into its original and all copies too. Returns false,
 // changing nothing, if there is no room or a box would be inside of itself. Reason says why.
 bool graph_add_to_original(Graph *graph, Graph *originals, Added added, char *reason, size_t size);
+
+// Call this after a line inside of a box has changed. The original and all copies with the same line as
+// it get the new one. If the original can't, it returns false, and reason says why.
+bool graph_line_changed(Graph *graph, Graph *originals, int box, int node, int input, char *reason, size_t size);
 
 // Removes a node. What was connected to its first input takes its place, if that
 // fits. What is inside a Group comes out of it. All later nodes move down by one, so their index changes.

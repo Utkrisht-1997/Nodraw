@@ -190,6 +190,26 @@ bool graph_connect(Graph *graph, int from, int to, int input)
     return true;
 }
 
+bool graph_set_line(Graph *graph, int from, int to, int input)
+{
+    if (!has_node(graph, to) || input < 0 || input >= NODE_MAX_INPUTS) {
+        return false;
+    }
+    Node *node = &graph->nodes[to];
+    const int before = node->inputs[input];
+    if (from == NO_NODE) {
+        node->inputs[input] = NO_NODE;
+    } else if (!graph_connect(graph, from, to, input)) {
+        return false;
+    }
+    if (from != NO_NODE && before != from) {
+        node->hidden_inputs[input] = false;
+        // An exchanged object stays attached, but not one at a dot that was free.
+        node->attached[input] = before == NO_NODE ? (Attachment){0} : node->attached[input];
+    }
+    return true;
+}
+
 bool graph_attach(Graph *graph, int index, int input, Attachment attachment)
 {
     if (!has_node(graph, index) || graph->nodes[index].kind != NODE_COMBINE || input < 0 || input >= NODE_MAX_INPUTS
@@ -448,17 +468,23 @@ static void change_original(Graph *graph, Graph *originals, int original, int se
     }
 }
 
+// Returns the original of a node that is inside of this box. In a box inside of that one, the node has
+// a nearer original, which isn't meant. NO_NODE if there is none.
+static int find_original(const Graph *originals, const Node *node, int box)
+{
+    int original = node->original;
+    while (original != NO_NODE && graph_box(originals, original, box) == NO_NODE) {
+        original = originals->nodes[original].original;
+    }
+    return original;
+}
+
 void graph_changed(Graph *graph, Graph *originals, int box, int index, const Node *before, bool modify)
 {
     Node *node = &graph->nodes[index];
     int original = NO_NODE;
     if (modify) {
-        // In a box inside of this one, the node has a nearer original, which isn't meant.
-        const int first = graph_first_original(originals, graph->nodes[box].original);
-        original = node->original;
-        while (original != NO_NODE && graph_box(originals, original, first) == NO_NODE) {
-            original = originals->nodes[original].original;
-        }
+        original = find_original(originals, node, graph_first_original(originals, graph->nodes[box].original));
     }
     for (int i = 0; i <= NODE_MAX_SETTINGS; i++) {
         if (get_value(node, i) != get_value(before, i)) {
@@ -532,6 +558,70 @@ bool graph_add_to_original(Graph *graph, Graph *originals, Added added, char *re
     graph_copy(originals, graph, added.root, false);
     originals->nodes[original.root].group = target;
     add_to_copies(graph, originals, original, added);
+    return true;
+}
+
+// Returns the copy of an original inside of this box, or NO_NODE.
+static int find_copy(const Graph *graph, int original, int box)
+{
+    for (int i = 0; i < graph->count && original != NO_NODE; i++) {
+        if (graph->nodes[i].original == original && graph_box(graph, i, box) != NO_NODE) {
+            return i;
+        }
+    }
+    return NO_NODE;
+}
+
+// Changes a line in the original box, and in all copies of it that had the same line.
+static bool change_line(Graph *graph, Graph *originals, int box, int from, int node, int input)
+{
+    const int before = originals->nodes[node].inputs[input];
+    if (!graph_set_line(originals, from, node, input)) {
+        return false;
+    }
+    for (int i = 0; i < graph->count + originals->count; i++) {
+        Graph *owner = i < graph->count ? graph : originals;
+        const int copy = i < graph->count ? i : i - graph->count;
+        if (owner->nodes[copy].original != node) {
+            continue;
+        }
+        int around = copy;
+        while (around != NO_NODE && owner->nodes[around].original != box) {
+            around = owner->nodes[around].group;
+        }
+        const int same = find_copy(owner, before, around), next = find_copy(owner, from, around);
+        // Without one of the two nodes, this box was changed on its own.
+        if (around == NO_NODE || owner->nodes[copy].inputs[input] != same || (before == NO_NODE) != (same == NO_NODE)
+            || (from == NO_NODE) != (next == NO_NODE)) {
+            continue;
+        }
+        if (owner == graph) {
+            graph_set_line(graph, next, copy, input);
+        } else {
+            change_line(graph, originals, around, next, copy, input);
+        }
+    }
+    return true;
+}
+
+bool graph_line_changed(Graph *graph, Graph *originals, int box, int node, int input, char *reason, size_t size)
+{
+    const int first = graph_first_original(originals, graph->nodes[box].original);
+    if (first == NO_NODE) {
+        return true;
+    }
+    const int from = graph->nodes[node].inputs[input];
+    const int to = find_original(originals, &graph->nodes[node], first);
+    const int source = from == NO_NODE ? NO_NODE : find_original(originals, &graph->nodes[from], first);
+    if (to == NO_NODE || (from != NO_NODE && source == NO_NODE)) {
+        snprintf(reason, size, "%s isn't in the original, so this changed only here.",
+            graph->nodes[to == NO_NODE ? node : from].name);
+        return false;
+    }
+    if (!change_line(graph, originals, first, source, to, input)) {
+        snprintf(reason, size, "This would make a loop in the original, so it changed only here.");
+        return false;
+    }
     return true;
 }
 
