@@ -207,6 +207,25 @@ static void check_output(void)
     check(graph_output(&graph) == GRAPH_MAX_NODES - 1, "a full graph shows its last node");
 }
 
+static void check_move_input(void)
+{
+    Graph graph = {0};
+    const int combine = graph_add(&graph, NODE_COMBINE);
+    for (int i = 0; i < 4; i++) {
+        graph_connect(&graph, graph_add(&graph, NODE_BLADE), combine, i);
+    }
+    const int *inputs = graph.nodes[combine].inputs;
+    bool moved = graph_move_input(&graph, combine, 0, 2);
+    moved = moved && inputs[0] == 2 && inputs[1] == 3 && inputs[2] == 1 && inputs[3] == 4;
+    check(moved, "a connection moves down, and the others make room");
+    moved = graph_move_input(&graph, combine, 3, 1) && graph_move_input(&graph, combine, 2, 2);
+    moved = moved && inputs[0] == 2 && inputs[1] == 4 && inputs[2] == 3 && inputs[3] == 1;
+    check(moved, "a connection moves up too");
+    check(!graph_move_input(&graph, combine, 0, NODE_MAX_INPUTS) && !graph_move_input(&graph, combine, -1, 0)
+            && !graph_move_input(&graph, 1, 0, 0) && !graph_move_input(&graph, 99, 0, 1),
+        "an input that doesn't exist can't be moved");
+}
+
 static void check_remove(void)
 {
     Graph graph = {0};
@@ -241,6 +260,7 @@ int main(void)
     check_settings();
     check_reasons();
     check_output();
+    check_move_input();
     check_remove();
 
     const char *types[] = {"part", "object", "shaded object", "palette", "image"};
