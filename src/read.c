@@ -127,6 +127,35 @@ static bool read_input(Graph *graph, int index, int input, const Token *names, c
 }
 
 // Reads the rest of a line that starts with this name.
+// Returns SIDE_NONE if this is not the name of a side.
+static Side find_side(const Token *word)
+{
+    static const char *const sides[] = {"above", "below", "left of", "right of", "on"};
+    for (int i = 0; i < 5; i++) {
+        if (is_word(word, sides[i])) {
+            return (Side)(SIDE_ABOVE + i);
+        }
+    }
+    return SIDE_NONE;
+}
+
+// Attaches the last object of a Combine to an earlier one, so there can't be a loop.
+static bool read_attachment(Graph *graph, int index, int input, const Token *names, const Token *side,
+    const Token *word, ReadError *error)
+{
+    Node *node = &graph->nodes[index];
+    const int other = find_node(names, index, word);
+    int to = 0;
+    while (to < input && (other == NO_NODE || node->inputs[to] != other)) {
+        to++;
+    }
+    node->attached[input].side = find_side(side);
+    node->attached[input].to = to;
+    return to < input
+        || fail(error, word->line, "\"%.*s\" must come earlier in this Combine, because \"%.*s\" needs it",
+            word->length, word->start, side->length, side->start);
+}
+
 static bool read_node(Graph *graph, Token *names, const Token *name, Reader *reader, uint32_t seed, ReadError *error)
 {
     if (name->kind != TOKEN_WORD) {
@@ -162,7 +191,16 @@ static bool read_node(Graph *graph, Token *names, const Token *name, Reader *rea
         // A word is a setting if a number or one of its choices follows it. Otherwise it is a node.
         const Token next = token_read(reader);
         const int choice = next.kind == TOKEN_WORD ? find_choice(node_info((NodeKind)kind), &token, &next) : -1;
-        if (choice >= 0) {
+        const bool attachable = kind == NODE_COMBINE && inputs > 0 && find_node(names, index, &token) == NO_NODE;
+        if (attachable && next.kind == TOKEN_WORD && find_side(&token) != SIDE_NONE) {
+            if (!read_attachment(graph, index, inputs - 1, names, &token, &next, error)) {
+                return false;
+            }
+            token = token_read(reader);
+        } else if (attachable && next.kind == TOKEN_NUMBER && is_word(&token, "distance")) {
+            graph->nodes[index].attached[inputs - 1].distance = next.number;
+            token = token_read(reader);
+        } else if (choice >= 0) {
             if (!read_setting(graph, index, name, &token, choice, choice, seed, error)) {
                 return false;
             }

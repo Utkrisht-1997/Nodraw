@@ -144,9 +144,54 @@ static bool run_assemble(const double *settings, const Value *const *inputs, Val
     return true;
 }
 
-static bool run_combine(const double *settings, const Value *const *inputs, Value *output)
+typedef struct {
+    double left, right, top, bottom;
+} Box;
+
+static Box box_around(const Part *layers, int count)
 {
-    (void)settings;
+    Box box = {INFINITY, -INFINITY, INFINITY, -INFINITY};
+    for (int i = 0; i < count; i++) {
+        for (int j = 0; j < layers[i].shape.count; j++) {
+            const Point corner = layers[i].shape.points[j];
+            box.left = fmin(box.left, corner.x);
+            box.right = fmax(box.right, corner.x);
+            box.top = fmin(box.top, corner.y);
+            box.bottom = fmax(box.bottom, corner.y);
+        }
+    }
+    return box;
+}
+
+// Puts an object next to the one it is attached to, after that one is in its own place.
+static void attach(const Node *node, Object sections[NODE_MAX_INPUTS], int input, bool done[NODE_MAX_INPUTS])
+{
+    const Attachment *attached = &node->attached[input];
+    Object *object = &sections[input];
+    if (done[input] || attached->side == SIDE_NONE || object->count == 0 || sections[attached->to].count == 0) {
+        return;
+    }
+    done[input] = true;
+    attach(node, sections, attached->to, done);
+    const Box own = box_around(object->layers, object->count);
+    const Box other = box_around(sections[attached->to].layers, sections[attached->to].count);
+    double right = (other.left + other.right) / 2, down = (other.top + other.bottom) / 2;
+    if (attached->side == SIDE_ABOVE) {
+        down = other.top - own.bottom - attached->distance;
+    } else if (attached->side == SIDE_BELOW) {
+        down = other.bottom - own.top + attached->distance;
+    } else if (attached->side == SIDE_LEFT) {
+        right = other.left - own.right - attached->distance;
+    } else if (attached->side == SIDE_RIGHT) {
+        right = other.right - own.left + attached->distance;
+    }
+    for (int i = 0; i < object->count; i++) {
+        object->layers[i].shape = shape_move(object->layers[i].shape, right, down);
+    }
+}
+
+static bool run_combine(const Node *node, const Value *const *inputs, Value *output)
+{
     Object sections[NODE_MAX_INPUTS] = {0};
     if (!join_inputs(inputs, &output->object, sections)) {
         return false;
@@ -159,6 +204,10 @@ static bool run_combine(const double *settings, const Value *const *inputs, Valu
             sections[i].layers[j].group += first;
             next = sections[i].layers[j].group + 1;
         }
+    }
+    bool done[NODE_MAX_INPUTS] = {false};
+    for (int i = 0; i < NODE_MAX_INPUTS; i++) {
+        attach(node, sections, i, done);
     }
     return true;
 }
@@ -185,25 +234,6 @@ static bool run_rotate(const double *settings, const Value *const *inputs, Value
         object->layers[i].shape = shape_rotate(object->layers[i].shape, (Point){0, 0}, settings[0]);
     }
     return true;
-}
-
-typedef struct {
-    double left, right, top, bottom;
-} Box;
-
-static Box box_around(const Part *layers, int count)
-{
-    Box box = {INFINITY, -INFINITY, INFINITY, -INFINITY};
-    for (int i = 0; i < count; i++) {
-        for (int j = 0; j < layers[i].shape.count; j++) {
-            const Point corner = layers[i].shape.points[j];
-            box.left = fmin(box.left, corner.x);
-            box.right = fmax(box.right, corner.x);
-            box.top = fmin(box.top, corner.y);
-            box.bottom = fmax(box.bottom, corner.y);
-        }
-    }
-    return box;
 }
 
 static double narrow_side(const Part *layer)
@@ -430,7 +460,6 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_HANDLE] = run_handle,
     [NODE_POMMEL] = run_pommel,
     [NODE_ASSEMBLE] = run_assemble,
-    [NODE_COMBINE] = run_combine,
     [NODE_MOVE] = run_move,
     [NODE_ROTATE] = run_rotate,
     [NODE_SCALE] = run_scale,
@@ -447,6 +476,10 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
 
 bool node_run(const Node *node, const Value *const inputs[NODE_MAX_INPUTS], Value *output)
 {
+    // The only node that needs more than its settings.
+    if (node->kind == NODE_COMBINE) {
+        return run_combine(node, inputs, output);
+    }
     return functions[node->kind](node->settings, inputs, output);
 }
 
