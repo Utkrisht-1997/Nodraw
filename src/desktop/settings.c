@@ -15,6 +15,7 @@ static const double slider_ends[NODE_KIND_COUNT][NODE_MAX_SETTINGS] = {
     [NODE_POMMEL] = {16},
     [NODE_MOVE] = {32, 32},
     [NODE_ROTATE] = {180},
+    [NODE_SCALE] = {200, 200, 200},
     [NODE_SHADE] = {64},
 };
 
@@ -90,7 +91,8 @@ static bool show_slider(const SettingInfo *info, double end, double *value)
     const double low = SDL_max(info->min, -high);
     // Settings from 0 to 1 need decimals. The others are pixels or degrees.
     char format[64];
-    SDL_snprintf(format, sizeof(format), "%s  %s", info->name, info->max <= 1 ? "%.2f" : "%.0f");
+    const char *number_format = info->percent ? "%.0f%%" : info->max <= 1 ? "%.2f" : "%.0f";
+    SDL_snprintf(format, sizeof(format), "%s  %s", info->name, number_format);
     float number = (float)*value;
     const bool changed = ImGui_SliderFloatEx("##slider", &number, (float)low, (float)high, format, 0);
     // A typed number can be outside the slider, but not outside the real limits.

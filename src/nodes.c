@@ -157,6 +157,40 @@ static bool run_rotate(const double *settings, const Value *const *inputs, Value
     return true;
 }
 
+// The shorter side of the box around the shape.
+static double narrow_side(const Shape *shape)
+{
+    double left = INFINITY, right = -INFINITY, top = INFINITY, bottom = -INFINITY;
+    for (int i = 0; i < shape->count; i++) {
+        left = fmin(left, shape->points[i].x);
+        right = fmax(right, shape->points[i].x);
+        top = fmin(top, shape->points[i].y);
+        bottom = fmax(bottom, shape->points[i].y);
+    }
+    return fmin(right - left, bottom - top);
+}
+
+static bool run_scale(const double *settings, const Value *const *inputs, Value *output)
+{
+    Object *object = &output->object;
+    if (!object_create(object, inputs[0]->object.layers, inputs[0]->object.count)) {
+        return false;
+    }
+    const double wider = settings[0] / 100 * settings[1] / 100, higher = settings[0] / 100 * settings[2] / 100;
+    for (int i = 0; i < object->count; i++) {
+        Shape *shape = &object->layers[i].shape;
+        const double before = narrow_side(shape);
+        for (int j = 0; j < shape->count; j++) {
+            shape->points[j] = (Point){shape->points[j].x * wider, shape->points[j].y * higher};
+        }
+        // Otherwise a larger ball would become flat in the middle.
+        if (before > 0) {
+            object->layers[i].surface.size *= narrow_side(shape) / before;
+        }
+    }
+    return true;
+}
+
 static bool run_material(const double *settings, const Value *const *inputs, Value *output)
 {
     Object *object = &output->object;
@@ -268,6 +302,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_ASSEMBLE] = run_assemble,
     [NODE_MOVE] = run_move,
     [NODE_ROTATE] = run_rotate,
+    [NODE_SCALE] = run_scale,
     [NODE_MATERIAL] = run_material,
     [NODE_OWN_COLOR] = run_own_color,
     [NODE_SHADE] = run_shade,
