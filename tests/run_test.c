@@ -242,6 +242,43 @@ static void check_hidden_parts(void)
     image_free(&whole);
 }
 
+// Combined objects must look exactly like the same objects in the view of all layers.
+static void check_combine(void)
+{
+    Graph graph = {0};
+    int swords[2];
+    for (int i = 0; i < 2; i++) {
+        const int assemble = graph_add(&graph, NODE_ASSEMBLE), rotate = graph_add(&graph, NODE_ROTATE);
+        for (int j = 0; j < SWORD_PARTS; j++) {
+            graph_connect(&graph, graph_add(&graph, (NodeKind)(NODE_BLADE + j)), assemble, j);
+        }
+        graph_connect(&graph, assemble, rotate, 0);
+        swords[i] = rotate;
+    }
+    const int star = graph_add(&graph, NODE_POLYGON), move = graph_add(&graph, NODE_MOVE);
+    graph_set(&graph, star, 0, 11);
+    graph_connect(&graph, star, move, 0);
+    bool same = true;
+    for (int i = 0; i < 40; i++) {
+        graph_set(&graph, swords[0], 0, i * 9);
+        graph_set(&graph, swords[1], 0, i * 17 + -340);
+        graph_set(&graph, move, 0, i % 7 * 1.3 - 4);
+        graph_set(&graph, move, 1, i % 5 * 2.6 - 5);
+        // Without this node, the two swords and the star are three results.
+        Graph combined = graph;
+        const int combine = graph_add(&combined, NODE_COMBINE), again = graph_add(&combined, NODE_COMBINE);
+        graph_connect(&combined, swords[0], combine, 1);
+        graph_connect(&combined, swords[1], combine, 3);
+        graph_connect(&combined, combine, again, 0);
+        graph_connect(&combined, move, again, 1);
+        Image all = {0}, one = {0};
+        same = same && graph_run_all(&graph, &all) && graph_run_all(&combined, &one) && same_image(&all, &one);
+        image_free(&all);
+        image_free(&one);
+    }
+    check(same, "Combine keeps every object as it is");
+}
+
 int main(void)
 {
     check_empty_inputs();
@@ -250,6 +287,7 @@ int main(void)
     check_single_parts();
     check_all_layers();
     check_hidden_parts();
+    check_combine();
 
     // Added back to front, so running them by number would not work.
     Graph graph = {0};

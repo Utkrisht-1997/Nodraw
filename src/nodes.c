@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define ASSEMBLE_MAX_LAYERS 1024
+#define MAX_LAYERS 1024
 
 // This becomes a setting later.
 static const Light TOP_LEFT = {-1, -1, 1};
@@ -103,33 +103,63 @@ static bool run_pommel(const double *settings, const Value *const *inputs, Value
     return give_part(pommel_part((Pommel){settings[0]}), output);
 }
 
-static bool run_assemble(const double *settings, const Value *const *inputs, Value *output)
+// Puts the layers of all inputs into one object, the first input at the back. Each section
+// is the part of it that came from one input, so sections must not be freed.
+static bool join_inputs(const Value *const *inputs, Object *object, Object sections[NODE_MAX_INPUTS])
 {
-    (void)settings;
     int count = 0;
-    for (int i = 0; i < SWORD_PARTS; i++) {
+    for (int i = 0; i < NODE_MAX_INPUTS; i++) {
         count += inputs[i] != NULL ? inputs[i]->object.count : 0;
     }
-    // Assembling the same object again and again makes it four times larger each time.
-    if (count == 0 || count > ASSEMBLE_MAX_LAYERS) {
+    // Joining the same object again and again makes it four times larger each time.
+    if (count == 0 || count > MAX_LAYERS) {
         return count == 0;
     }
     Part *layers = malloc((size_t)count * sizeof(Part));
     if (layers == NULL) {
         return false;
     }
-    output->object = (Object){layers, count};
-
-    // Each of these is a section of the new object, so they must not be freed.
-    Object sections[SWORD_PARTS] = {0};
-    for (int i = 0; i < SWORD_PARTS; i++) {
+    *object = (Object){layers, count};
+    for (int i = 0; i < NODE_MAX_INPUTS; i++) {
         if (inputs[i] != NULL && inputs[i]->object.count > 0) {
             sections[i] = (Object){layers, inputs[i]->object.count};
             memcpy(layers, inputs[i]->object.layers, (size_t)sections[i].count * sizeof(Part));
             layers += sections[i].count;
         }
     }
+    return true;
+}
+
+static bool run_assemble(const double *settings, const Value *const *inputs, Value *output)
+{
+    (void)settings;
+    Object sections[NODE_MAX_INPUTS] = {0};
+    if (!join_inputs(inputs, &output->object, sections)) {
+        return false;
+    }
     sword_stack(sections);
+    for (int i = 0; i < output->object.count; i++) {
+        output->object.layers[i].group = 0;
+    }
+    return true;
+}
+
+static bool run_combine(const double *settings, const Value *const *inputs, Value *output)
+{
+    (void)settings;
+    Object sections[NODE_MAX_INPUTS] = {0};
+    if (!join_inputs(inputs, &output->object, sections)) {
+        return false;
+    }
+    // Every object keeps its own groups, so that it looks the same as before.
+    int next = 0;
+    for (int i = 0; i < NODE_MAX_INPUTS; i++) {
+        const int first = next;
+        for (int j = 0; j < sections[i].count; j++) {
+            sections[i].layers[j].group += first;
+            next = sections[i].layers[j].group + 1;
+        }
+    }
     return true;
 }
 
@@ -341,7 +371,12 @@ static bool run_shade(const double *settings, const Value *const *inputs, Value 
     if (!object_create(&placed, inputs[0]->object.layers, inputs[0]->object.count)) {
         return false;
     }
-    parts_place(placed.layers, placed.count, (Point){canvas / 2.0, canvas / 2.0}, 0);
+    for (int start = 0, end = 0; start < placed.count; start = end) {
+        while (end < placed.count && placed.layers[end].group == placed.layers[start].group) {
+            end++;
+        }
+        parts_place(&placed.layers[start], end - start, (Point){canvas / 2.0, canvas / 2.0}, 0);
+    }
     const bool created = shaded_create(&output->shaded, canvas, canvas);
     for (int i = 0; created && i < placed.count; i++) {
         part_shade(&output->shaded, &placed.layers[i], TOP_LEFT);
@@ -395,6 +430,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_HANDLE] = run_handle,
     [NODE_POMMEL] = run_pommel,
     [NODE_ASSEMBLE] = run_assemble,
+    [NODE_COMBINE] = run_combine,
     [NODE_MOVE] = run_move,
     [NODE_ROTATE] = run_rotate,
     [NODE_SCALE] = run_scale,
