@@ -12,8 +12,6 @@
 static const ImU32 type_colors[] = {
     [VALUE_PART] = RGB(110, 190, 120),
     [VALUE_OBJECT] = RGB(110, 190, 120),
-    [VALUE_SHADED] = RGB(170, 170, 180),
-    [VALUE_PALETTE] = RGB(210, 120, 200),
     [VALUE_IMAGE] = RGB(90, 170, 240),
 };
 
@@ -23,7 +21,7 @@ static const ImU32 type_colors[] = {
 static const char *input_name(NodeKind kind, int input)
 {
     static const char *const parts[] = {"Blade", "Guard", "Handle", "Pommel"};
-    static const char *const types[] = {"Object", "Object", "Shaded", "Palette", "Image"};
+    static const char *const types[] = {"Object", "Object", "Image"};
     return kind == NODE_ASSEMBLE ? parts[input] : types[node_info(kind)->inputs[input]];
 }
 
@@ -284,7 +282,7 @@ static bool show_box_settings(Editor *editor, Graph *graph, int index, ImVec2 co
         show_rename(editor, graph, corner, u);
     }
     const ImVec2 eye = {corner.x + EYE_LEFT * u, corner.y + TITLE_HEIGHT * u / 2};
-    bool changed = node_info(kind)->output != VALUE_PALETTE && show_eye(&graph->nodes[index].hidden, eye, u);
+    bool changed = show_eye(&graph->nodes[index].hidden, eye, u);
     if (kind == NODE_COMBINE) {
         changed = show_objects(editor, graph, index, corner, u) || changed;
     }
@@ -635,10 +633,6 @@ static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
     for (int kind = 0; kind < NODE_KIND_COUNT; kind++) {
         if (kind == NODE_ASSEMBLE || kind == NODE_SHADE) {
             ImGui_Separator();
-        }
-        // Colorize does what these did. They will be removed.
-        if (kind == NODE_OWN_COLOR || kind == NODE_PALETTE || kind == NODE_COLOR) {
-            continue;
         }
         // There is always exactly one Output.
         const bool possible = graph->count < GRAPH_MAX_NODES;

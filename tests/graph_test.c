@@ -37,8 +37,7 @@ static void check_connections(void)
     const int assemble = graph_add(&graph, NODE_ASSEMBLE);
     const int rotate = graph_add(&graph, NODE_ROTATE);
     const int shade = graph_add(&graph, NODE_SHADE);
-    const int palette = graph_add(&graph, NODE_PALETTE);
-    const int color = graph_add(&graph, NODE_COLOR);
+    const int color = graph_add(&graph, NODE_COLORIZE);
     const int outline = graph_add(&graph, NODE_OUTLINE);
 
     const bool connected = graph_connect(&graph, blade, assemble, 0)
@@ -48,14 +47,13 @@ static void check_connections(void)
         && graph_connect(&graph, assemble, rotate, 0)
         && graph_connect(&graph, rotate, shade, 0)
         && graph_connect(&graph, shade, color, 0)
-        && graph_connect(&graph, palette, color, 1)
         && graph_connect(&graph, color, outline, 0);
     check(connected, "the sword graph can be connected");
-    check(graph.nodes[color].inputs[0] == shade && graph.nodes[color].inputs[1] == palette,
+    check(graph.nodes[assemble].inputs[0] == blade && graph.nodes[assemble].inputs[3] == pommel,
         "each connection goes to the right input");
     print_graph(&graph);
 
-    check(!graph_connect(&graph, palette, rotate, 0), "a palette can't be rotated");
+    check(!graph_connect(&graph, outline, rotate, 0), "an image can't be rotated");
     check(graph.nodes[rotate].inputs[0] == assemble, "a refused connection changes nothing");
     check(!graph_connect(&graph, blade, rotate, 1), "an input that doesn't exist is refused");
     check(!graph_connect(&graph, color, assemble, -1), "a negative input is refused");
@@ -90,8 +88,7 @@ static void check_order(void)
 {
     Graph graph = {0};
     const int outline = graph_add(&graph, NODE_OUTLINE);
-    const int color = graph_add(&graph, NODE_COLOR);
-    const int palette = graph_add(&graph, NODE_PALETTE);
+    const int color = graph_add(&graph, NODE_COLORIZE);
     const int shade = graph_add(&graph, NODE_SHADE);
     const int second = graph_add(&graph, NODE_ROTATE);
     const int first = graph_add(&graph, NODE_ROTATE);
@@ -100,7 +97,6 @@ static void check_order(void)
     const int guard = graph_add(&graph, NODE_GUARD);
     const bool connected = graph_connect(&graph, color, outline, 0)
         && graph_connect(&graph, shade, color, 0)
-        && graph_connect(&graph, palette, color, 1)
         && graph_connect(&graph, second, shade, 0)
         && graph_connect(&graph, first, second, 0)
         && graph_connect(&graph, assemble, first, 0)
@@ -169,7 +165,7 @@ static void check_reason(const Graph *graph, int from, int to, int input, const 
 static void check_reasons(void)
 {
     Graph graph = {0};
-    const int guard = graph_add(&graph, NODE_GUARD), color = graph_add(&graph, NODE_COLOR);
+    const int guard = graph_add(&graph, NODE_GUARD), outline = graph_add(&graph, NODE_OUTLINE);
     const int first = graph_add(&graph, NODE_ROTATE), second = graph_add(&graph, NODE_ROTATE);
     char reason[160] = "old text";
     check(graph_can_connect(&graph, first, second, 0, reason, sizeof(reason)) && reason[0] == '\0',
@@ -177,7 +173,7 @@ static void check_reasons(void)
     check(graph.nodes[second].inputs[0] == NO_NODE, "asking connects nothing");
 
     graph_connect(&graph, first, second, 0);
-    check_reason(&graph, guard, color, 1, "Old colorize needs a palette here, but Guard makes a part.");
+    check_reason(&graph, outline, first, 0, "Rotate needs an object here, but Outline makes an image.");
     check_reason(&graph, first, first, 0, "Rotate can't use its own result.");
     check_reason(&graph, second, first, 0,
         "This would make a loop, because that Rotate already uses the result of this Rotate.");
@@ -189,7 +185,7 @@ static void check_output(void)
 {
     Graph graph = {0};
     check(graph_output(&graph) == NO_NODE, "an empty graph has no output");
-    const int color = graph_add(&graph, NODE_COLOR);
+    const int color = graph_add(&graph, NODE_COLORIZE);
     const int output = graph_output(&graph);
     check(output == 1 && graph.nodes[output].kind == NODE_OUTPUT, "an output is added");
     check(graph.nodes[output].inputs[0] == color, "it shows the last node");
@@ -200,9 +196,7 @@ static void check_output(void)
     check(graph_output(&graph) == output && graph.nodes[output].inputs[0] == NO_NODE, "it can stay unconnected");
 
     graph = (Graph){0};
-    graph_add(&graph, NODE_PALETTE);
-    check(graph_output(&graph) == NO_NODE && graph.count == 1, "a palette is nothing to show");
-    while (graph_add(&graph, NODE_COLOR) != NO_NODE) {
+    while (graph_add(&graph, NODE_COLORIZE) != NO_NODE) {
     }
     check(graph_output(&graph) == GRAPH_MAX_NODES - 1, "a full graph shows its last node");
 }
@@ -273,22 +267,22 @@ static void check_remove(void)
     Graph graph = {0};
     const int blade = graph_add(&graph, NODE_BLADE), assemble = graph_add(&graph, NODE_ASSEMBLE);
     const int shade = graph_add(&graph, NODE_SHADE);
-    int color = graph_add(&graph, NODE_COLOR);
-    const int palette = graph_add(&graph, NODE_PALETTE);
+    int combine = graph_add(&graph, NODE_COMBINE);
+    const int guard = graph_add(&graph, NODE_GUARD);
     graph_connect(&graph, blade, assemble, 0);
     graph_connect(&graph, assemble, shade, 0);
-    graph_connect(&graph, shade, color, 0);
-    graph_connect(&graph, palette, color, 1);
+    graph_connect(&graph, shade, combine, 0);
+    graph_connect(&graph, guard, combine, 1);
 
     graph_remove(&graph, shade);
-    color--;
-    check(graph.count == 4 && graph.nodes[color].kind == NODE_COLOR, "later nodes move down");
-    check(graph.nodes[color].inputs[0] == assemble, "the two ends are joined");
-    check(graph.nodes[color].inputs[1] == palette - 1, "other connections stay");
+    combine--;
+    check(graph.count == 4 && graph.nodes[combine].kind == NODE_COMBINE, "later nodes move down");
+    check(graph.nodes[combine].inputs[0] == assemble, "the two ends are joined");
+    check(graph.nodes[combine].inputs[1] == guard - 1, "other connections stay");
 
     graph_remove(&graph, assemble);
-    color--;
-    check(graph.nodes[color].inputs[0] == blade, "a single part takes the place of the sword");
+    combine--;
+    check(graph.nodes[combine].inputs[0] == blade, "a single part takes the place of the sword");
     graph_remove(&graph, blade);
     graph_remove(&graph, NO_NODE);
     graph_remove(&graph, graph.count);
@@ -307,7 +301,7 @@ int main(void)
     check_names();
     check_remove();
 
-    const char *types[] = {"part", "object", "shaded object", "palette", "image"};
+    const char *types[] = {"part", "object", "image"};
     bool all_named = true;
     for (int kind = 0; kind < NODE_KIND_COUNT; kind++) {
         const NodeInfo *info = node_info((NodeKind)kind);
@@ -322,9 +316,9 @@ int main(void)
 
     Graph graph = {0};
     const int blade = graph_add(&graph, NODE_BLADE);
-    const int color = graph_add(&graph, NODE_COLOR);
+    const int color = graph_add(&graph, NODE_COLORIZE);
     check(blade == 0 && color == 1, "nodes are numbered from 0");
-    check(graph.nodes[color].kind == NODE_COLOR, "a node remembers its kind");
+    check(graph.nodes[color].kind == NODE_COLORIZE, "a node remembers its kind");
     check(graph.nodes[color].inputs[0] == NO_NODE, "a new node has nothing connected");
 
     while (graph.count < GRAPH_MAX_NODES) {

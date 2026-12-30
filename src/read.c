@@ -98,15 +98,8 @@ static bool read_setting(Graph *graph, int index, const Token *name, const Token
 
 static bool read_input(Graph *graph, int index, int input, const Token *names, const Token *word, ReadError *error)
 {
-    static const char *const types[] = {"a part", "an object", "a shaded object", "a palette", "an image"};
+    static const char *const types[] = {"a part", "an object", "an image"};
     const int from = find_node(names, index, word);
-    // Colorize was called Color once. Its inputs tell the two apart, so older files still work.
-    if (graph->nodes[index].kind == NODE_OWN_COLOR && from != NO_NODE) {
-        const ValueType type = node_info(graph->nodes[from].kind)->output;
-        if (type == VALUE_SHADED || (type == VALUE_PALETTE && input == 1)) {
-            graph->nodes[index].kind = NODE_COLOR;
-        }
-    }
     const NodeInfo *info = node_info(graph->nodes[index].kind);
     const int setting = find_setting(info, word);
     if (from == NO_NODE && setting >= 0 && info->settings[setting].choices != NULL) {

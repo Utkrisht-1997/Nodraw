@@ -40,17 +40,11 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
             {"Narrow end", 0, 0, 3, ends}}},
     [NODE_MATERIAL] = {"Material", VALUE_OBJECT, 1, {VALUE_OBJECT},
         {{"Material", 2, 0, 8, materials}, {"Surface", 0, 0, 4, surfaces}, {"Size", 4, 1, 32}}},
-    [NODE_OWN_COLOR] = {"Color", VALUE_OBJECT, 1, {VALUE_OBJECT},
-        {{"Color", 0x9646BE, 0, 0xFFFFFF, NULL, true}, {"Darkest", -1, -1, 0xFFFFFF, NULL, true},
-            {"Dark", -1, -1, 0xFFFFFF, NULL, true}, {"Brightest", -1, -1, 0xFFFFFF, NULL, true}}},
-    // The old nodes with a similar name will be removed.
-    [NODE_LAYER_PALETTE] = {"Colorize", VALUE_OBJECT, 1, {VALUE_OBJECT},
+    [NODE_COLORIZE] = {"Colorize", VALUE_OBJECT, 1, {VALUE_OBJECT},
         {{"Palette", 1, 0, 2, palettes}, {"Color", 0x9646BE, 0, 0xFFFFFF, NULL, true},
             {"Darkest", -1, -1, 0xFFFFFF, NULL, true}, {"Dark", -1, -1, 0xFFFFFF, NULL, true},
             {"Brightest", -1, -1, 0xFFFFFF, NULL, true}}},
     [NODE_SHADE] = {"Shade", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Light", 0, 0, 8, lights}}},
-    [NODE_PALETTE] = {"Palette", VALUE_PALETTE, 0, {0}, {{"Choice", 0, 0, 1, palettes}}},
-    [NODE_COLOR] = {"Old colorize", VALUE_IMAGE, 2, {VALUE_SHADED, VALUE_PALETTE}},
     [NODE_OUTLINE] = {"Outline", VALUE_IMAGE, 1, {VALUE_IMAGE}, {{"Color", 0x181425, 0, 0xFFFFFF, NULL, true}}},
     [NODE_OUTPUT] = {"Output", VALUE_IMAGE, 1, {VALUE_IMAGE}, {{"Canvas", 32, 8, 256}}},
 };
@@ -150,8 +144,7 @@ bool graph_set(Graph *graph, int index, int setting, double value)
 static bool fits(ValueType from, ValueType to)
 {
     // A part is an object with a single layer, so these two fit both ways.
-    return from == to || (from == VALUE_OBJECT && to == VALUE_PART)
-        || (from < to && from != VALUE_PALETTE && to != VALUE_PALETTE);
+    return from != VALUE_IMAGE || to == VALUE_IMAGE;
 }
 
 bool graph_connect(Graph *graph, int from, int to, int input)
@@ -262,7 +255,7 @@ int graph_output(Graph *graph)
         }
     }
     const int last = graph->count - 1;
-    if (last < 0 || !fits(node_info(graph->nodes[last].kind)->output, VALUE_IMAGE)) {
+    if (last < 0) {
         return NO_NODE;
     }
     const int output = graph_add(graph, NODE_OUTPUT);
@@ -279,8 +272,6 @@ bool graph_can_connect(const Graph *graph, int from, int to, int input, char *re
     static const char *const types[] = {
         [VALUE_PART] = "a part",
         [VALUE_OBJECT] = "an object",
-        [VALUE_SHADED] = "a shaded object",
-        [VALUE_PALETTE] = "a palette",
         [VALUE_IMAGE] = "an image",
     };
     snprintf(reason, size, "%s", "");

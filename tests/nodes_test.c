@@ -47,12 +47,12 @@ static bool draw_without_nodes(const Part object[SWORD_PARTS], const Palette *pa
 static void check_picture(const Value *object, double choice, const Palette *expected_palette, const char *path)
 {
     const Node dark = {NODE_OUTLINE, .settings = {0x181425}};
-    Value shaded = {0}, palette = {0}, colored = {0}, outlined = {0};
-    const bool ran = object_shade(&object->object, 40, &shaded.shaded)
-        && node_run(&(Node){NODE_PALETTE, .settings = {choice}}, (const Value *[NODE_MAX_INPUTS]){0}, &palette)
-        && node_run(&(Node){NODE_COLOR}, (const Value *[NODE_MAX_INPUTS]){&shaded, &palette}, &colored)
-        && node_run(&dark, (const Value *[NODE_MAX_INPUTS]){&colored}, &outlined);
-    check(ran, "the four picture nodes run");
+    const Node colorize = {NODE_COLORIZE, .settings = {choice}};
+    Value colored = {0}, drawn = {0}, outlined = {0};
+    const bool ran = node_run(&colorize, (const Value *[NODE_MAX_INPUTS]){object}, &colored)
+        && object_draw(&colored.object, 40, &drawn.image)
+        && node_run(&dark, (const Value *[NODE_MAX_INPUTS]){&drawn}, &outlined);
+    check(ran, "Colorize and Outline run");
     if (!ran) {
         return;
     }
@@ -62,14 +62,13 @@ static void check_picture(const Value *object, double choice, const Palette *exp
             && outlined.image.width == 40 && outlined.image.height == 40
             && memcmp(outlined.image.pixels, expected.pixels, 40 * 40 * sizeof(Color)) == 0,
         "every pixel is the same as without nodes");
-    check(memcmp(colored.image.pixels, expected.pixels, 40 * 40 * sizeof(Color)) != 0,
+    check(memcmp(drawn.image.pixels, expected.pixels, 40 * 40 * sizeof(Color)) != 0,
         "Outline leaves its input as it was");
     check(png_save(&outlined.image, path), path);
 
     image_free(&expected);
-    shaded_free(&shaded.shaded);
-    value_free(NODE_PALETTE, &palette);
-    value_free(NODE_COLOR, &colored);
+    image_free(&drawn.image);
+    value_free(NODE_COLORIZE, &colored);
     value_free(NODE_OUTLINE, &outlined);
 }
 
@@ -100,17 +99,18 @@ static void check_many_layers(void)
         balls[i] = pommel_part((Pommel){4});
         balls[i].shape = shape_move(balls[i].shape, 5 * i - 47.5, -2);
     }
-    Value row = {0}, shaded = {0};
+    Value row = {0};
+    ShadedImage shaded = {0};
     const bool ran = object_create(&row.object, balls, COUNT + 1)
-        && object_shade(&row.object, 100, &shaded.shaded);
+        && object_shade(&row.object, 100, &shaded);
     int filled = 0;
     for (int i = 0; ran && i < 100 * 100; i++) {
-        filled += shaded.shaded.pixels[i].filled;
+        filled += shaded.pixels[i].filled;
     }
     check(ran && row.object.count == COUNT, "a part without corners is left out");
     check(filled == COUNT * 12, "an object can have twenty layers");
     value_free(NODE_ASSEMBLE, &row);
-    shaded_free(&shaded.shaded);
+    shaded_free(&shaded);
 }
 
 static void check_own_color(void)
@@ -119,7 +119,7 @@ static void check_own_color(void)
     const Value object = {.object = {&part, 1}};
     Value colored = {0}, golden = {0};
     // Pink, with a green of its own as the brightest shade.
-    const Node pink = {NODE_OWN_COLOR, .settings = {0xF08CB4, -1, -1, 0x00FF10}};
+    const Node pink = {NODE_COLORIZE, .settings = {2, 0xF08CB4, -1, -1, 0x00FF10}};
     bool ran = node_run(&pink, (const Value *[NODE_MAX_INPUTS]){&object}, &colored);
     Color expected[PALETTE_SHADES];
     color_shades((Color){240, 140, 180, 255}, expected);
@@ -130,7 +130,7 @@ static void check_own_color(void)
     const Node gold = {NODE_MATERIAL, .settings = {2, 0, 4}};
     ran = ran && node_run(&gold, (const Value *[NODE_MAX_INPUTS]){&colored}, &golden);
     check(ran && golden.object.layers[0].own[0].a == 0, "a material after it replaces the color");
-    value_free(NODE_OWN_COLOR, &colored);
+    value_free(NODE_COLORIZE, &colored);
     value_free(NODE_MATERIAL, &golden);
 }
 
@@ -206,53 +206,55 @@ static void check_materials(void)
 // Moving must not change any pixel, only its place.
 static void check_move(const Value *object)
 {
-    Value before = {0};
-    bool same = object_shade(&object->object, 96, &before.shaded);
+    ShadedImage before = {0};
+    bool same = object_shade(&object->object, 96, &before);
     for (int right = -9; same && right <= 9; right += 3) {
         const int down = 5 - right;
         const Node move = {NODE_MOVE, .settings = {right, down}};
-        Value moved = {0}, after = {0};
+        Value moved = {0};
+        ShadedImage after = {0};
         same = node_run(&move, (const Value *[NODE_MAX_INPUTS]){object}, &moved)
-            && object_shade(&moved.object, 96, &after.shaded);
+            && object_shade(&moved.object, 96, &after);
         int filled = 0;
         for (int i = 0; same && i < 64 * 64; i++) {
             const int x = i % 64 + 16, y = i / 64 + 16;
-            const ShadedPixel a = before.shaded.pixels[y * 96 + x];
-            const ShadedPixel b = after.shaded.pixels[(y + down) * 96 + x + right];
+            const ShadedPixel a = before.pixels[y * 96 + x];
+            const ShadedPixel b = after.pixels[(y + down) * 96 + x + right];
             same = a.filled == b.filled && a.material == b.material && a.step == b.step;
             filled += a.filled;
         }
         same = same && filled > 0;
         value_free(NODE_MOVE, &moved);
-        shaded_free(&after.shaded);
+        shaded_free(&after);
     }
-    shaded_free(&before.shaded);
+    shaded_free(&before);
     check(same, "Move keeps every pixel");
 }
 
 // The shades differ, because the light stays where it is.
 static void check_mirror(const Value *object)
 {
-    Value before = {0};
-    bool same = object_shade(&object->object, 64, &before.shaded);
+    ShadedImage before = {0};
+    bool same = object_shade(&object->object, 64, &before);
     for (int direction = 0; direction < 2; direction++) {
         const Node mirror = {NODE_MIRROR, .settings = {direction}};
-        Value mirrored = {0}, after = {0};
+        Value mirrored = {0};
+        ShadedImage after = {0};
         same = same && node_run(&mirror, (const Value *[NODE_MAX_INPUTS]){object}, &mirrored)
-            && object_shade(&mirrored.object, 64, &after.shaded);
+            && object_shade(&mirrored.object, 64, &after);
         int filled = 0;
         for (int i = 0; same && i < 64 * 64; i++) {
             const int x = i % 64, y = i / 64;
-            const ShadedPixel a = before.shaded.pixels[i];
-            const ShadedPixel b = after.shaded.pixels[direction == 0 ? y * 64 + 63 - x : (63 - y) * 64 + x];
+            const ShadedPixel a = before.pixels[i];
+            const ShadedPixel b = after.pixels[direction == 0 ? y * 64 + 63 - x : (63 - y) * 64 + x];
             same = a.filled == b.filled && a.material == b.material;
             filled += a.filled;
         }
         same = same && filled > 0;
         value_free(NODE_MIRROR, &mirrored);
-        shaded_free(&after.shaded);
+        shaded_free(&after);
     }
-    shaded_free(&before.shaded);
+    shaded_free(&before);
     check(same, "Mirror puts every pixel on the other side");
 }
 
@@ -264,16 +266,17 @@ static void check_taper(NodeKind kind, int end)
         const int size = i % 20 + 1, amount = i / 20 % 11 * 10, length = i / 220 * 40 + 20;
         const Node shape = {kind, .settings = {end < 2 ? size : 26, end < 2 ? 26 : size}};
         const Node taper = {NODE_TAPER, .settings = {amount, length, end}};
-        Value values[3] = {0};
+        Value values[2] = {0};
+        ShadedImage shaded = {0};
         const bool ran = node_run(&shape, (const Value *[NODE_MAX_INPUTS]){0}, &values[0])
             && node_run(&taper, (const Value *[NODE_MAX_INPUTS]){&values[0]}, &values[1])
-            && object_shade(&values[1].object, 32, &values[2].shaded);
+            && object_shade(&values[1].object, 32, &shaded);
         int counts[32] = {0};
         for (int j = 0; ran && j < 32 * 32; j++) {
             // Across goes from side to side, along starts at the narrow end.
             const int across = j % 32, row = j / 32, along = end % 2 == 0 ? row : 31 - row;
             const int other = 31 + size % 2 - across;
-            const ShadedPixel *pixels = values[2].shaded.pixels;
+            const ShadedPixel *pixels = shaded.pixels;
             const bool filled = end < 2 ? pixels[along * 32 + across].filled : pixels[across * 32 + along].filled;
             const bool opposite = other < 32
                 && (end < 2 ? pixels[along * 32 + other].filled : pixels[other * 32 + along].filled);
@@ -285,7 +288,7 @@ static void check_taper(NodeKind kind, int end)
             && (amount > 0 || counts[3] == size);
         value_free(kind, &values[0]);
         value_free(NODE_TAPER, &values[1]);
-        shaded_free(&values[2].shaded);
+        shaded_free(&shaded);
     }
     printf("Taper, end %d: ", end);
     check(even, "even in every size");
@@ -329,15 +332,16 @@ static void check_basic_shape(NodeKind kind, int corners, double star)
     bool even = true;
     for (int size = 0; size < 20 * 20; size++) {
         const int width = size % 20 + 1, height = size / 20 + 1;
-        Value values[3] = {0};
+        Value values[2] = {0};
+        ShadedImage shaded = {0};
         const Node shape = {kind, .settings = {width, height, corners, star}};
         const bool ran = node_run(&shape, (const Value *[NODE_MAX_INPUTS]){0}, &values[0])
             && node_run(&(Node){NODE_ASSEMBLE}, (const Value *[NODE_MAX_INPUTS]){&values[0]}, &values[1])
-            && object_shade(&values[1].object, 32, &values[2].shaded);
+            && object_shade(&values[1].object, 32, &shaded);
         // An odd size has its middle on pixel 16, an even one between 15 and 16.
         const int last_x = 31 + width % 2, last_y = 31 + height % 2;
         int filled = 0;
-        const ShadedPixel *pixels = values[2].shaded.pixels;
+        const ShadedPixel *pixels = shaded.pixels;
         for (int i = 0; ran && i < 32 * 32; i++) {
             const int x = i % 32, y = i / 32;
             if (pixels[i].filled) {
@@ -351,7 +355,7 @@ static void check_basic_shape(NodeKind kind, int corners, double star)
         even = even && ran && (filled > 0 || tiny_star) && (kind != NODE_RECTANGLE || filled == width * height);
         value_free(kind, &values[0]);
         value_free(NODE_ASSEMBLE, &values[1]);
-        shaded_free(&values[2].shaded);
+        shaded_free(&shaded);
     }
     printf("%s, %d corners, star %.1f: ", node_info(kind)->name, corners, star);
     check(even, "even in every size");
@@ -364,18 +368,18 @@ static void check_light(void)
     Value ball = {0};
     bool right = node_run(&(Node){NODE_ELLIPSE, .settings = {17, 17}}, (const Value *[NODE_MAX_INPUTS]){0}, &ball);
     for (int i = 0; right && i < 9; i++) {
-        Value shaded = {0};
+        ShadedImage shaded = {0};
         ball.object.layers[0].light = i;
-        right = object_shade(&ball.object, 17, &shaded.shaded);
+        right = object_shade(&ball.object, 17, &shaded);
         for (int j = 0; right && j < 4; j++) {
             const int from_middle = 5 * sides[j][1] * 17 + 5 * sides[j][0];
-            const ShadedPixel *middle = &shaded.shaded.pixels[8 * 17 + 8];
+            const ShadedPixel *middle = &shaded.pixels[8 * 17 + 8];
             const int brighter = middle[from_middle].step - middle[-from_middle].step;
             // Light from the front or from across is the same on both sides.
             const bool same = i == 8 || i % 4 == (j + 2) % 4;
             right = i == j ? brighter > 0 : i == j + 4 ? brighter < 0 : !same || brighter == 0;
         }
-        shaded_free(&shaded.shaded);
+        shaded_free(&shaded);
     }
     value_free(NODE_ELLIPSE, &ball);
     check(right, "light can come from every side");

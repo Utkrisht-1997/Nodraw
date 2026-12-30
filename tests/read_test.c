@@ -270,7 +270,7 @@ int main(void)
     const char *text = "# My sword\nblade = Blade\n\nedge = blade width 6 # Again\ncolors = COLORIZE edge";
     check(graph_read(&graph, text, 0, &error), "a text can be read");
     check(graph.count == 3, "every line with a name is one node");
-    check(graph.nodes[0].kind == NODE_BLADE && graph.nodes[2].kind == NODE_LAYER_PALETTE, "the kinds are right");
+    check(graph.nodes[0].kind == NODE_BLADE && graph.nodes[2].kind == NODE_COLORIZE, "the kinds are right");
     check(graph.nodes[1].kind == NODE_BLADE, "capitals don't matter");
     check(graph_read(&graph, "x = Blade\na = Colorize x palette fire\nb = Colorize x palette CLASSIC\n"
                               "c = Colorize x palette 1", 0, &error)

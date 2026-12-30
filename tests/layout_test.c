@@ -37,7 +37,7 @@ static void check_dots(void)
 static void check_settings(void)
 {
     Graph graph = {0};
-    const int colorize = graph_add(&graph, NODE_LAYER_PALETTE), material = graph_add(&graph, NODE_MATERIAL);
+    const int colorize = graph_add(&graph, NODE_COLORIZE), material = graph_add(&graph, NODE_MATERIAL);
     const Node *colors = &graph.nodes[colorize], *look = &graph.nodes[material];
     const double height = box_height(colors);
     bool right = setting_count(colors) == 1 && graph_set(&graph, colorize, 0, 0) && setting_count(colors) == 1;

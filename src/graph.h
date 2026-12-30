@@ -12,12 +12,10 @@
 #define NODE_NAME_SIZE 32
 
 // What travels along a connection. A type also fits where a later one is needed,
-// because the missing steps happen by themselves. Only palettes stand alone.
+// because the missing steps happen by themselves.
 typedef enum {
     VALUE_PART,
     VALUE_OBJECT,
-    VALUE_SHADED,
-    VALUE_PALETTE,
     VALUE_IMAGE,
 } ValueType;
 
@@ -38,11 +36,8 @@ typedef enum {
     NODE_MIRROR,
     NODE_TAPER,
     NODE_MATERIAL,
-    NODE_OWN_COLOR,
-    NODE_LAYER_PALETTE,
+    NODE_COLORIZE,
     NODE_SHADE,
-    NODE_PALETTE,
-    NODE_COLOR,
     NODE_OUTLINE,
     NODE_OUTPUT,
     NODE_KIND_COUNT,
@@ -131,7 +126,7 @@ bool graph_move_input(Graph *graph, int index, int from, int to);
 void graph_remove(Graph *graph, int index);
 
 // Returns the Output node. If there is none, it adds one after the last node.
-// Returns NO_NODE if that is not possible, because the last node makes nothing to show.
+// Returns NO_NODE if the graph is empty.
 int graph_output(Graph *graph);
 
 // Tells whether graph_connect would work, without changing anything. If not, reason
