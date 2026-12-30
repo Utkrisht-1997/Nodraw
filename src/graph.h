@@ -64,6 +64,22 @@ typedef struct {
     SettingInfo settings[NODE_MAX_SETTINGS];
 } NodeInfo;
 
+typedef enum {
+    SIDE_NONE, // Not attached, so the object stays where it is.
+    SIDE_ABOVE,
+    SIDE_BELOW,
+    SIDE_LEFT,
+    SIDE_RIGHT,
+    SIDE_MIDDLE,
+} Side;
+
+// Where an object of Combine sits, seen from the object at another input.
+typedef struct {
+    Side side;
+    int to;
+    double distance;
+} Attachment;
+
 // Each input holds the index of the node connected to it, or NO_NODE.
 typedef struct {
     NodeKind kind;
@@ -71,6 +87,7 @@ typedef struct {
     double settings[NODE_MAX_SETTINGS];
     bool hidden; // Its eye is closed, so it is not drawn but keeps its place.
     bool hidden_inputs[NODE_MAX_INPUTS]; // The same for each object of Combine, but only there.
+    Attachment attached[NODE_MAX_INPUTS]; // Only used by Combine.
 } Node;
 
 typedef struct {
@@ -91,8 +108,9 @@ bool graph_set(Graph *graph, int index, int setting, double value);
 // don't fit together or the connection would make a loop.
 bool graph_connect(Graph *graph, int from, int to, int input);
 
-// Moves a connection of a node, with its eye, to another of its inputs. Those between the two move by one
-// to make room. Returns false, changing nothing, if there is no such node or input.
+// Moves a connection of a node to another of its inputs, with its eye and attachment. Those
+// between the two move by one to make room. Returns false, changing nothing, if there is no
+// such node or input.
 bool graph_move_input(Graph *graph, int index, int from, int to);
 
 // Removes a node. What was connected to its first input takes its place, if that

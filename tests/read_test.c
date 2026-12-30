@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "nodes.h"
 #include "png.h"
 #include "read.h"
 #include "run.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -91,6 +93,50 @@ static void check_combine(void)
     check_error(text, 3, "\"a\" is one node too many for Combine");
 }
 
+// The middle of a layer, measured from its first and third corner.
+static bool is_at(const Part *layer, double x, double y)
+{
+    const Point a = layer->shape.points[0], b = layer->shape.points[2];
+    return fabs((a.x + b.x) / 2 - x) < 0.001 && fabs((a.y + b.y) / 2 - y) < 0.001;
+}
+
+// All sides at once, around a rectangle that is 10 wide, 6 high and not in the middle.
+static void check_attached(void)
+{
+    Graph graph;
+    ReadError error;
+    const char *text = "a = Rectangle width 10 height 6\nm = Move a right 3 down 1\nb = Rectangle width 4 height 2\n"
+        "c = Combine m b above m b below m distance 2 b left_of m b right_of m b on m b right_of b distance -1";
+    check(graph_read(&graph, text, 0, &error), "objects can be attached in a file");
+    Value values[4] = {0};
+    const Value *inputs[NODE_MAX_INPUTS] = {&values[1]};
+    bool ran = node_run(&graph.nodes[0], (const Value *[NODE_MAX_INPUTS]){0}, &values[0]);
+    ran = ran && node_run(&graph.nodes[1], (const Value *[NODE_MAX_INPUTS]){&values[0]}, &values[1]);
+    ran = ran && node_run(&graph.nodes[2], (const Value *[NODE_MAX_INPUTS]){0}, &values[2]);
+    for (int i = 1; i < 7; i++) {
+        inputs[i] = &values[2];
+    }
+    for (int moved = 0; ran && moved < 2; moved++) {
+        ran = node_run(&graph.nodes[3], inputs, &values[3]);
+        // The second time, the large one is in front of all others.
+        const Part *layers = values[3].object.layers;
+        const Part *others = moved ? layers : layers + 1;
+        check(ran && is_at(moved ? &layers[6] : layers, 3, 1) && is_at(&others[0], 3, -3) && is_at(&others[1], 3, 7)
+                && is_at(&others[2], -4, 1) && is_at(&others[3], 10, 1) && is_at(&others[4], 3, 1)
+                && is_at(&others[5], 6, -3),
+            moved ? "they stay attached in another order" : "every side is in the right place");
+        value_free(NODE_COMBINE, &values[3]);
+        graph_move_input(&graph, 3, 0, 6);
+        memmove(&inputs[0], &inputs[1], 6 * sizeof(inputs[0]));
+        inputs[6] = &values[1];
+    }
+    for (int i = 0; i < 3; i++) {
+        value_free(graph.nodes[i].kind, &values[i]);
+    }
+    check_error("a = Blade\nb = Guard\nc = Combine a above b b", 3,
+        "\"b\" must come earlier in this Combine, because \"above\" needs it");
+}
+
 int main(void)
 {
     check_sword();
@@ -160,5 +206,6 @@ int main(void)
     check(!graph_read(&graph, long_name, 0, &error) && strlen(error.message) == sizeof(error.message) - 1,
         "a message that is too long is cut off");
     check_combine();
+    check_attached();
     return failures == 0 ? 0 : 1;
 }
