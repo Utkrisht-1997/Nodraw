@@ -522,7 +522,10 @@ static int handle_mouse(Editor *editor, const Graph *graph, ImVec2 mouse)
     }
     const int node = hovered ? find_node(editor, graph, point) : NO_NODE;
     if (ImGui_IsAnyItemHovered() && !ImGui_IsMouseClicked(ImGuiMouseButton_Middle)) {
-        // The mouse is on a slider in a box, which handles it.
+        // The mouse is on a slider in a box, which handles it. In front, the box also has room to grow.
+        if (node != NO_NODE && ImGui_IsMouseClicked(ImGuiMouseButton_Left)) {
+            editor->front = node;
+        }
         return node;
     }
     if (hovered && ImGui_IsMouseClicked(ImGuiMouseButton_Left)) {
