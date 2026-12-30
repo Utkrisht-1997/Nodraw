@@ -17,7 +17,9 @@ static const double slider_ends[NODE_KIND_COUNT][NODE_MAX_SETTINGS] = {
 static bool show_choice(const SettingInfo *info, double *value)
 {
     int choice = (int)*value;
-    const bool changed = ImGui_ComboChar("##choice", &choice, info->choices, (int)info->max + 1);
+    const int count = (int)info->max + 1;
+    // The last number makes room for all of them. Otherwise only eight are visible.
+    const bool changed = ImGui_ComboCharEx("##choice", &choice, info->choices, count, count);
     *value = choice;
     return changed;
 }
