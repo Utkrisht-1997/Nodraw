@@ -5,6 +5,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int failures = 0;
@@ -47,7 +48,8 @@ static void check_picture(const Value *object, double choice, const Palette *exp
 {
     const Node dark = {NODE_OUTLINE, .settings = {0x181425}};
     Value shaded = {0}, palette = {0}, colored = {0}, outlined = {0};
-    const bool ran = node_run(&(Node){NODE_SHADE, .settings = {40}}, (const Value *[NODE_MAX_INPUTS]){object}, &shaded)
+    const Node shade = {NODE_SHADE, .settings = {[SHADE_CANVAS] = 40}};
+    const bool ran = node_run(&shade, (const Value *[NODE_MAX_INPUTS]){object}, &shaded)
         && node_run(&(Node){NODE_PALETTE, .settings = {choice}}, (const Value *[NODE_MAX_INPUTS]){0}, &palette)
         && node_run(&(Node){NODE_COLOR}, (const Value *[NODE_MAX_INPUTS]){&shaded, &palette}, &colored)
         && node_run(&dark, (const Value *[NODE_MAX_INPUTS]){&colored}, &outlined);
@@ -100,8 +102,9 @@ static void check_many_layers(void)
         balls[i].shape = shape_move(balls[i].shape, 5 * i - 47.5, -2);
     }
     Value row = {0}, shaded = {0};
+    const Node shade = {NODE_SHADE, .settings = {[SHADE_CANVAS] = 100}};
     const bool ran = object_create(&row.object, balls, COUNT + 1)
-        && node_run(&(Node){NODE_SHADE, .settings = {100}}, (const Value *[NODE_MAX_INPUTS]){&row}, &shaded);
+        && node_run(&shade, (const Value *[NODE_MAX_INPUTS]){&row}, &shaded);
     int filled = 0;
     for (int i = 0; ran && i < 100 * 100; i++) {
         filled += shaded.shaded.pixels[i].filled;
@@ -205,7 +208,7 @@ static void check_materials(void)
 // Moving must not change any pixel, only its place.
 static void check_move(const Value *object)
 {
-    const Node shade = {NODE_SHADE, .settings = {96}};
+    const Node shade = {NODE_SHADE, .settings = {[SHADE_CANVAS] = 96}};
     Value before = {0};
     bool same = node_run(&shade, (const Value *[NODE_MAX_INPUTS]){object}, &before);
     for (int right = -9; same && right <= 9; right += 3) {
@@ -233,7 +236,7 @@ static void check_move(const Value *object)
 // The shades differ, because the light stays where it is.
 static void check_mirror(const Value *object)
 {
-    const Node shade = {NODE_SHADE, .settings = {64}};
+    const Node shade = {NODE_SHADE, .settings = {[SHADE_CANVAS] = 64}};
     Value before = {0};
     bool same = node_run(&shade, (const Value *[NODE_MAX_INPUTS]){object}, &before);
     for (int direction = 0; direction < 2; direction++) {
@@ -260,7 +263,7 @@ static void check_mirror(const Value *object)
 // Both sides of a rectangle must get narrower in the same way, until nothing is left at the end.
 static void check_taper(NodeKind kind, int end)
 {
-    const Node shade = {NODE_SHADE, .settings = {32}};
+    const Node shade = {NODE_SHADE, .settings = {[SHADE_CANVAS] = 32}};
     bool even = true, narrower = true;
     for (int i = 0; i < 20 * 11 * 3; i++) {
         const int size = i % 20 + 1, amount = i / 20 % 11 * 10, length = i / 220 * 40 + 20;
@@ -332,7 +335,8 @@ static void check_basic_shape(NodeKind kind, int corners, double star)
     for (int size = 0; size < 20 * 20; size++) {
         const int width = size % 20 + 1, height = size / 20 + 1;
         Value values[3] = {0};
-        const Node shape = {kind, .settings = {width, height, corners, star}}, shade = {NODE_SHADE, .settings = {32}};
+        const Node shape = {kind, .settings = {width, height, corners, star}};
+        const Node shade = {NODE_SHADE, .settings = {[SHADE_CANVAS] = 32}};
         const bool ran = node_run(&shape, (const Value *[NODE_MAX_INPUTS]){0}, &values[0])
             && node_run(&(Node){NODE_ASSEMBLE}, (const Value *[NODE_MAX_INPUTS]){&values[0]}, &values[1])
             && node_run(&shade, (const Value *[NODE_MAX_INPUTS]){&values[1]}, &values[2]);
@@ -357,6 +361,30 @@ static void check_basic_shape(NodeKind kind, int corners, double star)
     }
     printf("%s, %d corners, star %.1f: ", node_info(kind)->name, corners, star);
     check(even, "even in every size");
+}
+
+// A ball must be brightest on the side that the light comes from.
+static void check_light(void)
+{
+    const int sides[8][2] = {{-1, -1}, {0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}};
+    Value ball = {0};
+    bool right = node_run(&(Node){NODE_ELLIPSE, .settings = {17, 17}}, (const Value *[NODE_MAX_INPUTS]){0}, &ball);
+    for (int i = 0; right && i < 9; i++) {
+        const Node shade = {NODE_SHADE, .settings = {i, [SHADE_CANVAS] = 17}};
+        Value shaded = {0};
+        right = node_run(&shade, (const Value *[NODE_MAX_INPUTS]){&ball}, &shaded);
+        for (int j = 0; right && j < 4; j++) {
+            const int from_middle = 5 * sides[j][1] * 17 + 5 * sides[j][0];
+            const ShadedPixel *middle = &shaded.shaded.pixels[8 * 17 + 8];
+            const int brighter = middle[from_middle].step - middle[-from_middle].step;
+            // Light from the front or from across is the same on both sides.
+            const bool same = i == 8 || i % 4 == (j + 2) % 4;
+            right = i == j ? brighter > 0 : i == j + 4 ? brighter < 0 : !same || brighter == 0;
+        }
+        value_free(NODE_SHADE, &shaded);
+    }
+    value_free(NODE_ELLIPSE, &ball);
+    check(right, "light can come from every side");
 }
 
 int main(void)
@@ -427,5 +455,6 @@ int main(void)
     }
     value_free(NODE_ASSEMBLE, &assembled);
     value_free(NODE_ROTATE, &turned);
+    check_light();
     return failures == 0 ? 0 : 1;
 }

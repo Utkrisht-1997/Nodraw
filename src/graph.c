@@ -6,6 +6,8 @@
 
 static const char *const palettes[] = {"Classic", "Fire", NULL};
 static const char *const ends[] = {"Top", "Bottom", "Left", "Right", NULL};
+static const char *const lights[] = {"From top left", "From top", "From top right", "From right", "From bottom right",
+    "From bottom", "From bottom left", "From left", "From the front", NULL};
 static const char *const directions[] = {"Left and right", "Up and down", NULL};
 
 // After the first choice, these have the same order as Material and SurfaceKind.
@@ -41,7 +43,7 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_OWN_COLOR] = {"Color", VALUE_OBJECT, 1, {VALUE_OBJECT},
         {{"Color", 0x9646BE, 0, 0xFFFFFF, NULL, true}, {"Darkest", -1, -1, 0xFFFFFF, NULL, true},
             {"Dark", -1, -1, 0xFFFFFF, NULL, true}, {"Brightest", -1, -1, 0xFFFFFF, NULL, true}}},
-    [NODE_SHADE] = {"Shade", VALUE_SHADED, 1, {VALUE_OBJECT}},
+    [NODE_SHADE] = {"Shade", VALUE_SHADED, 1, {VALUE_OBJECT}, {{"Light", 0, 0, 8, lights}}},
     [NODE_PALETTE] = {"Palette", VALUE_PALETTE, 0, {0}, {{"Choice", 0, 0, 1, palettes}}},
     [NODE_COLOR] = {"Colorize", VALUE_IMAGE, 2, {VALUE_SHADED, VALUE_PALETTE}},
     [NODE_OUTLINE] = {"Outline", VALUE_IMAGE, 1, {VALUE_IMAGE}, {{"Color", 0x181425, 0, 0xFFFFFF, NULL, true}}},
