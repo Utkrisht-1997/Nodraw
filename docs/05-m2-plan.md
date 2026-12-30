@@ -51,7 +51,7 @@ Sessions 21 to 31 are done.
 
 After session 31, the owner decided that nodes must not be made only for swords. The
 pieces from session 32 on, and the shape playground, are now in the
-[plan for general nodes](06-general-nodes-plan.md). The owner's trial is now session 44.
+[plan for general nodes](06-general-nodes-plan.md). The owner's trial is now session 45.
 
 ## Outside code
 
