@@ -30,6 +30,10 @@ typedef struct {
     // The object of a Combine box whose menu is open, or was the last one.
     int menu_node, menu_row;
     bool menu_opens;
+    // The node whose name is typed right now, or NO_NODE, and what is typed so far.
+    int renamed;
+    bool rename_starts;
+    char typed[NODE_NAME_SIZE];
     // Where the menu for adding a node was opened.
     Point menu;
     // Why the last connection was refused, or empty.
