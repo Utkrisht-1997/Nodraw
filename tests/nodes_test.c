@@ -108,6 +108,31 @@ static void check_many_layers(void)
     value_free(NODE_SHADE, &shaded);
 }
 
+// Tries every choice on a blade and a guard. Choice 0 must keep what they had.
+static void check_materials(void)
+{
+    Part parts[2] = {blade_part((Blade){20, 5, 4, 0}), guard_part((Guard){11, 2})};
+    const Value object = {.object = {parts, 2}};
+    const Material materials[] = {MATERIAL_STEEL, MATERIAL_GOLD, MATERIAL_LEATHER};
+    const SurfaceKind surfaces[] = {SURFACE_FLAT, SURFACE_RIDGE, SURFACE_ROUND, SURFACE_BEVEL};
+    for (int choice = 0; choice < 4 * 5; choice++) {
+        const int material = choice % 4, surface = choice / 4;
+        Value changed = {0};
+        bool same = node_run(&(Node){NODE_MATERIAL, .settings = {material, surface, 6}},
+            (const Value *[NODE_MAX_INPUTS]){&object}, &changed);
+        for (int i = 0; same && i < 2; i++) {
+            Part expected = parts[i];
+            expected.material = material > 0 ? materials[material - 1] : parts[i].material;
+            expected.surface = surface > 0 ? (Surface){surfaces[surface - 1], 6} : parts[i].surface;
+            same = same_part(&changed.object.layers[i], &expected);
+        }
+        const NodeInfo *info = node_info(NODE_MATERIAL);
+        printf("%s, %s: ", info->settings[0].choices[material], info->settings[1].choices[surface]);
+        check(same, "both layers are right");
+        value_free(NODE_MATERIAL, &changed);
+    }
+}
+
 // In every size, both halves must look the same, and a rectangle must fill all its pixels.
 static void check_basic_shape(NodeKind kind)
 {
@@ -182,6 +207,7 @@ int main(void)
 
     check_dot();
     check_many_layers();
+    check_materials();
     check_basic_shape(NODE_RECTANGLE);
     check_basic_shape(NODE_ELLIPSE);
     check_picture(&turned, 0, &PALETTE_CLASSIC, OUTPUT_DIR "/nodes_classic.png");

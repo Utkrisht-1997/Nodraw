@@ -20,6 +20,7 @@ static const ImU32 type_colors[] = {
 static const char *const input_names[NODE_KIND_COUNT][NODE_MAX_INPUTS] = {
     [NODE_ASSEMBLE] = {"Blade", "Guard", "Handle", "Pommel"},
     [NODE_ROTATE] = {"Object"},
+    [NODE_MATERIAL] = {"Object"},
     [NODE_SHADE] = {"Object"},
     [NODE_COLOR] = {"Shaded", "Palette"},
     [NODE_OUTLINE] = {"Image"},
