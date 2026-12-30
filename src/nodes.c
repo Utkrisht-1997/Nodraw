@@ -409,12 +409,9 @@ static Color to_color(double value)
     return (Color){(uint8_t)(number >> 16), (uint8_t)(number >> 8), (uint8_t)number, 255};
 }
 
-static bool run_own_color(const double *settings, const Value *const *inputs, Value *output)
+// The settings are the color itself and then its darkest, dark and brightest shade.
+static void set_color(const double *settings, Object *object)
 {
-    Object *object = &output->object;
-    if (!object_create(object, inputs[0]->object.layers, inputs[0]->object.count)) {
-        return false;
-    }
     Color shades[PALETTE_SHADES];
     color_shades(to_color(settings[0]), shades);
     // Setting 0 is shade 2, the colour itself.
@@ -427,6 +424,14 @@ static bool run_own_color(const double *settings, const Value *const *inputs, Va
     for (int i = 0; i < object->count; i++) {
         memcpy(object->layers[i].own, shades, sizeof(shades));
     }
+}
+
+static bool run_own_color(const double *settings, const Value *const *inputs, Value *output)
+{
+    if (!object_create(&output->object, inputs[0]->object.layers, inputs[0]->object.count)) {
+        return false;
+    }
+    set_color(settings, &output->object);
     return true;
 }
 
@@ -490,8 +495,15 @@ static bool run_layer_palette(const double *settings, const Value *const *inputs
     if (!object_create(&output->object, inputs[0]->object.layers, inputs[0]->object.count)) {
         return false;
     }
+    if (settings[0] >= 2) {
+        set_color(settings + 1, &output->object);
+        return true;
+    }
     for (int i = 0; i < output->object.count; i++) {
-        output->object.layers[i].palette = to_palette(settings[0]);
+        Part *part = &output->object.layers[i];
+        part->palette = to_palette(settings[0]);
+        // The last node counts, so a color from an earlier one must go.
+        memset(part->own, 0, sizeof(part->own));
     }
     return true;
 }

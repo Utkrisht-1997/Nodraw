@@ -336,5 +336,7 @@ int main(void)
     check_attached_order();
     check_one_layer("Shade", "light From_right", "light From_bottom");
     check_one_layer("Colorize", "palette Fire", "palette Classic");
+    check_one_layer("Colorize", "palette Fire", "palette Custom");
+    check_one_layer("Colorize", "palette Custom color 255", "palette Fire");
     return failures == 0 ? 0 : 1;
 }

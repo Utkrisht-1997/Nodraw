@@ -104,10 +104,13 @@ bool show_setting(Graph *graph, int index, int setting)
 {
     const NodeKind kind = graph->nodes[index].kind;
     const SettingInfo *info = &node_info(kind)->settings[setting];
-    double value = graph->nodes[index].settings[setting];
+    const double *settings = graph->nodes[index].settings;
+    double value = settings[setting];
+    // The colors of Colorize come after its palette.
+    const int first = kind == NODE_LAYER_PALETTE ? 1 : 0;
     ImGui_PushIDInt(index * NODE_MAX_SETTINGS + setting);
     const bool moved = info->choices != NULL ? show_choice(info, &value)
-        : info->color ? show_color(info, find_color(graph->nodes[index].settings, setting), &value)
+        : info->color ? show_color(info, find_color(settings + first, setting - first), &value)
                       : show_slider(info, slider_ends[kind][setting], &value);
     ImGui_PopID();
     return moved && graph_set(graph, index, setting, value);
