@@ -515,8 +515,8 @@ int main(void)
     if (!ran) {
         return 1;
     }
-    const Point end = turned.object.layers[1].shape.points[0];
-    check(end.x > 0 && end.y < 0, "what was at the top points to the top right");
+    const Point top = turned.object.layers[1].shape.points[0];
+    check(top.x > 0 && top.y < 0, "what was at the top points to the top right");
 
     check_move(&combined);
     check_move(&turned);
