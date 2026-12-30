@@ -75,7 +75,7 @@ static void show_lines(ImDrawList *list, const Editor *editor, const Graph *grap
     }
 }
 
-static void show_box(ImDrawList *list, const Node *node, ImVec2 corner, float u, ImU32 border)
+static void show_box(ImDrawList *list, const Graph *graph, const Node *node, ImVec2 corner, float u, ImU32 border)
 {
     const NodeKind kind = node->kind;
     const NodeInfo *info = node_info(kind);
@@ -94,7 +94,10 @@ static void show_box(ImDrawList *list, const Node *node, ImVec2 corner, float u,
 
     for (int i = 0; i < dot_count(node); i++) {
         const float top = title_bottom + (i * ROW_HEIGHT + 5) * u;
-        ImDrawList_AddText(list, (ImVec2){x + 12 * u, top + 4 * u}, RGB(200, 200, 210), input_name(kind, i));
+        // Many objects can be connected here, so their names say more.
+        const bool named = kind == NODE_COMBINE && node->inputs[i] != NO_NODE;
+        const char *name = named ? node_info(graph->nodes[node->inputs[i]].kind)->name : input_name(kind, i);
+        ImDrawList_AddText(list, (ImVec2){x + 12 * u, top + 4 * u}, RGB(200, 200, 210), name);
         show_dot(list, input_dot(corner, i, u), u, info->inputs[i]);
     }
 }
@@ -131,8 +134,54 @@ static bool show_eye(Graph *graph, int index, ImVec2 corner, float u)
     return clicked;
 }
 
+// Lets the user drag the names in a Combine box up and down. Returns true if the order changed.
+static bool show_order(Editor *editor, Graph *graph, int index, ImVec2 corner, float u)
+{
+    const Node *node = &graph->nodes[index];
+    int last = dot_count(node) - 1;
+    while (last >= 0 && node->inputs[last] == NO_NODE) {
+        last--;
+    }
+    const float top = corner.y + (TITLE_HEIGHT + 5) * u, height = ROW_HEIGHT * u;
+    bool changed = false;
+    ImGui_PushIDInt(index);
+    for (int i = 0; i <= last; i++) {
+        if (node->inputs[i] == NO_NODE) {
+            continue;
+        }
+        ImGui_SetCursorScreenPos((ImVec2){corner.x + 11 * u, top + (float)i * height});
+        ImGui_PushIDInt(i);
+        ImGui_InvisibleButton("row", (ImVec2){(BOX_WIDTH - 17) * u, height}, 0);
+        ImGui_PopID();
+        int row = i;
+        if (ImGui_IsItemActivated()) {
+            editor->held_row = i;
+        }
+        if (ImGui_IsItemActive()) {
+            // The button stays the one that was clicked, while its object moves away from it.
+            row = SDL_clamp((int)SDL_floorf((ImGui_GetIO()->MousePos.y - top) / height), 0, last);
+            changed = row != editor->held_row && graph_move_input(graph, index, editor->held_row, row);
+            editor->held_row = row;
+        } else if (!ImGui_IsItemHovered(0)) {
+            continue;
+        }
+        ImGui_SetMouseCursor(ImGuiMouseCursor_ResizeNS);
+        ImDrawList *list = ImGui_GetWindowDrawList();
+        const ImVec2 start = {corner.x + 8 * u, top + (float)row * height};
+        ImDrawList_AddRectFilledEx(list, start, (ImVec2){corner.x + (BOX_WIDTH - 6) * u, start.y + height},
+            0x28FFFFFF, 4 * u, 0);
+        // Boxes can have the same name, so its line shows which one this is.
+        if (node->inputs[row] != NO_NODE) {
+            show_line(list, output_dot(box_corner(editor, node->inputs[row], u), u), input_dot(corner, row, u), u,
+                RGB(255, 255, 255), true);
+        }
+    }
+    ImGui_PopID();
+    return changed;
+}
+
 // Shows the eye and the settings of a node in its box. Returns true if one changed.
-static bool show_box_settings(Graph *graph, int index, ImVec2 corner, float u, bool usable)
+static bool show_box_settings(Editor *editor, Graph *graph, int index, ImVec2 corner, float u, bool usable)
 {
     const NodeKind kind = graph->nodes[index].kind;
     ImGui_PushStyleVarImVec2(ImGuiStyleVar_FramePadding, (ImVec2){4 * u, 2 * u});
@@ -148,6 +197,9 @@ static bool show_box_settings(Graph *graph, int index, ImVec2 corner, float u, b
         io->MousePos = (ImVec2){-SDL_MAX_SINT16, -SDL_MAX_SINT16};
     }
     bool changed = show_eye(graph, index, corner, u);
+    if (kind == NODE_COMBINE) {
+        changed = show_order(editor, graph, index, corner, u) || changed;
+    }
     for (int i = 0; i < setting_count(kind); i++) {
         const int row = dot_count(&graph->nodes[index]) + i;
         ImGui_SetCursorScreenPos((ImVec2){corner.x + 9 * u, corner.y + (TITLE_HEIGHT + 7 + row * ROW_HEIGHT) * u});
@@ -523,12 +575,12 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
         const int index = i < graph->count ? i : editor->front;
         if (index != NO_NODE && (i == graph->count || i != editor->front)) {
             const ImU32 normal_border = index == highlighted ? RGB(150, 170, 220) : RGB(72, 72, 86);
-            show_box(list, &graph->nodes[index], box_corner(editor, index, u), u,
+            show_box(list, graph, &graph->nodes[index], box_corner(editor, index, u), u,
                 index == editor->selected ? RGB(255, 255, 255) : normal_border);
             // A slider keeps the mouse until it is let go, and an open list reaches out of its box.
             const bool usable = ImGui_IsAnyItemActive() || ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup)
                 || (index == top && editor->source == NO_NODE && editor->dragged == NO_NODE);
-            changed = show_box_settings(graph, index, box_corner(editor, index, u), u, usable) || changed;
+            changed = show_box_settings(editor, graph, index, box_corner(editor, index, u), u, usable) || changed;
         }
     }
     ImGui_PopFont();

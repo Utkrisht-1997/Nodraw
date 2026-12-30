@@ -25,6 +25,8 @@ typedef struct {
     int source, target, target_input;
     // If that line was taken off an input: which one. Otherwise moved is NO_NODE.
     int moved, moved_input;
+    // While a name in a Combine box is dragged: its row.
+    int held_row;
     // Where the menu for adding a node was opened.
     Point menu;
     // Why the last connection was refused, or empty.

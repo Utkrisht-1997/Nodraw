@@ -117,6 +117,21 @@ bool graph_connect(Graph *graph, int from, int to, int input)
     return true;
 }
 
+bool graph_move_input(Graph *graph, int index, int from, int to)
+{
+    const int count = has_node(graph, index) ? node_info(graph->nodes[index].kind)->input_count : 0;
+    if (from < 0 || from >= count || to < 0 || to >= count) {
+        return false;
+    }
+    int *inputs = graph->nodes[index].inputs;
+    const int moved = inputs[from], step = from < to ? 1 : -1;
+    for (int i = from; i != to; i += step) {
+        inputs[i] = inputs[i + step];
+    }
+    inputs[to] = moved;
+    return true;
+}
+
 void graph_remove(Graph *graph, int index)
 {
     if (!has_node(graph, index)) {
