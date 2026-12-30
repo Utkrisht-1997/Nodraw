@@ -85,6 +85,9 @@ int main(void)
     check(graph.count == 3, "every line with a name is one node");
     check(graph.nodes[0].kind == NODE_BLADE && graph.nodes[2].kind == NODE_PALETTE, "the kinds are right");
     check(graph.nodes[1].kind == NODE_BLADE, "capitals don't matter");
+    check(graph_read(&graph, "a = Palette choice fire\nb = Palette choice CLASSIC\nc = Palette choice 1", 0, &error)
+            && graph.nodes[0].settings[0] == 1 && graph.nodes[1].settings[0] == 0 && graph.nodes[2].settings[0] == 1,
+        "a choice can be a name or its number");
     check(graph_read(&graph, "", 0, &error) && graph.count == 0, "an empty text gives an empty graph");
 
     check_error("a = Blade\n= Guard", 2, "a line must start with a name");
@@ -103,6 +106,10 @@ int main(void)
     check_error("a = Blade length 9 to", 1, "\"to\" needs a number after it");
     check_error("a = Blade size 5", 1, "Blade has no setting called \"size\"");
     check_error("a = Blade length width 5", 1, "\"length\" needs a number after it");
+    check_error("a = Palette choice frie", 1, "\"choice\" needs one of its choices after it, such as Classic");
+    check_error("a = Palette choice", 1, "\"choice\" needs one of its choices after it, such as Classic");
+    check_error("a = Palette choice 2", 1, "Choice of Palette must be from 0 to 1, not 2");
+    check_error("a = Blade length fire", 1, "\"length\" needs a number after it");
     check_error("a = Rotate gaurd", 1, "there is no node called \"gaurd\" above this line");
     check_error("a = Rotate b\nb = Blade", 1, "there is no node called \"b\" above this line");
     check_error("a = Rotate a", 1, "there is no node called \"a\" above this line");

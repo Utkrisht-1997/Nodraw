@@ -14,11 +14,10 @@ static const double slider_ends[NODE_KIND_COUNT][NODE_MAX_SETTINGS] = {
     [NODE_SHADE] = {64},
 };
 
-static bool show_choice(double *value)
+static bool show_choice(const SettingInfo *info, double *value)
 {
-    static const char *const palettes[] = {"Classic", "Fire"};
     int choice = (int)*value;
-    const bool changed = ImGui_ComboChar("##choice", &choice, palettes, SDL_arraysize(palettes));
+    const bool changed = ImGui_ComboChar("##choice", &choice, info->choices, (int)info->max + 1);
     *value = choice;
     return changed;
 }
@@ -43,8 +42,8 @@ bool show_setting(Graph *graph, int index, int setting)
     const SettingInfo *info = &node_info(kind)->settings[setting];
     double value = graph->nodes[index].settings[setting];
     ImGui_PushIDInt(index * NODE_MAX_SETTINGS + setting);
-    const bool moved = kind == NODE_PALETTE ? show_choice(&value)
-                                            : show_slider(info, slider_ends[kind][setting], &value);
+    const bool moved = info->choices != NULL ? show_choice(info, &value)
+                                             : show_slider(info, slider_ends[kind][setting], &value);
     ImGui_PopID();
     return moved && graph_set(graph, index, setting, value);
 }

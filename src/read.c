@@ -61,6 +61,19 @@ static int find_setting(const NodeInfo *info, const Token *word)
     return -1;
 }
 
+// Returns the number of the choice with this name, or -1 if the setting has none.
+static int find_choice(const NodeInfo *info, const Token *setting, const Token *word)
+{
+    const int index = find_setting(info, setting);
+    const char *const *choices = index >= 0 ? info->settings[index].choices : NULL;
+    for (int i = 0; choices != NULL && choices[i] != NULL; i++) {
+        if (is_word(word, choices[i])) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 // A single value is a range that starts and ends with the same number.
 static bool read_setting(Graph *graph, int index, const Token *name, const Token *word, double from, double to,
     uint32_t seed, ReadError *error)
@@ -87,7 +100,12 @@ static bool read_input(Graph *graph, int index, int input, const Token *names, c
     static const char *const types[] = {"a part", "an object", "a shaded object", "a palette", "an image"};
     const NodeInfo *info = node_info(graph->nodes[index].kind);
     const int from = find_node(names, index, word);
-    if (from == NO_NODE && find_setting(info, word) >= 0) {
+    const int setting = find_setting(info, word);
+    if (from == NO_NODE && setting >= 0 && info->settings[setting].choices != NULL) {
+        return fail(error, word->line, "\"%.*s\" needs one of its choices after it, such as %s", word->length,
+            word->start, info->settings[setting].choices[0]);
+    }
+    if (from == NO_NODE && setting >= 0) {
         return fail(error, word->line, "\"%.*s\" needs a number after it", word->length, word->start);
     }
     if (from == NO_NODE) {
@@ -134,9 +152,15 @@ static bool read_node(Graph *graph, Token *names, const Token *name, Reader *rea
     int inputs = 0;
     Token token = token_read(reader);
     while (token.kind == TOKEN_WORD) {
-        // A word is a setting if a number follows it. Otherwise it is a node.
+        // A word is a setting if a number or one of its choices follows it. Otherwise it is a node.
         const Token next = token_read(reader);
-        if (next.kind == TOKEN_NUMBER) {
+        const int choice = next.kind == TOKEN_WORD ? find_choice(node_info((NodeKind)kind), &token, &next) : -1;
+        if (choice >= 0) {
+            if (!read_setting(graph, index, name, &token, choice, choice, seed, error)) {
+                return false;
+            }
+            token = token_read(reader);
+        } else if (next.kind == TOKEN_NUMBER) {
             const Token setting = token;
             double to = next.number;
             token = token_read(reader);

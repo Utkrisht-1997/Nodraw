@@ -38,9 +38,11 @@ typedef enum {
 } NodeKind;
 
 // A new node gets the start value. Settings a node doesn't use have no name.
+// If there are choices, the value is the number of one, and NULL comes after the last.
 typedef struct {
     const char *name;
     double start, min, max;
+    const char *const *choices;
 } SettingInfo;
 
 typedef struct {
