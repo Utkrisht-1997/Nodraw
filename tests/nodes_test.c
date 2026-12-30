@@ -230,6 +230,35 @@ static void check_move(const Value *object)
     check(same, "Move keeps every pixel");
 }
 
+// A scaled shape must be the same as one that had this size from the start.
+static void check_scale(void)
+{
+    bool same = true;
+    for (int kind = NODE_RECTANGLE; kind <= NODE_POLYGON; kind++) {
+        // Size 150, width 200 and height 50 make it 3 times wider and 0.75 times higher.
+        const Node small = {(NodeKind)kind, .settings = {4, 12, 6, 0.5}};
+        const Node large = {(NodeKind)kind, .settings = {12, 9, 6, 0.5}};
+        const Node scale = {NODE_SCALE, .settings = {150, 200, 50}};
+        Value values[3] = {0};
+        same = same && node_run(&small, (const Value *[NODE_MAX_INPUTS]){0}, &values[0])
+            && node_run(&large, (const Value *[NODE_MAX_INPUTS]){0}, &values[1])
+            && node_run(&scale, (const Value *[NODE_MAX_INPUTS]){&values[0]}, &values[2]);
+        if (same) {
+            const Part *expected = &values[1].object.layers[0], *scaled = &values[2].object.layers[0];
+            same = scaled->shape.count == expected->shape.count
+                && fabs(scaled->surface.size - expected->surface.size) < 0.05;
+            for (int i = 0; same && i < expected->shape.count; i++) {
+                const Point a = scaled->shape.points[i], b = expected->shape.points[i];
+                same = fabs(a.x - b.x) < 0.05 && fabs(a.y - b.y) < 0.05;
+            }
+        }
+        for (int i = 0; i < 3; i++) {
+            value_free((NodeKind)kind, &values[i]);
+        }
+    }
+    check(same, "Scale makes the same shape as a larger setting");
+}
+
 // In every size, both halves must look the same, and a rectangle must fill all its pixels.
 // With an odd number of corners, the top and the bottom are different.
 static void check_basic_shape(NodeKind kind, int corners, double star)
@@ -309,6 +338,7 @@ int main(void)
 
     check_move(&assembled);
     check_move(&turned);
+    check_scale();
     check_dot();
     check_many_layers();
     check_materials();
