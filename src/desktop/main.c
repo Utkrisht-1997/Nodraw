@@ -22,9 +22,7 @@ static const char *const start_sword =
     "sword  = Assemble blade guard handle pommel\n"
     "turned = Rotate sword\n"
     "shaded = Shade turned\n"
-    "colors = Palette\n"
-    "image  = Color shaded colors\n"
-    "lined  = Outline image\n"
+    "lined  = Outline shaded\n"
     "result = Output lined\n";
 
 // A program without a console has nowhere else to show a message.
