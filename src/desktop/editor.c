@@ -396,10 +396,15 @@ static bool delete_node(Editor *editor, Graph *graph, Point mouse)
             ImGui_OpenPopup("Node", 0);
         }
     }
-    // While a number is typed, the key belongs to the text.
-    bool chosen = !busy && !ImGui_GetIO()->WantTextInput && ImGui_IsKeyPressed(ImGuiKey_Delete);
+    // While a number is typed, or a color is picked, the key doesn't belong to the node.
+    const bool pressed = ImGui_IsKeyPressed(ImGuiKey_Delete);
+    bool chosen = pressed && !busy && !ImGui_GetIO()->WantTextInput
+        && !ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup);
     if (begin_menu("Node")) {
-        chosen = ImGui_MenuItemEx("Delete", "Del", false, true) || chosen;
+        chosen = ImGui_MenuItemEx("Delete", "Del", false, true) || pressed;
+        if (chosen) {
+            ImGui_CloseCurrentPopup();
+        }
         ImGui_EndPopup();
     }
     const int index = editor->selected;

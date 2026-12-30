@@ -98,8 +98,15 @@ static bool read_setting(Graph *graph, int index, const Token *name, const Token
 static bool read_input(Graph *graph, int index, int input, const Token *names, const Token *word, ReadError *error)
 {
     static const char *const types[] = {"a part", "an object", "a shaded object", "a palette", "an image"};
-    const NodeInfo *info = node_info(graph->nodes[index].kind);
     const int from = find_node(names, index, word);
+    // Colorize was called Color once. Its inputs tell the two apart, so older files still work.
+    if (graph->nodes[index].kind == NODE_OWN_COLOR && from != NO_NODE) {
+        const ValueType type = node_info(graph->nodes[from].kind)->output;
+        if (type == VALUE_SHADED || (type == VALUE_PALETTE && input == 1)) {
+            graph->nodes[index].kind = NODE_COLOR;
+        }
+    }
+    const NodeInfo *info = node_info(graph->nodes[index].kind);
     const int setting = find_setting(info, word);
     if (from == NO_NODE && setting >= 0 && info->settings[setting].choices != NULL) {
         return fail(error, word->line, "\"%.*s\" needs one of its choices after it, such as %s", word->length,
@@ -185,7 +192,8 @@ static bool read_node(Graph *graph, Token *names, const Token *name, Reader *rea
     if (token.kind != TOKEN_LINE_END && token.kind != TOKEN_TEXT_END) {
         return fail(error, name->line, "there is something that is not a node or a setting");
     }
-    const NodeInfo *info = node_info((NodeKind)kind);
+    // Not simply kind, because an input may have changed it.
+    const NodeInfo *info = node_info(graph->nodes[index].kind);
     return inputs == info->input_count
         || fail(error, name->line, "%s needs %d node%s, not %d", info->name, info->input_count,
             info->input_count == 1 ? "" : "s", inputs);
