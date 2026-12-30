@@ -922,6 +922,10 @@ static void check_delete_original(void)
     }
     check(graph.count == 11 && originals.count == 7 && originals.nodes[1].inputs[0] == 0, "they are gone everywhere");
     // Now the second Move is 1, 4 and 7, and 1 and 4 in the originals.
+    graph_show_setting(&graph, &originals, 4, 1, true);
+    check(graph.nodes[1].shown[1] && graph.nodes[4].shown[1] && graph.nodes[7].shown[1] && originals.nodes[4].shown[1],
+        "every copy shows the same setting on its box");
+    check(!graph.nodes[1].shown[0] && !graph.nodes[0].shown[1] && !originals.nodes[0].shown[1], "and no other");
     const Node before = graph.nodes[1];
     graph_set(&graph, 1, 0, 6);
     graph_changed(&graph, &originals, 2, 1, &before, true);
