@@ -226,6 +226,28 @@ static void check_move_input(void)
         "an input that doesn't exist can't be moved");
 }
 
+static void check_attach(void)
+{
+    Graph graph = {0};
+    const int combine = graph_add(&graph, NODE_COMBINE), blade = graph_add(&graph, NODE_BLADE);
+    for (int i = 0; i < 3; i++) {
+        graph_connect(&graph, blade, combine, i);
+    }
+    const Attachment *attached = graph.nodes[combine].attached;
+    check(graph_attach(&graph, combine, 1, (Attachment){SIDE_ABOVE, 0, 2}) && attached[1].distance == 2
+            && graph_attach(&graph, combine, 2, (Attachment){SIDE_LEFT, 1, 0}),
+        "an object can be attached to an attached one");
+    check(!graph_attach(&graph, combine, 0, (Attachment){SIDE_BELOW, 2, 0})
+            && !graph_attach(&graph, combine, 0, (Attachment){SIDE_BELOW, 0, 0}) && attached[0].side == SIDE_NONE,
+        "an object can't be attached to itself, not even through others");
+    check(!graph_attach(&graph, combine, 0, (Attachment){SIDE_BELOW, 3, 0})
+            && !graph_attach(&graph, blade, 0, (Attachment){SIDE_BELOW, 1, 0}),
+        "both objects must be there");
+    check(graph_attach(&graph, combine, 1, (Attachment){0}) && attached[1].side == SIDE_NONE
+            && graph_attach(&graph, combine, 0, (Attachment){SIDE_BELOW, 2, 0}),
+        "a free object can be attached again the other way round");
+}
+
 static void check_remove(void)
 {
     Graph graph = {0};
@@ -261,6 +283,7 @@ int main(void)
     check_reasons();
     check_output();
     check_move_input();
+    check_attach();
     check_remove();
 
     const char *types[] = {"part", "object", "shaded object", "palette", "image"};

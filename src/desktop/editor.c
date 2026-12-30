@@ -130,6 +130,14 @@ static bool show_eye(bool *hidden, ImVec2 middle, float u)
     return clicked;
 }
 
+// Lights up a name in a Combine box.
+static void show_row(ImDrawList *list, ImVec2 corner, int row, float u, ImU32 color)
+{
+    const float top = corner.y + (TITLE_HEIGHT + 5 + (float)row * ROW_HEIGHT) * u;
+    ImDrawList_AddRectFilledEx(list, (ImVec2){corner.x + 8 * u, top},
+        (ImVec2){corner.x + (BOX_WIDTH - 6) * u, top + ROW_HEIGHT * u}, color, 4 * u, 0);
+}
+
 // Shows the eyes in a Combine box, and lets the user drag its names up and down.
 // Returns true if anything changed.
 static bool show_objects(Editor *editor, Graph *graph, int index, ImVec2 corner, float u)
@@ -150,7 +158,13 @@ static bool show_objects(Editor *editor, Graph *graph, int index, ImVec2 corner,
         changed = show_eye(&node->hidden_inputs[i], eye, u) || changed;
         ImGui_SetCursorScreenPos((ImVec2){corner.x + 11 * u, top + (float)i * height});
         ImGui_InvisibleButton("row", (ImVec2){(EYE_LEFT - 21) * u, height}, 0);
+        ImGui_SetItemTooltip("Drag: change the order    Right-click: attach");
         ImGui_PopID();
+        if (ImGui_IsItemHovered(0) && ImGui_IsMouseClicked(ImGuiMouseButton_Right)) {
+            editor->menu_node = index;
+            editor->menu_row = i;
+            editor->menu_opens = true;
+        }
         int row = i;
         if (ImGui_IsItemActivated()) {
             editor->held_row = i;
@@ -165,9 +179,7 @@ static bool show_objects(Editor *editor, Graph *graph, int index, ImVec2 corner,
         }
         ImGui_SetMouseCursor(ImGuiMouseCursor_Hand);
         ImDrawList *list = ImGui_GetWindowDrawList();
-        const ImVec2 start = {corner.x + 8 * u, top + (float)row * height};
-        ImDrawList_AddRectFilledEx(list, start, (ImVec2){corner.x + (BOX_WIDTH - 6) * u, start.y + height},
-            0x28FFFFFF, 4 * u, 0);
+        show_row(list, corner, row, u, 0x28FFFFFF);
         // Boxes can have the same name, so its line shows which one this is.
         if (node->inputs[row] != NO_NODE) {
             show_line(list, output_dot(box_corner(editor, node->inputs[row], u), u), input_dot(corner, row, u), u,
@@ -311,6 +323,10 @@ static bool connect_nodes(Editor *editor, Graph *graph, Point mouse)
         Node *node = &graph->nodes[editor->target];
         const int input = editor->target_input;
         node->hidden_inputs[input] = node->hidden_inputs[input] && node->inputs[input] == editor->source;
+        // An exchanged object stays attached, but not one at a dot that was free.
+        if (node->inputs[input] == NO_NODE) {
+            node->attached[input] = (Attachment){0};
+        }
     }
     if (removed) {
         graph->nodes[editor->moved].inputs[editor->moved_input] = NO_NODE;
@@ -548,6 +564,83 @@ static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
     return true;
 }
 
+// Returns true if the first object can be attached to the second one.
+static bool can_attach(const Graph *graph, int index, int input, int to)
+{
+    Graph copy = *graph;
+    return to != input && graph_attach(&copy, index, input, (Attachment){SIDE_ABOVE, to, 0});
+}
+
+// A right click on a name in a Combine box attaches that object to another one.
+// Returns true if something changed.
+static bool show_attach_menu(Editor *editor, Graph *graph, ImDrawList *list, float u)
+{
+    if (editor->menu_opens) {
+        ImGui_OpenPopup("Attach", 0);
+        editor->menu_opens = false;
+    }
+    if (!begin_menu("Attach")) {
+        return false;
+    }
+    static const char *const sides[] = {"Free", "Above", "Below", "Left of", "Right of", "On the middle of"};
+    const int index = editor->menu_node, row = editor->menu_row;
+    const Node *node = &graph->nodes[index];
+    const ImVec2 corner = box_corner(editor, index, u);
+    Attachment attached = node->attached[row];
+    bool changed = false;
+    // Starts with the closest object before this one.
+    int first = attached.side != SIDE_NONE ? attached.to : row - 1;
+    for (int i = 0; i < 2 * NODE_MAX_INPUTS && !can_attach(graph, index, row, first); i++) {
+        first = first > 0 ? first - 1 : NODE_MAX_INPUTS - 1;
+    }
+    const bool possible = can_attach(graph, index, row, first);
+    for (int side = SIDE_NONE; side <= SIDE_MIDDLE; side++) {
+        ImGui_BeginDisabled(side != SIDE_NONE && !possible);
+        if (ImGui_RadioButton(sides[side], attached.side == (Side)side)) {
+            attached.side = (Side)side;
+            attached.to = side == SIDE_NONE ? attached.to : first;
+            changed = true;
+        }
+        ImGui_EndDisabled();
+    }
+    if (!possible) {
+        ImGui_TextDisabled("All others need this one.");
+    }
+    show_row(list, corner, row, u, 0x28FFFFFF);
+    if (attached.side != SIDE_NONE) {
+        ImGui_Separator();
+    }
+    for (int i = 0; attached.side != SIDE_NONE && i < NODE_MAX_INPUTS; i++) {
+        if (i == row || node->inputs[i] == NO_NODE) {
+            continue;
+        }
+        ImGui_PushIDInt(i);
+        ImGui_BeginDisabled(!can_attach(graph, index, row, i));
+        if (ImGui_RadioButton(node_info(graph->nodes[node->inputs[i]].kind)->name, attached.to == i)) {
+            attached.to = i;
+            changed = true;
+        }
+        // Many can have the same name, so this shows which one it is.
+        if (ImGui_IsItemHovered(0)) {
+            show_row(list, corner, i, u, 0x38FFC896);
+            show_line(list, output_dot(box_corner(editor, node->inputs[i], u), u), input_dot(corner, i, u), u,
+                RGB(255, 255, 255), true);
+        }
+        ImGui_EndDisabled();
+        ImGui_PopID();
+    }
+    if (attached.side != SIDE_NONE && attached.side != SIDE_MIDDLE) {
+        float distance = (float)attached.distance;
+        ImGui_SetNextItemWidth(ImGui_GetFontSize() * 9);
+        if (ImGui_SliderFloatEx("##distance", &distance, -16, 16, "Distance  %.0f", 0)) {
+            attached.distance = distance;
+            changed = true;
+        }
+    }
+    ImGui_EndPopup();
+    return changed && graph_attach(graph, index, row, attached);
+}
+
 bool show_nodes(Editor *editor, Graph *graph, float width)
 {
     const float height = ImGui_GetIO()->DisplaySize.y;
@@ -590,6 +683,7 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
         }
     }
     ImGui_PopFont();
+    changed = show_attach_menu(editor, graph, list, u) || changed;
     if (editor->source != NO_NODE) {
         show_fitting_inputs(list, editor, graph, u);
         show_new_line(list, editor, graph, (ImVec2){inside.x * normal, inside.y * normal}, u);
