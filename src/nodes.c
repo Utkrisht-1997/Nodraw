@@ -231,7 +231,8 @@ static bool run_combine(const Node *node, const Value *const *inputs, Value *out
         const int first = next;
         for (int j = 0; j < sections[i].count; j++) {
             sections[i].layers[j].group += first;
-            next = sections[i].layers[j].group + 1;
+            // Attached layers have the group of another one, so the last layer may not have the last group.
+            next = sections[i].layers[j].group >= next ? sections[i].layers[j].group + 1 : next;
         }
     }
     bool done[NODE_MAX_INPUTS] = {false};
@@ -579,9 +580,7 @@ static bool run_outline(const double *settings, const Value *const *inputs, Valu
     }
     output->object = (Object){layers, object->count};
     if (object->count > 0) {
-        // Combine expects the last layer to have the last group.
-        layers[object->count] = (Part){.around = object->count, .line = to_color(settings[0]),
-            .group = layers[object->count - 1].group};
+        layers[object->count] = (Part){.around = object->count, .line = to_color(settings[0])};
         output->object.count++;
     }
     return true;

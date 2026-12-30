@@ -301,6 +301,34 @@ static void check_combine(void)
     check(same, "Combine keeps every object as it is");
 }
 
+// Two balls, and a hat that is attached to the first one, are combined with a third ball.
+static void check_nested_groups(void)
+{
+    const double right[] = {-9.4, 0, 9.5}, down[] = {0.4, 0, 0.5};
+    Image images[2] = {0};
+    for (int first = 0; first < 2; first++) {
+        Graph graph = {0};
+        const int inner = graph_add(&graph, NODE_COMBINE), outer = graph_add(&graph, NODE_COMBINE);
+        for (int i = 0; i < 3; i++) {
+            const int ball = graph_add(&graph, NODE_ELLIPSE), move = graph_add(&graph, NODE_MOVE);
+            graph_set(&graph, ball, 0, 6 + i);
+            graph_set(&graph, ball, 1, 6 + i);
+            graph_set(&graph, move, 0, right[i]);
+            graph_set(&graph, move, 1, down[i]);
+            graph_connect(&graph, ball, move, 0);
+            graph_connect(&graph, move, i == 0 ? outer : inner, i == 0 ? first : i - 1);
+        }
+        graph_connect(&graph, graph_add(&graph, NODE_GUARD), inner, 2);
+        graph_attach(&graph, inner, 2, (Attachment){SIDE_ABOVE, 0, 0});
+        graph_connect(&graph, inner, outer, 1 - first);
+        images[first] = picture_of(&graph, outer, graph_add(&graph, NODE_OUTPUT));
+    }
+    // Nothing touches, so the order of the outer Combine must not matter.
+    check(same_image(&images[0], &images[1]), "a Combine in another one keeps its groups apart");
+    image_free(&images[0]);
+    image_free(&images[1]);
+}
+
 // The same star is combined twice, and one of the two is hidden.
 static void check_combine_eyes(void)
 {
@@ -449,6 +477,7 @@ int main(void)
     check_all_layers();
     check_hidden_parts();
     check_combine();
+    check_nested_groups();
     check_combine_eyes();
     check_layer_node();
     check_layers();
