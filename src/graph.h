@@ -33,6 +33,7 @@ typedef enum {
     NODE_ROTATE,
     NODE_SCALE,
     NODE_MIRROR,
+    NODE_TAPER,
     NODE_MATERIAL,
     NODE_OWN_COLOR,
     NODE_SHADE,

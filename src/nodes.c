@@ -157,17 +157,29 @@ static bool run_rotate(const double *settings, const Value *const *inputs, Value
     return true;
 }
 
-// The shorter side of the box around the shape.
-static double narrow_side(const Shape *shape)
+typedef struct {
+    double left, right, top, bottom;
+} Box;
+
+static Box box_around(const Part *layers, int count)
 {
-    double left = INFINITY, right = -INFINITY, top = INFINITY, bottom = -INFINITY;
-    for (int i = 0; i < shape->count; i++) {
-        left = fmin(left, shape->points[i].x);
-        right = fmax(right, shape->points[i].x);
-        top = fmin(top, shape->points[i].y);
-        bottom = fmax(bottom, shape->points[i].y);
+    Box box = {INFINITY, -INFINITY, INFINITY, -INFINITY};
+    for (int i = 0; i < count; i++) {
+        for (int j = 0; j < layers[i].shape.count; j++) {
+            const Point corner = layers[i].shape.points[j];
+            box.left = fmin(box.left, corner.x);
+            box.right = fmax(box.right, corner.x);
+            box.top = fmin(box.top, corner.y);
+            box.bottom = fmax(box.bottom, corner.y);
+        }
     }
-    return fmin(right - left, bottom - top);
+    return box;
+}
+
+static double narrow_side(const Part *layer)
+{
+    const Box box = box_around(layer, 1);
+    return fmin(box.right - box.left, box.bottom - box.top);
 }
 
 static bool run_scale(const double *settings, const Value *const *inputs, Value *output)
@@ -179,13 +191,13 @@ static bool run_scale(const double *settings, const Value *const *inputs, Value 
     const double wider = settings[0] / 100 * settings[1] / 100, higher = settings[0] / 100 * settings[2] / 100;
     for (int i = 0; i < object->count; i++) {
         Shape *shape = &object->layers[i].shape;
-        const double before = narrow_side(shape);
+        const double before = narrow_side(&object->layers[i]);
         for (int j = 0; j < shape->count; j++) {
             shape->points[j] = (Point){shape->points[j].x * wider, shape->points[j].y * higher};
         }
         // Otherwise a larger ball would become flat in the middle.
         if (before > 0) {
-            object->layers[i].surface.size *= narrow_side(shape) / before;
+            object->layers[i].surface.size *= narrow_side(&object->layers[i]) / before;
         }
     }
     return true;
@@ -202,6 +214,73 @@ static bool run_mirror(const double *settings, const Value *const *inputs, Value
         Shape *shape = &object->layers[i].shape;
         for (int j = 0; j < shape->count; j++) {
             shape->points[j] = (Point){shape->points[j].x * x_sign, shape->points[j].y * -x_sign};
+        }
+    }
+    return true;
+}
+
+// The box around the whole object, seen from its narrow end.
+typedef struct {
+    bool sideways;
+    double end, start; // The object begins to get narrower at start.
+    double middle, amount;
+} Taper;
+
+// 0 where the object begins to get narrower, 1 at the narrow end, and below 0 before that.
+static double taper_progress(const Taper *taper, Point point)
+{
+    return ((taper->sideways ? point.x : point.y) - taper->start) / (taper->end - taper->start);
+}
+
+static Point taper_point(const Taper *taper, Point point)
+{
+    double *across = taper->sideways ? &point.y : &point.x;
+    const double stay = 1 - taper->amount * fmax(0, taper_progress(taper, point));
+    const double away = (*across - taper->middle) * stay;
+    // Slightly wider, so that pixels exactly on an edge belong to it on both sides.
+    *across = taper->middle + away + copysign(0.005, away);
+    return point;
+}
+
+static Shape taper_shape(const Taper *taper, const Shape *old)
+{
+    Shape shape = {0};
+    // A side that crosses the start needs a corner there, or it could not bend.
+    int room = SHAPE_MAX_POINTS - old->count;
+    for (int i = 0; i < old->count; i++) {
+        const Point a = old->points[i], b = old->points[(i + 1) % old->count];
+        shape.joined[shape.count] = old->joined[i];
+        shape_add(&shape, taper_point(taper, a));
+        const double from = taper_progress(taper, a), to = taper_progress(taper, b);
+        if (from * to < 0 && room > 0) {
+            const double part = from / (from - to);
+            shape.joined[shape.count] = old->joined[i];
+            shape_add(&shape, taper_point(taper, (Point){a.x + (b.x - a.x) * part, a.y + (b.y - a.y) * part}));
+            room--;
+        }
+    }
+    return shape;
+}
+
+static bool run_taper(const double *settings, const Value *const *inputs, Value *output)
+{
+    Object *object = &output->object;
+    if (!object_create(object, inputs[0]->object.layers, inputs[0]->object.count)) {
+        return false;
+    }
+    const Box box = box_around(object->layers, object->count);
+    const int end = (int)settings[2];
+    const double ends[] = {box.top, box.bottom, box.left, box.right};
+    const double others[] = {box.bottom, box.top, box.right, box.left};
+    Taper taper = {end >= 2, ends[end], 0, 0, settings[0] / 100};
+    taper.start = ends[end] + (others[end] - ends[end]) * settings[1] / 100;
+    taper.middle = taper.sideways ? (box.top + box.bottom) / 2 : (box.left + box.right) / 2;
+    for (int i = 0; i < object->count && taper.start != taper.end; i++) {
+        Part *layer = &object->layers[i];
+        const double before = narrow_side(layer);
+        layer->shape = taper_shape(&taper, &layer->shape);
+        if (before > 0) {
+            layer->surface.size *= narrow_side(layer) / before;
         }
     }
     return true;
@@ -320,6 +399,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_ROTATE] = run_rotate,
     [NODE_SCALE] = run_scale,
     [NODE_MIRROR] = run_mirror,
+    [NODE_TAPER] = run_taper,
     [NODE_MATERIAL] = run_material,
     [NODE_OWN_COLOR] = run_own_color,
     [NODE_SHADE] = run_shade,
