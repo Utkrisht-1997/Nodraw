@@ -201,6 +201,14 @@ bool graph_row_changed(Graph *graph, Graph *originals, int box, int node, RowCha
 // fits. What is inside a Group comes out of it. All later nodes move down by one, so their index changes.
 void graph_remove(Graph *graph, int index);
 
+// Marks the original of a node inside of this box, and all copies of that. A node that isn't in the
+// original marks nothing.
+void graph_mark_copies(const Graph *graph, const Graph *originals, int box, int node, bool in_graph[GRAPH_MAX_NODES],
+    bool in_originals[GRAPH_MAX_NODES]);
+
+// Removes a node from the originals like graph_remove. Everything still knows its original after that.
+void graph_remove_original(Graph *graph, Graph *originals, int index);
+
 // Returns the Output node. If there is none, it adds one after the last node.
 // Returns NO_NODE if the graph is empty.
 int graph_output(Graph *graph);

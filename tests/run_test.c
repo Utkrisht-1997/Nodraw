@@ -884,6 +884,54 @@ static void check_row_changed(void)
     check(nodes[3].hidden_inputs[1] && !nodes[3].hidden_inputs[0], "the box itself is not changed again");
 }
 
+// Original box 3 has square 0, and Move 1 and 2 after it. Box 7, a copy of it, is inside of box 8.
+static void check_delete_original(void)
+{
+    static Graph graph, originals;
+    char reason[160] = "";
+    add_square(&originals, 9);
+    graph_connect(&originals, 0, graph_add(&originals, NODE_MOVE), 0);
+    graph_connect(&originals, 1, graph_add(&originals, NODE_MOVE), 0);
+    graph_group(&originals, (bool[GRAPH_MAX_NODES]){true, true, true}, reason, sizeof(reason));
+    add_copy(&originals, &originals, 3);
+    graph_group(&originals, (bool[GRAPH_MAX_NODES]){[7] = true}, reason, sizeof(reason));
+    // The boxes begin at 0, 4 and 8, and 13 is in the first one only.
+    const int box = add_copy(&graph, &originals, 3);
+    add_copy(&graph, &originals, 3);
+    add_copy(&graph, &originals, 8);
+    graph.nodes[add_square(&graph, 5)].group = box;
+
+    bool in_graph[GRAPH_MAX_NODES] = {false}, in_originals[GRAPH_MAX_NODES] = {false};
+    graph_mark_copies(&graph, &originals, box, 13, in_graph, in_originals);
+    check(!in_graph[13] && !in_originals[0], "a node of only this box marks nothing");
+    graph_mark_copies(&graph, &originals, box, 1, in_graph, in_originals);
+    int count = 0;
+    for (int i = 0; i < GRAPH_MAX_NODES; i++) {
+        count += in_graph[i] + in_originals[i];
+    }
+    check(in_graph[1] && in_graph[5] && in_graph[9] && in_originals[1] && in_originals[5] && count == 5,
+        "the original of a node and all copies are marked, and nothing else");
+
+    for (int i = GRAPH_MAX_NODES - 1; i >= 0; i--) {
+        if (in_graph[i]) {
+            graph_remove(&graph, i);
+        }
+        if (in_originals[i]) {
+            graph_remove_original(&graph, &originals, i);
+        }
+    }
+    check(graph.count == 11 && originals.count == 7 && originals.nodes[1].inputs[0] == 0, "they are gone everywhere");
+    // Now the second Move is 1, 4 and 7, and 1 and 4 in the originals.
+    const Node before = graph.nodes[1];
+    graph_set(&graph, 1, 0, 6);
+    graph_changed(&graph, &originals, 2, 1, &before, true);
+    check(originals.nodes[1].settings[0] == 6 && originals.nodes[4].settings[0] == 6 && graph.nodes[4].settings[0] == 6
+            && graph.nodes[7].settings[0] == 6, "the others still know their originals");
+    graph_remove_original(&graph, &originals, 0);
+    check(graph.nodes[0].original == NO_NODE && graph_first_original(&originals, graph.nodes[6].original) == 2,
+        "a copy that stays goes on with what is left");
+}
+
 static void check_combine_eyes(void)
 {
     Graph graph = {0};
@@ -1043,6 +1091,7 @@ int main(void)
     check_add_to_original();
     check_line_changed();
     check_row_changed();
+    check_delete_original();
     check_combine_eyes();
     check_layer_node();
     check_layers();

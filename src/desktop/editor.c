@@ -857,9 +857,26 @@ static bool delete_chosen(Editor *editor, Graph *graph, bool contents)
     const int before = graph->count;
     editor->reason[0] = '\0';
     editor->message = "";
-    // This must be known before the first group is gone.
+    // All of this must be known before the first node is gone.
+    bool everywhere[GRAPH_MAX_NODES] = {false}, in_originals[GRAPH_MAX_NODES] = {false};
+    for (int i = 0; contents && editor->inside != NO_NODE && editor->modifies && i < before; i++) {
+        if (editor->chosen[i]) {
+            graph_mark_copies(graph, &originals.graph, editor->inside, i, everywhere, in_originals);
+        }
+    }
+    for (int i = 0; i < before; i++) {
+        editor->chosen[i] = editor->chosen[i] || everywhere[i];
+    }
     for (int i = 0; contents && i < before; i++) {
         editor->chosen[i] = graph_is_marked(graph, i, editor->chosen);
+    }
+    for (int i = 0; i < originals.graph.count; i++) {
+        in_originals[i] = graph_is_marked(&originals.graph, i, in_originals);
+    }
+    // The box that is open can be inside of a copy of what is deleted.
+    const bool leaves = editor->inside != NO_NODE && editor->chosen[editor->inside];
+    while (editor->inside != NO_NODE && editor->chosen[editor->inside]) {
+        editor->inside = graph->nodes[editor->inside].group;
     }
     // From the last one, because every later node gets a new number.
     for (int i = before - 1; i >= 0; i--) {
@@ -872,12 +889,22 @@ static bool delete_chosen(Editor *editor, Graph *graph, bool contents)
             SDL_memmove(&editor->places[i], &editor->places[i + 1], (size_t)(graph->count - i) * sizeof(Point));
         }
     }
+    for (int i = originals.graph.count - 1; i >= 0; i--) {
+        if (in_originals[i]) {
+            graph_remove_original(graph, &originals.graph, i);
+            SDL_memmove(&originals.places[i], &originals.places[i + 1],
+                (size_t)(originals.graph.count - i) * sizeof(Point));
+        }
+    }
     if (graph->count == before) {
         return false;
     }
     editor->front = NO_NODE;
     select_only(editor, NO_NODE);
     editor->fitted = false;
+    if (leaves) {
+        look_into(editor, editor->inside);
+    }
     return true;
 }
 
