@@ -9,9 +9,8 @@
 
 #define ASSEMBLE_MAX_LAYERS 1024
 
-// These become settings later.
+// This becomes a setting later.
 static const Light TOP_LEFT = {-1, -1, 1};
-static const Color DARK = {24, 20, 37, 255};
 
 // Every kind of node has a function like this one.
 typedef bool (*NodeFunction)(const double *settings, const Value *const *inputs, Value *output);
@@ -216,7 +215,7 @@ static bool run_output(const double *settings, const Value *const *inputs, Value
 
 static bool run_outline(const double *settings, const Value *const *inputs, Value *output)
 {
-    return run_output(settings, inputs, output) && outline_add(&output->image, DARK);
+    return run_output(settings, inputs, output) && outline_add(&output->image, to_color(settings[0]));
 }
 
 static const NodeFunction functions[NODE_KIND_COUNT] = {

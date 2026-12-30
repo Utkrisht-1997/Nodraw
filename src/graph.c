@@ -28,7 +28,7 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_SHADE] = {"Shade", VALUE_SHADED, 1, {VALUE_OBJECT}, {{"Canvas", 32, 8, 256}}},
     [NODE_PALETTE] = {"Palette", VALUE_PALETTE, 0, {0}, {{"Choice", 0, 0, 1, palettes}}},
     [NODE_COLOR] = {"Color", VALUE_IMAGE, 2, {VALUE_SHADED, VALUE_PALETTE}},
-    [NODE_OUTLINE] = {"Outline", VALUE_IMAGE, 1, {VALUE_IMAGE}},
+    [NODE_OUTLINE] = {"Outline", VALUE_IMAGE, 1, {VALUE_IMAGE}, {{"Color", 0x181425, 0, 0xFFFFFF, NULL, true}}},
     [NODE_OUTPUT] = {"Output", VALUE_IMAGE, 1, {VALUE_IMAGE}},
 };
 

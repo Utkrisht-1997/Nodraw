@@ -48,8 +48,11 @@ static bool show_color(const SettingInfo *info, Color color, double *value)
     }
     ImGui_PopStyleColorEx(2);
     const float inset = height * 0.15f, end = height * 0.85f;
-    ImDrawList_AddRectFilledEx(ImGui_GetWindowDrawList(), (ImVec2){corner.x + inset, corner.y + inset},
-        (ImVec2){corner.x + end, corner.y + end}, IM_COL32(color.r, color.g, color.b, 255), inset, 0);
+    const ImVec2 from = {corner.x + inset, corner.y + inset}, to = {corner.x + end, corner.y + end};
+    ImDrawList *list = ImGui_GetWindowDrawList();
+    ImDrawList_AddRectFilledEx(list, from, to, IM_COL32(color.r, color.g, color.b, 255), inset, 0);
+    // Without a border, a dark color can't be seen on the dark button.
+    ImDrawList_AddRectEx(list, from, to, IM_COL32(150, 150, 165, 255), inset, 1, 0);
 
     if (!ImGui_BeginPopup("Pick a color", 0)) {
         return false;

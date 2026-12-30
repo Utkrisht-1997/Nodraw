@@ -45,11 +45,12 @@ static bool draw_without_nodes(const Part object[SWORD_PARTS], const Palette *pa
 
 static void check_picture(const Value *object, double choice, const Palette *expected_palette, const char *path)
 {
+    const Node dark = {NODE_OUTLINE, .settings = {0x181425}};
     Value shaded = {0}, palette = {0}, colored = {0}, outlined = {0};
     const bool ran = node_run(&(Node){NODE_SHADE, .settings = {40}}, (const Value *[NODE_MAX_INPUTS]){object}, &shaded)
         && node_run(&(Node){NODE_PALETTE, .settings = {choice}}, (const Value *[NODE_MAX_INPUTS]){0}, &palette)
         && node_run(&(Node){NODE_COLOR}, (const Value *[NODE_MAX_INPUTS]){&shaded, &palette}, &colored)
-        && node_run(&(Node){NODE_OUTLINE}, (const Value *[NODE_MAX_INPUTS]){&colored}, &outlined);
+        && node_run(&dark, (const Value *[NODE_MAX_INPUTS]){&colored}, &outlined);
     check(ran, "the four picture nodes run");
     if (!ran) {
         return;
@@ -80,8 +81,11 @@ static void check_dot(void)
         return;
     }
     image_set(&dot.image, 1, 1, (Color){255, 0, 0, 255});
-    const bool ran = node_run(&(Node){NODE_OUTLINE}, (const Value *[NODE_MAX_INPUTS]){&dot}, &outlined);
+    const Node bright = {NODE_OUTLINE, .settings = {0xC0FFEE}};
+    const bool ran = node_run(&bright, (const Value *[NODE_MAX_INPUTS]){&dot}, &outlined);
     check(ran && image_get(&outlined.image, 1, 1).r == 255, "Outline keeps a single pixel");
+    const Color beside = image_get(&outlined.image, 0, 1), chosen = {0xC0, 0xFF, 0xEE, 255};
+    check(memcmp(&beside, &chosen, sizeof(Color)) == 0, "the outline has the chosen color");
     image_free(&dot.image);
     value_free(NODE_OUTLINE, &outlined);
 }
