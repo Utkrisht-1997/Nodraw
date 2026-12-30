@@ -23,6 +23,7 @@ typedef enum {
 typedef enum {
     NODE_RECTANGLE,
     NODE_ELLIPSE,
+    NODE_POLYGON,
     NODE_BLADE,
     NODE_GUARD,
     NODE_HANDLE,

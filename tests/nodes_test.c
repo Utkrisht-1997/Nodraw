@@ -203,13 +203,14 @@ static void check_materials(void)
 }
 
 // In every size, both halves must look the same, and a rectangle must fill all its pixels.
-static void check_basic_shape(NodeKind kind)
+// With an odd number of corners, the top and the bottom are different.
+static void check_basic_shape(NodeKind kind, int corners, double star)
 {
     bool even = true;
     for (int size = 0; size < 20 * 20; size++) {
         const int width = size % 20 + 1, height = size / 20 + 1;
         Value values[3] = {0};
-        const Node shape = {kind, .settings = {width, height}}, shade = {NODE_SHADE, .settings = {32}};
+        const Node shape = {kind, .settings = {width, height, corners, star}}, shade = {NODE_SHADE, .settings = {32}};
         const bool ran = node_run(&shape, (const Value *[NODE_MAX_INPUTS]){0}, &values[0])
             && node_run(&(Node){NODE_ASSEMBLE}, (const Value *[NODE_MAX_INPUTS]){&values[0]}, &values[1])
             && node_run(&shade, (const Value *[NODE_MAX_INPUTS]){&values[1]}, &values[2]);
@@ -222,15 +223,18 @@ static void check_basic_shape(NodeKind kind)
             if (pixels[i].filled) {
                 filled++;
                 even = even && x > 0 && y > 0 && pixels[y * 32 + last_x - x].filled
-                    && pixels[(last_y - y) * 32 + x].filled;
+                    && (corners % 2 == 1 || pixels[(last_y - y) * 32 + x].filled);
             }
         }
-        even = even && ran && filled > 0 && (kind == NODE_ELLIPSE || filled == width * height);
+        // The smallest stars are too thin for any pixel.
+        const bool tiny_star = star > 0 && height <= 4 && width <= 6;
+        even = even && ran && (filled > 0 || tiny_star) && (kind != NODE_RECTANGLE || filled == width * height);
         value_free(kind, &values[0]);
         value_free(NODE_ASSEMBLE, &values[1]);
         value_free(NODE_SHADE, &values[2]);
     }
-    check(even, node_info(kind)->name);
+    printf("%s, %d corners, star %.1f: ", node_info(kind)->name, corners, star);
+    check(even, "even in every size");
 }
 
 int main(void)
@@ -281,8 +285,12 @@ int main(void)
     check_nested();
     check_shades();
     check_own_color();
-    check_basic_shape(NODE_RECTANGLE);
-    check_basic_shape(NODE_ELLIPSE);
+    check_basic_shape(NODE_RECTANGLE, 4, 0);
+    check_basic_shape(NODE_ELLIPSE, 4, 0);
+    for (int corners = 3; corners <= 12; corners++) {
+        check_basic_shape(NODE_POLYGON, corners, 0);
+        check_basic_shape(NODE_POLYGON, corners, 0.5);
+    }
     check_picture(&turned, 0, &PALETTE_CLASSIC, OUTPUT_DIR "/nodes_classic.png");
     check_picture(&turned, 1, &PALETTE_FIRE, OUTPUT_DIR "/nodes_fire.png");
     for (int i = 0; i < SWORD_PARTS; i++) {
