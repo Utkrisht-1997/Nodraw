@@ -260,6 +260,39 @@ static void check_one_layer(const char *node, const char *choice, const char *ot
     }
 }
 
+// Ball 0 is outside. Group 1 has ball 2, group 3 with move 4, and Combine 5. Combine 6 uses it.
+static void check_groups(void)
+{
+    const char *text = "ball = Ellipse width 9\npair = Group\n  Ball = Ellipse width 5\n  end = Group\n"
+        "    moved = Move ball\n  end\n  both = Combine ball end below ball\nend\nall = Combine pair ball on pair\n";
+    Graph graph;
+    ReadError error;
+    const bool read = graph_read(&graph, text, 0, &error);
+    const Node *nodes = graph.nodes;
+    check(read && graph.count == 7 && nodes[1].group == NO_NODE && nodes[2].group == 1 && nodes[3].group == 1
+            && nodes[4].group == 3 && nodes[5].group == 1 && nodes[6].group == NO_NODE,
+        "a group can contain nodes and groups");
+    check(read && nodes[4].inputs[0] == 2 && nodes[6].inputs[1] == 0, "the nearest node with a name is used");
+    check(read && nodes[3].result == 4 && nodes[5].inputs[1] == 4 && nodes[1].result == 5 && nodes[6].inputs[0] == 5,
+        "a group stands for its result");
+    check(read && nodes[5].attached[1].side == SIDE_BELOW && nodes[6].attached[1].to == 0, "also when attaching");
+    int node, input;
+    check(read && graph_group_dot(&graph, 3, 0, &node, &input) && !graph_group_dot(&graph, 1, 0, &node, &input),
+        "only what comes from outside is a dot");
+    check(graph_read(&graph, "a = Ellipse\nb = Group\nc = Combine a\nend\n", 0, &error) && nodes[2].open[0],
+        "that dot stays without its line");
+
+    check_error("a = Group\nb = Blade", 1, "A needs an \"end\" after its last node");
+    check_error("a = Blade\nend", 2, "there is no Group that could end here");
+    check_error("a = Group\n\nend", 3, "there is nothing inside of A");
+    check_error("a = Group\nb = Blade\nend\nc = Rotate b", 4, "there is no node called \"b\" above this line");
+    check_error("a = Group\nb = Blade\nc = Rotate a\nend", 3, "there is no node called \"a\" above this line");
+    check_error("a = Group\nb = Blade\nB = Blade\nend", 3, "there is already a node called \"B\"");
+    check_error("a = Blade\nb = Group a\nend", 2, "\"a\" is one node too many for Group");
+    check_error("a = Group\nb = Blade\nc = Output b\nend", 3,
+        "Output can't be inside of a Group, because it shows the picture");
+}
+
 int main(void)
 {
     check_sword();
@@ -325,6 +358,7 @@ int main(void)
     memset(long_name, 'x', sizeof(long_name) - 1);
     check(!graph_read(&graph, long_name, 0, &error) && strlen(error.message) == sizeof(error.message) - 1,
         "a message that is too long is cut off");
+    check_groups();
     check_combine();
     check_attached();
     check_meeting();

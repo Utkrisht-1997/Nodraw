@@ -37,19 +37,30 @@ static bool is_word(const Token *token, const char *name)
     return name[token->length] == '\0';
 }
 
-// Returns the index of the node with this name, or NO_NODE.
-static int find_node(const Token *names, int count, const Token *word)
+// Returns the first node of this group with this name, or NO_NODE.
+static int find_inside(const Graph *graph, int group, const Token *word)
 {
-    for (int i = 0; i < count; i++) {
-        bool same = names[i].length == word->length;
-        for (int j = 0; same && j < word->length; j++) {
-            same = to_lower(names[i].start[j]) == to_lower(word->start[j]);
-        }
-        if (same) {
+    for (int i = 0; i < graph->count; i++) {
+        if (graph->nodes[i].group == group && is_word(word, graph->nodes[i].name)) {
             return i;
         }
     }
     return NO_NODE;
+}
+
+// Looks for a node this one can use: first next to it, and then outside of its group, further and
+// further. Of a group, it returns the node that makes its result.
+static int find_node(const Graph *graph, int index, const Token *word)
+{
+    int own = index, group, found;
+    do {
+        group = graph->nodes[own].group;
+        found = find_inside(graph, group, word);
+        // Neither the node itself nor a group around it can be used.
+        found = found == own ? NO_NODE : found;
+        own = group;
+    } while (found == NO_NODE && group != NO_NODE);
+    return found == NO_NODE ? NO_NODE : graph_result(graph, found);
 }
 
 static int find_setting(const NodeInfo *info, const Token *word)
@@ -96,10 +107,10 @@ static bool read_setting(Graph *graph, int index, const Token *name, const Token
     return graph_set(graph, index, setting, seed_pick(seed, name->start, name->length, setting, from, to));
 }
 
-static bool read_input(Graph *graph, int index, int input, const Token *names, const Token *word, ReadError *error)
+static bool read_input(Graph *graph, int index, int input, const Token *word, ReadError *error)
 {
     static const char *const types[] = {"a part", "an object", "an image"};
-    const int from = find_node(names, index, word);
+    const int from = find_node(graph, index, word);
     const NodeInfo *info = node_info(graph->nodes[index].kind);
     const int setting = find_setting(info, word);
     if (from == NO_NODE && setting >= 0 && info->settings[setting].choices != NULL) {
@@ -115,6 +126,9 @@ static bool read_input(Graph *graph, int index, int input, const Token *names, c
     if (input >= info->input_count) {
         return fail(error, word->line, "\"%.*s\" is one node too many for %s", word->length, word->start, info->name);
     }
+    // What comes from outside of its group is a dot there.
+    const int group = graph->nodes[index].group;
+    graph->nodes[index].open[input] = group != NO_NODE && graph_box(graph, from, group) == NO_NODE;
     return graph_connect(graph, from, index, input)
         || fail(error, word->line, "%s needs %s here, but \"%.*s\" is %s", info->name, types[info->inputs[input]],
             word->length, word->start, types[node_info(graph->nodes[from].kind)->output]);
@@ -134,11 +148,11 @@ static Side find_side(const Token *word)
 }
 
 // Attaches the last object of a Combine to an earlier one, so there can't be a loop.
-static bool read_attachment(Graph *graph, int index, int input, const Token *names, const Token *side,
-    const Token *word, ReadError *error)
+static bool read_attachment(Graph *graph, int index, int input, const Token *side, const Token *word,
+    ReadError *error)
 {
     Node *node = &graph->nodes[index];
-    const int other = find_node(names, index, word);
+    const int other = find_node(graph, index, word);
     int to = 0;
     while (to < input && (other == NO_NODE || node->inputs[to] != other)) {
         to++;
@@ -166,7 +180,7 @@ static bool read_name(Graph *graph, int index, const Token *word, ReadError *err
             NODE_NAME_SIZE - 1);
 }
 
-static bool read_node(Graph *graph, Token *names, const Token *name, Reader *reader, uint32_t seed, ReadError *error)
+static bool read_node(Graph *graph, int group, const Token *name, Reader *reader, uint32_t seed, ReadError *error)
 {
     if (name->kind != TOKEN_WORD) {
         return fail(error, name->line, "a line must start with a name");
@@ -179,14 +193,16 @@ static bool read_node(Graph *graph, Token *names, const Token *name, Reader *rea
         return fail(error, name->line, "after the = there must be a kind of node, such as Blade");
     }
     int kind = 0;
-    // The last kind, Group, can't be written in a file yet.
-    while (kind < NODE_GROUP && !is_word(&word, node_info((NodeKind)kind)->name)) {
+    while (kind < NODE_KIND_COUNT && !is_word(&word, node_info((NodeKind)kind)->name)) {
         kind++;
     }
-    if (kind == NODE_GROUP) {
+    if (kind == NODE_KIND_COUNT) {
         return fail(error, name->line, "there is no kind of node called \"%.*s\"", word.length, word.start);
     }
-    if (find_node(names, graph->count, name) != NO_NODE) {
+    if (kind == NODE_OUTPUT && group != NO_NODE) {
+        return fail(error, name->line, "Output can't be inside of a Group, because it shows the picture");
+    }
+    if (find_inside(graph, group, name) != NO_NODE) {
         return fail(error, name->line, "there is already a node called \"%.*s\"", name->length, name->start);
     }
     const int index = graph_add(graph, (NodeKind)kind);
@@ -194,7 +210,7 @@ static bool read_node(Graph *graph, Token *names, const Token *name, Reader *rea
         return fail(error, name->line, "there can't be more than %d nodes", GRAPH_MAX_NODES);
     }
 
-    names[index] = *name;
+    graph->nodes[index].group = group;
     if (!read_name(graph, index, name, error)) {
         return false;
     }
@@ -205,9 +221,9 @@ static bool read_node(Graph *graph, Token *names, const Token *name, Reader *rea
         // A word is a setting if a number or one of its choices follows it. Otherwise it is a node.
         const Token next = token_read(reader);
         const int choice = next.kind == TOKEN_WORD ? find_choice(node_info((NodeKind)kind), &token, &next) : -1;
-        const bool attachable = kind == NODE_COMBINE && inputs > 0 && find_node(names, index, &token) == NO_NODE;
+        const bool attachable = kind == NODE_COMBINE && inputs > 0 && find_node(graph, index, &token) == NO_NODE;
         if (attachable && next.kind == TOKEN_WORD && find_side(&token) != SIDE_NONE) {
-            if (!read_attachment(graph, index, inputs - 1, names, &token, &next, error)) {
+            if (!read_attachment(graph, index, inputs - 1, &token, &next, error)) {
                 return false;
             }
             token = token_read(reader);
@@ -235,7 +251,7 @@ static bool read_node(Graph *graph, Token *names, const Token *name, Reader *rea
                 return false;
             }
         } else {
-            if (!read_input(graph, index, inputs++, names, &token, error)) {
+            if (!read_input(graph, index, inputs++, &token, error)) {
                 return false;
             }
             token = next;
@@ -252,16 +268,42 @@ static bool read_node(Graph *graph, Token *names, const Token *name, Reader *rea
             info->input_count == 1 ? "" : "s", inputs);
 }
 
+// Tells whether this is the word "end" alone in its line, and not a node with that name.
+static bool is_end(const Token *token, Reader ahead)
+{
+    return token->kind == TOKEN_WORD && is_word(token, "end") && token_read(&ahead).kind != TOKEN_EQUALS;
+}
+
 bool graph_read(Graph *graph, const char *text, uint32_t seed, ReadError *error)
 {
     *graph = (Graph){0};
     *error = (ReadError){0};
-    Token names[GRAPH_MAX_NODES];
+    // The innermost group that hasn't ended yet.
+    int group = NO_NODE, first_line[GRAPH_MAX_NODES];
     Reader reader = {text, 1};
     for (Token token = token_read(&reader); token.kind != TOKEN_TEXT_END; token = token_read(&reader)) {
-        if (token.kind != TOKEN_LINE_END && !read_node(graph, names, &token, &reader, seed, error)) {
-            return false;
+        if (token.kind == TOKEN_LINE_END) {
+            continue;
+        }
+        if (is_end(&token, reader)) {
+            if (group == NO_NODE) {
+                return fail(error, token.line, "there is no Group that could end here");
+            }
+            const int result = graph_result(graph, group);
+            if (result == NO_NODE) {
+                return fail(error, token.line, "there is nothing inside of %s", graph->nodes[group].name);
+            }
+            graph->nodes[group].result = result;
+            group = graph->nodes[group].group;
+        } else {
+            const int index = graph->count;
+            if (!read_node(graph, group, &token, &reader, seed, error)) {
+                return false;
+            }
+            first_line[index] = token.line;
+            group = graph->nodes[index].kind == NODE_GROUP ? index : group;
         }
     }
-    return true;
+    return group == NO_NODE
+        || fail(error, first_line[group], "%s needs an \"end\" after its last node", graph->nodes[group].name);
 }
