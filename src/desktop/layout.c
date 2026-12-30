@@ -16,9 +16,12 @@ int setting_count(const Node *node)
     if (kind == NODE_COLORIZE && node->settings[0] < node_info(kind)->settings[0].max) {
         return 1;
     }
-    // Only a round surface and a bevel have a size. The first choice keeps the surface.
+    // Flat and ridge have no size, and only a custom surface has heights. Choice 0 has nothing.
     if (kind == NODE_MATERIAL && node->settings[1] <= SURFACE_RIDGE + 1) {
         return 2;
+    }
+    if (kind == NODE_MATERIAL && node->settings[1] <= SURFACE_BEVEL + 1) {
+        return 3;
     }
     int count = 0;
     while (count < NODE_MAX_SETTINGS && node_info(kind)->settings[count].name != NULL) {

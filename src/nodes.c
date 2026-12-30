@@ -383,6 +383,21 @@ static bool run_taper(const double *settings, const Value *const *inputs, Value 
     return true;
 }
 
+// How far the middle of a layer is from its edge.
+static double find_depth(const Part *layer)
+{
+    enum { STEPS = 32 };
+    const Box box = box_around(layer, 1);
+    double depth = 0;
+    for (int i = 0; i < (STEPS + 1) * (STEPS + 1); i++) {
+        const double across = (double)(i % (STEPS + 1)) / STEPS, down = (double)(i / (STEPS + 1)) / STEPS;
+        const Point point = {box.left + (box.right - box.left) * across, box.top + (box.bottom - box.top) * down};
+        // A ridge is as high as its distance from the edge.
+        depth = fmax(depth, surface_height((Surface){SURFACE_RIDGE, 0}, &layer->shape, point));
+    }
+    return depth;
+}
+
 static bool run_material(const double *settings, const Value *const *inputs, Value *output)
 {
     Object *object = &output->object;
@@ -397,7 +412,13 @@ static bool run_material(const double *settings, const Value *const *inputs, Val
             memset(object->layers[i].own, 0, sizeof(object->layers[i].own));
         }
         if (surface >= 0) {
-            object->layers[i].surface = (Surface){(SurfaceKind)surface, settings[2]};
+            Surface *own = &object->layers[i].surface;
+            *own = (Surface){(SurfaceKind)surface, settings[2]};
+            for (int j = 0; surface == SURFACE_OWN && j < SURFACE_POINTS; j++) {
+                own->heights[j] = settings[3 + j] / 100;
+            }
+            // Otherwise a small shape would never reach the end of the curve.
+            own->size = surface == SURFACE_OWN ? fmin(own->size, find_depth(&object->layers[i])) : own->size;
         }
     }
     return true;
