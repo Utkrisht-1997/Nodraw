@@ -90,6 +90,7 @@ typedef struct {
     Attachment attached[NODE_MAX_INPUTS]; // Only used by Combine.
     int group;                            // The Group node that it is inside of, or NO_NODE.
     int result;                           // For a Group: the node inside that gives its result, or NO_NODE.
+    int original;                         // For a Group: what it was copied from, in the graph of originals.
     bool open[NODE_MAX_INPUTS];           // For Combine: stays a dot of its Group without a line too.
     char name[NODE_NAME_SIZE];            // No other node in the graph has the same.
 } Node;
@@ -149,6 +150,11 @@ int graph_result(const Graph *graph, int index);
 // Gives a Group the result of this node inside of it. If that would connect nodes in a circle, it
 // changes nothing, returns false, and reason says why.
 bool graph_use_result(Graph *graph, int index, char *reason, size_t size);
+
+// Copies a node with everything inside of it, in the same order, to the end of another graph.
+// Lines from outside are left out. With new names, a copy gets a number if its name is taken.
+// Returns the copy, or NO_NODE if there is no room.
+int graph_copy(Graph *to, const Graph *from, int index, bool new_names);
 
 // Removes a node. What was connected to its first input takes its place, if that
 // fits. What is inside a Group comes out of it. All later nodes move down by one, so their index changes.

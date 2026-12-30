@@ -44,6 +44,13 @@ static ImVec2 on_screen(const Editor *editor, Point place, float u)
     };
 }
 
+// Every node the user has made, as it was then, to add it again. They stay here because a graph
+// is too big for the stack on Windows.
+static struct {
+    Graph graph;
+    Point places[GRAPH_MAX_NODES];
+} originals;
+
 static ImVec2 box_corner(const Editor *editor, int index, float u)
 {
     return on_screen(editor, editor->places[index], u);
@@ -312,6 +319,34 @@ static void start_rename(Editor *editor, const Graph *graph, int index)
     SDL_strlcpy(editor->typed, graph->nodes[index].name, sizeof(editor->typed));
 }
 
+// Copies a node with its contents and their places. Returns the copy, or NO_NODE if there is no room.
+static int copy_node(Graph *to, Point *to_places, const Graph *from, const Point *places, int index, bool new_names)
+{
+    bool marked[GRAPH_MAX_NODES] = {false};
+    marked[index] = true;
+    int next = to->count;
+    const int copy = graph_copy(to, from, index, new_names);
+    for (int i = 0; copy != NO_NODE && i < from->count; i++) {
+        if (graph_is_marked(from, i, marked)) {
+            to_places[next++] = places[i];
+        }
+    }
+    return copy;
+}
+
+// As long as a single box was made from an original, both have the same name.
+static void rename_original(const Graph *graph, int index)
+{
+    const int original = graph->nodes[index].original;
+    int count = 0;
+    for (int i = 0; i < graph->count; i++) {
+        count += graph->nodes[i].original == original;
+    }
+    if (original != NO_NODE && count == 1) {
+        SDL_strlcpy(originals.graph.nodes[original].name, graph->nodes[index].name, NODE_NAME_SIZE);
+    }
+}
+
 // Shows a text field instead of the name. Enter or a click elsewhere takes the new name, and
 // Escape keeps the old one.
 static void show_rename(Editor *editor, Graph *graph, ImVec2 corner, float u)
@@ -336,6 +371,7 @@ static void show_rename(Editor *editor, Graph *graph, ImVec2 corner, float u)
         editor->message = taken ? "Another node already has this name."
                                 : "A name needs a letter first, and then letters, digits or spaces.";
     }
+    rename_original(graph, editor->renamed);
     editor->renamed = NO_NODE;
 }
 
@@ -711,6 +747,7 @@ void editor_arrange(Editor *editor, const Graph *graph)
 {
     layout_nodes(graph, editor->places);
     editor->inside = NO_NODE;
+    originals.graph.count = 0;
     editor->fitted = true;
     editor->panning = false;
     editor->dragged = NO_NODE;
@@ -753,6 +790,10 @@ static bool group_chosen(Editor *editor, Graph *graph)
         }
     }
     editor->places[group] = (Point){sum.x / count, sum.y / count};
+    graph->nodes[group].original = copy_node(&originals.graph, originals.places, graph, editor->places, group, false);
+    if (graph->nodes[group].original == NO_NODE) {
+        editor->message = "The menu has no room for it, so you can't add it again.";
+    }
     editor->front = group;
     select_only(editor, group);
     start_rename(editor, graph, group);
@@ -844,6 +885,34 @@ static const struct {
     NodeKind last;
 } groups[] = {{"Shapes", NODE_POLYGON}, {"Sword parts", NODE_ASSEMBLE}, {"Place", NODE_TAPER}, {"Look", NODE_OUTLINE}};
 
+// Lists the nodes the user has made. Returns the new copy of one, or NO_NODE.
+static int show_originals(Editor *editor, Graph *graph)
+{
+    const Graph *from = &originals.graph;
+    int added = NO_NODE;
+    if (from->count == 0 || !ImGui_BeginMenu("My nodes")) {
+        return NO_NODE;
+    }
+    for (int i = 0; i < from->count; i++) {
+        ImGui_PushIDInt(i);
+        const int first = graph->count;
+        if (from->nodes[i].group == NO_NODE && ImGui_MenuItem(from->nodes[i].name)) {
+            added = copy_node(graph, editor->places, from, originals.places, i, true);
+            editor->message = added == NO_NODE ? "There is no room for so many nodes." : "";
+        }
+        if (added != NO_NODE && first < graph->count) {
+            graph->nodes[added].original = i;
+            for (int j = first; j < graph->count; j++) {
+                editor->places[j] = point_move(editor->places[j], editor->menu.x - originals.places[i].x,
+                    editor->menu.y - originals.places[i].y);
+            }
+        }
+        ImGui_PopID();
+    }
+    ImGui_EndMenu();
+    return added;
+}
+
 // A right click on the background opens a menu with all nodes. Returns true if the user
 // has added one.
 static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
@@ -869,10 +938,12 @@ static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
             ImGui_EndMenu();
         }
     }
+    const int made = show_originals(editor, graph);
     ImGui_EndPopup();
-    if (added == NO_NODE) {
+    if (added == NO_NODE && made == NO_NODE) {
         return false;
     }
+    added = added == NO_NODE ? made : added;
     graph->nodes[added].group = editor->inside;
     editor->places[added] = editor->menu;
     editor->front = added;

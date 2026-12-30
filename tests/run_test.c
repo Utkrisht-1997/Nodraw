@@ -593,6 +593,46 @@ static void check_result(void)
     check(graph_result(&graph, inner - 3) == loop - 3, "without that, it is what is left");
 }
 
+// Square 0 is outside. Square 1 and Material 2 are in a group, and Combine 3 uses both.
+static void check_copy(void)
+{
+    static Graph graph, copies;
+    add_square(&graph, 9);
+    const int square = add_square(&graph, 5), gold = graph_add(&graph, NODE_MATERIAL);
+    const int combine = graph_add(&graph, NODE_COMBINE), output = graph_add(&graph, NODE_OUTPUT);
+    graph_connect(&graph, square, gold, 0);
+    graph_connect(&graph, gold, combine, 0);
+    graph_connect(&graph, 0, combine, 1);
+    char reason[160];
+    bool chosen[GRAPH_MAX_NODES] = {[1] = true, [2] = true};
+    const int inner = graph_group(&graph, chosen, reason, sizeof(reason));
+    const int outer = graph_group(&graph, (bool[GRAPH_MAX_NODES]){[3] = true, [5] = true}, reason, sizeof(reason));
+    graph_rename(&graph, outer, "Pair");
+
+    const int kept = graph_copy(&copies, &graph, outer, false);
+    check(kept == 4 && copies.count == 5 && copies.nodes[0].group == 3 && copies.nodes[3].group == kept
+            && copies.nodes[kept].result == 2 && copies.nodes[2].inputs[0] == 1 && copies.nodes[2].inputs[1] == NO_NODE,
+        "a copy has everything inside, but no line from outside");
+    int node, input;
+    check(graph_group_dot(&copies, kept, 0, &node, &input) && node == 2 && input == 1, "where that line was is a dot");
+
+    const int again = graph_copy(&graph, &copies, kept, true);
+    check(strcmp(graph.nodes[again].name, "Pair 2") == 0
+            && strcmp(graph.nodes[graph_copy(&graph, &copies, kept, true)].name, "Pair 3") == 0,
+        "every copy gets its own name");
+    graph_rename(&copies, kept, "Pair 2");
+    check(strcmp(graph.nodes[graph_copy(&graph, &copies, kept, true)].name, "Pair 4") == 0, "and no second number");
+    graph_connect(&graph, 0, graph_result(&graph, again), 1);
+    Image first = picture_of(&graph, combine, output), second = picture_of(&graph, graph_result(&graph, again), output);
+    check(same_image(&first, &second), "the copy makes the same picture");
+    image_free(&first);
+    image_free(&second);
+
+    graph.count = GRAPH_MAX_NODES - 4;
+    check(graph_copy(&graph, &copies, kept, true) == NO_NODE && graph.count == GRAPH_MAX_NODES - 4 && inner == 5,
+        "without room for all of it, nothing is copied");
+}
+
 static void check_combine_eyes(void)
 {
     Graph graph = {0};
@@ -746,6 +786,7 @@ int main(void)
     check_cut_edges();
     check_groups();
     check_result();
+    check_copy();
     check_combine_eyes();
     check_layer_node();
     check_layers();
