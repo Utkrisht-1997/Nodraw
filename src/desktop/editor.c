@@ -65,11 +65,35 @@ static int count_dots(const Graph *graph, int box)
     return count;
 }
 
+// How many settings of a node can be shown on the box around it. The curve can't.
+static int count_showable(const Node *node)
+{
+    const int count = setting_count(node);
+    return node->kind == NODE_MATERIAL ? SDL_min(count, FIRST_HEIGHT) : count;
+}
+
+// Finds a setting that a group shows. Returns false if it shows fewer.
+static bool find_shown(const Graph *graph, int box, int number, int *node, int *setting)
+{
+    for (int i = 0; i < graph->count * NODE_MAX_SETTINGS; i++) {
+        *node = i / NODE_MAX_SETTINGS;
+        *setting = i % NODE_MAX_SETTINGS;
+        const Node *owner = &graph->nodes[*node];
+        if (owner->group == box && *setting < count_showable(owner) && owner->shown[*setting] && number-- == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static double find_height(const Graph *graph, int box)
 {
     const Node *node = &graph->nodes[box];
     // A group without dots still needs a body to double-click on.
-    const int rows = SDL_max(count_dots(graph, box), node->kind == NODE_GROUP ? 1 : 0);
+    int rows = SDL_max(count_dots(graph, box), node->kind == NODE_GROUP ? 1 : 0), inner, setting;
+    for (int i = 0; find_shown(graph, box, i, &inner, &setting); i++) {
+        rows++;
+    }
     return box_height(node) + (rows - dot_count(node)) * ROW_HEIGHT;
 }
 
@@ -441,7 +465,19 @@ static bool show_box_settings(Editor *editor, Graph *graph, int index, ImVec2 co
             break;
         }
         ImGui_SetNextItemWidth((BOX_WIDTH - 18) * u);
-        changed = show_setting(graph, index, i) || changed;
+        changed = show_setting(graph, index, i, false) || changed;
+    }
+    const int first = SDL_max(count_dots(graph, index), 1);
+    int inner, setting;
+    for (int i = 0; kind == NODE_GROUP && find_shown(graph, index, i, &inner, &setting); i++) {
+        const Node before = graph->nodes[inner];
+        ImGui_SetCursorScreenPos(
+            (ImVec2){corner.x + 9 * u, corner.y + (TITLE_HEIGHT + 7 + (first + i) * ROW_HEIGHT) * u});
+        ImGui_SetNextItemWidth((BOX_WIDTH - 18) * u);
+        if (show_setting(graph, inner, setting, true)) {
+            graph_changed(graph, &originals.graph, editor->inside, inner, &before, editor->modifies);
+            changed = true;
+        }
     }
     io->MousePos = mouse;
     ImGui_PopStyleColor();
@@ -908,6 +944,25 @@ static bool delete_chosen(Editor *editor, Graph *graph, bool contents)
     return true;
 }
 
+// Lets the user choose which settings of a node are on the box around it.
+static void show_outside_menu(Graph *graph, int index)
+{
+    const Node *node = &graph->nodes[index];
+    if (count_showable(node) == 0 || !ImGui_BeginMenu("Show outside")) {
+        return;
+    }
+    // The normal color of a checkbox is too dark here.
+    ImGui_PushStyleColor(ImGuiCol_FrameBg, RGB(58, 74, 110));
+    for (int i = 0; i < count_showable(node); i++) {
+        bool shown = node->shown[i];
+        if (ImGui_Checkbox(node_info(node->kind)->settings[i].name, &shown)) {
+            graph_show_setting(graph, &originals.graph, index, i, shown);
+        }
+    }
+    ImGui_PopStyleColor();
+    ImGui_EndMenu();
+}
+
 // Renames, groups or deletes the selected nodes with a key or the menu of a right click.
 // Returns true if the graph changed.
 static bool change_node(Editor *editor, Graph *graph, Point mouse)
@@ -949,6 +1004,9 @@ static bool change_node(Editor *editor, Graph *graph, Point mouse)
                 line_changed(editor, graph, editor->inside, GRAPH_RESULT);
                 changed = true;
             }
+        }
+        if (editor->inside != NO_NODE && editor->selected != NO_NODE) {
+            show_outside_menu(graph, editor->selected);
         }
         apart = is_group && ImGui_MenuItem("Take apart");
         chosen = ImGui_MenuItemEx("Delete", "Del", false, true) || pressed;
@@ -1212,12 +1270,14 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
             // A slider keeps the mouse until it is let go, and an open list reaches out of its box.
             const bool usable = ImGui_IsAnyItemActive() || ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup)
                 || (index == top && editor->source == NO_NODE && editor->dragged == NO_NODE && !editor->framing);
-            // Of a group, only the eye of its result can change here.
+            // Of a group, this is about the eye of its result.
             const int shown = graph_result(graph, index);
             const Node before = graph->nodes[shown == NO_NODE ? index : shown];
             if (show_box_settings(editor, graph, index, box_corner(editor, index, u), u, usable)) {
                 changed = true;
-                graph_changed(graph, &originals.graph, editor->inside, shown, &before, editor->modifies);
+                if (shown != NO_NODE) {
+                    graph_changed(graph, &originals.graph, editor->inside, shown, &before, editor->modifies);
+                }
             }
         }
     }

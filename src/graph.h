@@ -92,6 +92,7 @@ typedef struct {
     int result;                           // For a Group: the node inside that gives its result, or NO_NODE.
     int original;                         // What it was copied from, in the graph of originals, or NO_NODE.
     bool own[NODE_MAX_SETTINGS + 1];      // This setting differs from the original. The last one is the eye.
+    bool shown[NODE_MAX_SETTINGS];        // The Group around it shows this setting too.
     bool open[NODE_MAX_INPUTS];           // For Combine: stays a dot of its Group without a line too.
     char name[NODE_NAME_SIZE];            // No other node in the graph has the same.
 } Node;
@@ -205,6 +206,9 @@ void graph_remove(Graph *graph, int index);
 // original marks nothing.
 void graph_mark_copies(const Graph *graph, const Graph *originals, int box, int node, bool in_graph[GRAPH_MAX_NODES],
     bool in_originals[GRAPH_MAX_NODES]);
+
+// Shows a setting of a node on the box around it, or hides it there. All copies of the box do the same.
+void graph_show_setting(Graph *graph, Graph *originals, int node, int setting, bool shown);
 
 // Removes a node from the originals like graph_remove. Everything still knows its original after that.
 void graph_remove_original(Graph *graph, Graph *originals, int index);

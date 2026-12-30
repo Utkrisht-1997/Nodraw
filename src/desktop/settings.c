@@ -90,7 +90,7 @@ static bool show_slider(const SettingInfo *info, double end, double *value)
     const double high = end > 0 ? end : info->max;
     const double low = SDL_max(info->min, -high);
     // Settings from 0 to 1 need decimals. The others are pixels or degrees.
-    char format[64];
+    char format[96];
     const char *number_format = info->percent ? "%.0f%%" : info->max <= 1 ? "%.2f" : "%.0f";
     SDL_snprintf(format, sizeof(format), "%s  %s", info->name, number_format);
     float number = (float)*value;
@@ -100,10 +100,16 @@ static bool show_slider(const SettingInfo *info, double end, double *value)
     return changed;
 }
 
-bool show_setting(Graph *graph, int index, int setting)
+bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
 {
     const NodeKind kind = graph->nodes[index].kind;
-    const SettingInfo *info = &node_info(kind)->settings[setting];
+    SettingInfo named = node_info(kind)->settings[setting];
+    const SettingInfo *info = &named;
+    char name[2 * NODE_NAME_SIZE];
+    if (elsewhere) {
+        SDL_snprintf(name, sizeof(name), "%s %s", graph->nodes[index].name, info->name);
+        named.name = name;
+    }
     const double *settings = graph->nodes[index].settings;
     double value = settings[setting];
     // The colors of Colorize come after its palette.

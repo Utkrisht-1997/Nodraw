@@ -801,6 +801,17 @@ void graph_mark_copies(const Graph *graph, const Graph *originals, int box, int 
     }
 }
 
+void graph_show_setting(Graph *graph, Graph *originals, int node, int setting, bool shown)
+{
+    bool in_graph[GRAPH_MAX_NODES] = {false}, in_originals[GRAPH_MAX_NODES] = {false};
+    graph_mark_copies(graph, originals, graph->nodes[node].group, node, in_graph, in_originals);
+    in_graph[node] = true;
+    for (int i = 0; i < GRAPH_MAX_NODES; i++) {
+        graph->nodes[i].shown[setting] = in_graph[i] ? shown : graph->nodes[i].shown[setting];
+        originals->nodes[i].shown[setting] = in_originals[i] ? shown : originals->nodes[i].shown[setting];
+    }
+}
+
 void graph_remove_original(Graph *graph, Graph *originals, int index)
 {
     const int next = originals->nodes[index].original;
