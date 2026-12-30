@@ -2,6 +2,7 @@
 #include "editor.h"
 #include "run.h"
 #include "settings.h"
+#include "surface.h"
 
 #include <SDL3/SDL.h>
 #include <dcimgui.h>
@@ -290,6 +291,11 @@ static bool show_box_settings(Editor *editor, Graph *graph, int index, ImVec2 co
     for (int i = 0; i < setting_count(&graph->nodes[index]); i++) {
         const int row = dot_count(&graph->nodes[index]) + i;
         ImGui_SetCursorScreenPos((ImVec2){corner.x + 9 * u, corner.y + (TITLE_HEIGHT + 7 + row * ROW_HEIGHT) * u});
+        if (kind == NODE_MATERIAL && i == FIRST_HEIGHT) {
+            // The curve takes the place of all the heights.
+            changed = show_curve(graph, index, (BOX_WIDTH - 18) * u, (SURFACE_POINTS * ROW_HEIGHT - 4) * u) || changed;
+            break;
+        }
         ImGui_SetNextItemWidth((BOX_WIDTH - 18) * u);
         changed = show_setting(graph, index, i) || changed;
     }
