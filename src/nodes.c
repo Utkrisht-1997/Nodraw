@@ -133,6 +133,18 @@ static bool run_assemble(const double *settings, const Value *const *inputs, Val
     return true;
 }
 
+static bool run_move(const double *settings, const Value *const *inputs, Value *output)
+{
+    Object *object = &output->object;
+    if (!object_create(object, inputs[0]->object.layers, inputs[0]->object.count)) {
+        return false;
+    }
+    for (int i = 0; i < object->count; i++) {
+        object->layers[i].shape = shape_move(object->layers[i].shape, settings[0], settings[1]);
+    }
+    return true;
+}
+
 static bool run_rotate(const double *settings, const Value *const *inputs, Value *output)
 {
     Object *object = &output->object;
@@ -254,6 +266,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_HANDLE] = run_handle,
     [NODE_POMMEL] = run_pommel,
     [NODE_ASSEMBLE] = run_assemble,
+    [NODE_MOVE] = run_move,
     [NODE_ROTATE] = run_rotate,
     [NODE_MATERIAL] = run_material,
     [NODE_OWN_COLOR] = run_own_color,

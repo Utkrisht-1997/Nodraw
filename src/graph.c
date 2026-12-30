@@ -21,6 +21,7 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_HANDLE] = {"Handle", VALUE_PART, 0, {0}, {{"Length", 8, 1, 256}, {"Width", 3, 1, 64}}},
     [NODE_POMMEL] = {"Pommel", VALUE_PART, 0, {0}, {{"Size", 5, 1, 64}}},
     [NODE_ASSEMBLE] = {"Assemble", VALUE_OBJECT, 4, {VALUE_PART, VALUE_PART, VALUE_PART, VALUE_PART}},
+    [NODE_MOVE] = {"Move", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Right", 0, -256, 256}, {"Down", 0, -256, 256}}},
     [NODE_ROTATE] = {"Rotate", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Degrees", 45, -360, 360}}},
     [NODE_MATERIAL] = {"Material", VALUE_OBJECT, 1, {VALUE_OBJECT},
         {{"Material", 2, 0, 8, materials}, {"Surface", 0, 0, 4, surfaces}, {"Size", 4, 1, 32}}},
