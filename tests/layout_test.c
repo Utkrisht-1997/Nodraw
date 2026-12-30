@@ -34,6 +34,24 @@ static void check_dots(void)
     check(dot_count(node) == 2, "free dots at the end go away again");
 }
 
+static void check_settings(void)
+{
+    Graph graph = {0};
+    const int colorize = graph_add(&graph, NODE_LAYER_PALETTE), material = graph_add(&graph, NODE_MATERIAL);
+    const Node *colors = &graph.nodes[colorize], *look = &graph.nodes[material];
+    const double height = box_height(colors);
+    bool right = setting_count(colors) == 1 && graph_set(&graph, colorize, 0, 0) && setting_count(colors) == 1;
+    check(right && graph_set(&graph, colorize, 0, 2) && setting_count(colors) == 5
+            && box_height(colors) == height + 4 * ROW_HEIGHT,
+        "Colorize only has colors with Custom");
+    static const int counts[] = {2, 2, 2, 3, 3};
+    for (int surface = 0; surface < 5; surface++) {
+        right = right && graph_set(&graph, material, 1, surface) && setting_count(look) == counts[surface];
+    }
+    check(right && setting_count(&graph.nodes[graph_add(&graph, NODE_BLADE)]) == 4,
+        "Material only has a size for a round surface and a bevel");
+}
+
 int main(void)
 {
     const char *sword =
@@ -67,6 +85,7 @@ int main(void)
         "columns have their middle at the same height");
 
     check_dots();
+    check_settings();
 
     graph.count = 0;
     layout_nodes(&graph, places);

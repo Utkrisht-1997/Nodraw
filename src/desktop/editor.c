@@ -289,7 +289,7 @@ static bool show_box_settings(Editor *editor, Graph *graph, int index, ImVec2 co
         changed = show_objects(editor, graph, index, corner, u) || changed;
     }
     ImGui_PopID();
-    for (int i = 0; i < setting_count(kind); i++) {
+    for (int i = 0; i < setting_count(&graph->nodes[index]); i++) {
         const int row = dot_count(&graph->nodes[index]) + i;
         ImGui_SetCursorScreenPos((ImVec2){corner.x + 9 * u, corner.y + (TITLE_HEIGHT + 7 + row * ROW_HEIGHT) * u});
         ImGui_SetNextItemWidth((BOX_WIDTH - 18) * u);
