@@ -228,6 +228,41 @@ static bool show_objects(Editor *editor, Graph *graph, int index, ImVec2 corner,
     return changed;
 }
 
+static void start_rename(Editor *editor, const Graph *graph, int index)
+{
+    editor->renamed = index;
+    editor->rename_starts = true;
+    editor->dragged = NO_NODE;
+    SDL_strlcpy(editor->typed, graph->nodes[index].name, sizeof(editor->typed));
+}
+
+// Shows a text field instead of the name. Enter or a click elsewhere takes the new name, and
+// Escape keeps the old one.
+static void show_rename(Editor *editor, Graph *graph, ImVec2 corner, float u)
+{
+    ImGui_SetCursorScreenPos((ImVec2){corner.x + 6 * u, corner.y + 4 * u});
+    ImGui_SetNextItemWidth((EYE_LEFT - 18) * u);
+    if (editor->rename_starts) {
+        ImGui_SetKeyboardFocusHere();
+    }
+    ImGui_InputText("##name", editor->typed, sizeof(editor->typed), ImGuiInputTextFlags_AutoSelectAll);
+    if (editor->rename_starts || !ImGui_IsItemDeactivated()) {
+        editor->rename_starts = false;
+        return;
+    }
+    for (size_t end = SDL_strlen(editor->typed); end > 0 && editor->typed[end - 1] == ' '; end--) {
+        editor->typed[end - 1] = '\0';
+    }
+    if (!graph_rename(graph, editor->renamed, editor->typed)) {
+        // Alone in a graph, only a wrong name is refused.
+        Graph alone = {0};
+        const bool taken = graph_rename(&alone, graph_add(&alone, NODE_OUTPUT), editor->typed);
+        editor->message = taken ? "Another node already has this name."
+                                : "A name needs a letter first, and then letters, digits or spaces.";
+    }
+    editor->renamed = NO_NODE;
+}
+
 // Shows the eye and the settings of a node in its box. Returns true if one changed.
 static bool show_box_settings(Editor *editor, Graph *graph, int index, ImVec2 corner, float u, bool usable)
 {
@@ -245,6 +280,9 @@ static bool show_box_settings(Editor *editor, Graph *graph, int index, ImVec2 co
         io->MousePos = (ImVec2){-SDL_MAX_SINT16, -SDL_MAX_SINT16};
     }
     ImGui_PushIDInt(index);
+    if (editor->renamed == index) {
+        show_rename(editor, graph, corner, u);
+    }
     const ImVec2 eye = {corner.x + EYE_LEFT * u, corner.y + TITLE_HEIGHT * u / 2};
     bool changed = node_info(kind)->output != VALUE_PALETTE && show_eye(&graph->nodes[index].hidden, eye, u);
     if (kind == NODE_COMBINE) {
@@ -495,6 +533,9 @@ static int handle_mouse(Editor *editor, const Graph *graph, ImVec2 mouse)
     if (hovered && ImGui_IsMouseClicked(ImGuiMouseButton_Middle)) {
         editor->panning = true;
         editor->grip = point;
+    } else if (node != NO_NODE && ImGui_IsMouseDoubleClicked(ImGuiMouseButton_Left)
+        && point.y < editor->places[node].y + TITLE_HEIGHT) {
+        start_rename(editor, graph, node);
     } else if (node != NO_NODE && ImGui_IsMouseClicked(ImGuiMouseButton_Left)) {
         editor->fitted = false;
         editor->dragged = editor->front = node;
@@ -513,6 +554,7 @@ void editor_arrange(Editor *editor, const Graph *graph)
     editor->dragged = NO_NODE;
     editor->front = NO_NODE;
     editor->selected = NO_NODE;
+    editor->renamed = NO_NODE;
     editor->source = NO_NODE;
     editor->target = NO_NODE;
     editor->message = "";
@@ -531,9 +573,9 @@ static bool begin_menu(const char *name)
     return true;
 }
 
-// Deletes the selected node with the Delete key or the menu of a right click.
+// Renames or deletes the selected node with a key or the menu of a right click.
 // Returns true if it is gone.
-static bool delete_node(Editor *editor, Graph *graph, Point mouse)
+static bool change_node(Editor *editor, Graph *graph, Point mouse)
 {
     const bool busy = editor->source != NO_NODE || editor->dragged != NO_NODE;
     if (ImGui_IsWindowHovered(0) && ImGui_IsMouseClicked(ImGuiMouseButton_Right) && !busy) {
@@ -546,7 +588,14 @@ static bool delete_node(Editor *editor, Graph *graph, Point mouse)
     const bool pressed = ImGui_IsKeyPressed(ImGuiKey_Delete);
     bool chosen = pressed && !busy && !ImGui_GetIO()->WantTextInput
         && !ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup);
+    if (ImGui_IsKeyPressed(ImGuiKey_F2) && editor->selected != NO_NODE && !busy && !ImGui_GetIO()->WantTextInput
+        && !ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup)) {
+        start_rename(editor, graph, editor->selected);
+    }
     if (begin_menu("Node")) {
+        if (ImGui_MenuItemEx("Rename", "F2", false, true)) {
+            start_rename(editor, graph, editor->selected);
+        }
         chosen = ImGui_MenuItemEx("Delete", "Del", false, true) || pressed;
         if (chosen) {
             ImGui_CloseCurrentPopup();
@@ -696,7 +745,7 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
     const ImVec2 inside = {SDL_clamp(mouse.x, 0, width) / normal, SDL_clamp(mouse.y, 0, height) / normal};
     bool changed = editor->dragged == NO_NODE && connect_nodes(editor, graph, under_mouse(editor, inside));
     int highlighted = editor->source == NO_NODE ? handle_mouse(editor, graph, inside) : NO_NODE;
-    if (delete_node(editor, graph, under_mouse(editor, inside))) {
+    if (change_node(editor, graph, under_mouse(editor, inside))) {
         highlighted = NO_NODE;
         changed = true;
     }
@@ -731,7 +780,7 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
     }
     show_message(list, editor, graph, (ImVec2){12 * normal, height - 54 * normal}, u);
     ImDrawList_AddText(list, (ImVec2){12 * normal, height - 28 * normal}, RGB(120, 120, 135),
-        "Right-click: add or delete    Wheel: zoom    Hold the wheel and drag: move    Double-click: show all");
+        "Right-click: add, rename or delete    Wheel: zoom    Hold the wheel and drag: move    Double-click: show all");
     ImGui_End();
     return changed;
 }
