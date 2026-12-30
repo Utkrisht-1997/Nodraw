@@ -230,6 +230,33 @@ static void check_move(const Value *object)
     check(same, "Move keeps every pixel");
 }
 
+// The shades differ, because the light stays where it is.
+static void check_mirror(const Value *object)
+{
+    const Node shade = {NODE_SHADE, .settings = {64}};
+    Value before = {0};
+    bool same = node_run(&shade, (const Value *[NODE_MAX_INPUTS]){object}, &before);
+    for (int direction = 0; direction < 2; direction++) {
+        const Node mirror = {NODE_MIRROR, .settings = {direction}};
+        Value mirrored = {0}, after = {0};
+        same = same && node_run(&mirror, (const Value *[NODE_MAX_INPUTS]){object}, &mirrored)
+            && node_run(&shade, (const Value *[NODE_MAX_INPUTS]){&mirrored}, &after);
+        int filled = 0;
+        for (int i = 0; same && i < 64 * 64; i++) {
+            const int x = i % 64, y = i / 64;
+            const ShadedPixel a = before.shaded.pixels[i];
+            const ShadedPixel b = after.shaded.pixels[direction == 0 ? y * 64 + 63 - x : (63 - y) * 64 + x];
+            same = a.filled == b.filled && a.material == b.material;
+            filled += a.filled;
+        }
+        same = same && filled > 0;
+        value_free(NODE_MIRROR, &mirrored);
+        value_free(NODE_SHADE, &after);
+    }
+    value_free(NODE_SHADE, &before);
+    check(same, "Mirror puts every pixel on the other side");
+}
+
 // A scaled shape must be the same as one that had this size from the start.
 static void check_scale(void)
 {
@@ -338,6 +365,7 @@ int main(void)
 
     check_move(&assembled);
     check_move(&turned);
+    check_mirror(&turned);
     check_scale();
     check_dot();
     check_many_layers();
