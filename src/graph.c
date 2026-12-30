@@ -4,6 +4,7 @@
 #include <stdio.h>
 
 static const char *const palettes[] = {"Classic", "Fire", NULL};
+static const char *const ends[] = {"Top", "Bottom", "Left", "Right", NULL};
 static const char *const directions[] = {"Left and right", "Up and down", NULL};
 
 // After the first choice, these have the same order as Material and SurfaceKind.
@@ -28,6 +29,9 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
         {{"Size", 100, 10, 1000, NULL, false, true}, {"Width", 100, 10, 1000, NULL, false, true},
             {"Height", 100, 10, 1000, NULL, false, true}}},
     [NODE_MIRROR] = {"Mirror", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Direction", 0, 0, 1, directions}}},
+    [NODE_TAPER] = {"Taper", VALUE_OBJECT, 1, {VALUE_OBJECT},
+        {{"Amount", 50, 0, 100, NULL, false, true}, {"Length", 100, 1, 100, NULL, false, true},
+            {"Narrow end", 0, 0, 3, ends}}},
     [NODE_MATERIAL] = {"Material", VALUE_OBJECT, 1, {VALUE_OBJECT},
         {{"Material", 2, 0, 8, materials}, {"Surface", 0, 0, 4, surfaces}, {"Size", 4, 1, 32}}},
     [NODE_OWN_COLOR] = {"Color", VALUE_OBJECT, 1, {VALUE_OBJECT},

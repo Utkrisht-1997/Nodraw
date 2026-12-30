@@ -257,6 +257,44 @@ static void check_mirror(const Value *object)
     check(same, "Mirror puts every pixel on the other side");
 }
 
+// Both sides of a rectangle must get narrower in the same way, until nothing is left at the end.
+static void check_taper(NodeKind kind, int end)
+{
+    const Node shade = {NODE_SHADE, .settings = {32}};
+    bool even = true, narrower = true;
+    for (int i = 0; i < 20 * 11 * 3; i++) {
+        const int size = i % 20 + 1, amount = i / 20 % 11 * 10, length = i / 220 * 40 + 20;
+        const Node shape = {kind, .settings = {end < 2 ? size : 26, end < 2 ? 26 : size}};
+        const Node taper = {NODE_TAPER, .settings = {amount, length, end}};
+        Value values[3] = {0};
+        const bool ran = node_run(&shape, (const Value *[NODE_MAX_INPUTS]){0}, &values[0])
+            && node_run(&taper, (const Value *[NODE_MAX_INPUTS]){&values[0]}, &values[1])
+            && node_run(&shade, (const Value *[NODE_MAX_INPUTS]){&values[1]}, &values[2]);
+        int counts[32] = {0};
+        for (int j = 0; ran && j < 32 * 32; j++) {
+            // Across goes from side to side, along starts at the narrow end.
+            const int across = j % 32, row = j / 32, along = end % 2 == 0 ? row : 31 - row;
+            const int other = 31 + size % 2 - across;
+            const ShadedPixel *pixels = values[2].shaded.pixels;
+            const bool filled = end < 2 ? pixels[along * 32 + across].filled : pixels[across * 32 + along].filled;
+            const bool opposite = other < 32
+                && (end < 2 ? pixels[along * 32 + other].filled : pixels[other * 32 + along].filled);
+            even = even && filled == opposite;
+            counts[row] += filled;
+        }
+        even = even && ran;
+        narrower = narrower && counts[28] == size && (amount < 100 || length < 100 || counts[3] <= 1)
+            && (amount > 0 || counts[3] == size);
+        value_free(kind, &values[0]);
+        value_free(NODE_TAPER, &values[1]);
+        value_free(NODE_SHADE, &values[2]);
+    }
+    printf("Taper, end %d: ", end);
+    check(even, "even in every size");
+    printf("Taper, end %d: ", end);
+    check(narrower, "only the chosen end gets narrower");
+}
+
 // A scaled shape must be the same as one that had this size from the start.
 static void check_scale(void)
 {
@@ -367,6 +405,9 @@ int main(void)
     check_move(&turned);
     check_mirror(&turned);
     check_scale();
+    for (int end = 0; end < 4; end++) {
+        check_taper(NODE_RECTANGLE, end);
+    }
     check_dot();
     check_many_layers();
     check_materials();
