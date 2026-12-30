@@ -98,7 +98,39 @@ static void show_box(ImDrawList *list, NodeKind kind, ImVec2 corner, float u, Im
     }
 }
 
-// Shows the settings of a node in its box. Returns true if one changed.
+// The eye decides whether the view of all layers shows this node. Returns true if it was clicked.
+static bool show_eye(Graph *graph, int index, ImVec2 corner, float u)
+{
+    Node *node = &graph->nodes[index];
+    if (node_info(node->kind)->output == VALUE_PALETTE) {
+        return false;
+    }
+    const ImVec2 middle = {corner.x + (BOX_WIDTH - 24) * u, corner.y + TITLE_HEIGHT * u / 2};
+    ImGui_SetCursorScreenPos((ImVec2){middle.x - 10 * u, middle.y - 9 * u});
+    ImGui_PushIDInt(index);
+    const bool clicked = ImGui_InvisibleButton("eye", (ImVec2){20 * u, 18 * u}, 0);
+    ImGui_SetItemTooltip("%s", node->hidden ? "Show this in All layers" : "Hide this in All layers");
+    ImGui_PopID();
+    node->hidden = node->hidden != clicked;
+
+    ImDrawList *list = ImGui_GetWindowDrawList();
+    const ImU32 usual = node->hidden ? RGB(130, 140, 165) : RGB(200, 210, 230);
+    const ImU32 color = ImGui_IsItemHovered(0) ? RGB(255, 255, 255) : usual;
+    const ImVec2 left = {middle.x - 7 * u, middle.y}, right = {middle.x + 7 * u, middle.y};
+    ImDrawList_AddBezierQuadratic(list, left, (ImVec2){middle.x, middle.y + 8 * u}, right, color, 1.5f * u, 0, 0);
+    if (!node->hidden) {
+        ImDrawList_AddBezierQuadratic(list, left, (ImVec2){middle.x, middle.y - 8 * u}, right, color, 1.5f * u, 0, 0);
+        ImDrawList_AddCircleFilled(list, middle, 2 * u, color, 0);
+        return clicked;
+    }
+    for (int i = -1; i <= 1; i++) {
+        const ImVec2 lash = {middle.x + 4 * i * u, middle.y + (i == 0 ? 4 : 3) * u};
+        ImDrawList_AddLineEx(list, lash, (ImVec2){lash.x + 1.5f * i * u, lash.y + 3 * u}, color, 1.5f * u, 0);
+    }
+    return clicked;
+}
+
+// Shows the eye and the settings of a node in its box. Returns true if one changed.
 static bool show_box_settings(Graph *graph, int index, ImVec2 corner, float u, bool usable)
 {
     const NodeKind kind = graph->nodes[index].kind;
@@ -114,7 +146,7 @@ static bool show_box_settings(Graph *graph, int index, ImVec2 corner, float u, b
     if (!usable) {
         io->MousePos = (ImVec2){-SDL_MAX_SINT16, -SDL_MAX_SINT16};
     }
-    bool changed = false;
+    bool changed = show_eye(graph, index, corner, u);
     for (int i = 0; i < setting_count(kind); i++) {
         const int row = node_info(kind)->input_count + i;
         ImGui_SetCursorScreenPos((ImVec2){corner.x + 9 * u, corner.y + (TITLE_HEIGHT + 7 + row * ROW_HEIGHT) * u});

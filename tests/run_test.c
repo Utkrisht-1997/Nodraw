@@ -163,6 +163,15 @@ static void check_all_layers(void)
     check(front, "an unconnected shape is in front of the older one");
     image_free(&all);
 
+    graph.nodes[little].hidden = true;
+    check(graph_run_all(&graph, &all) && same_image(&all, &alone), "a hidden shape doesn't show");
+    image_free(&all);
+    graph.nodes[little].hidden = false;
+    graph.nodes[large].hidden = true;
+    check(graph_run_all(&graph, &all) && same_image(&all, &small), "nor does a result that needs a hidden shape");
+    image_free(&all);
+    graph.nodes[large].hidden = false;
+
     // Wider than the usual canvas, so it would be cut off there.
     graph_set(&graph, little, 0, 60);
     const int shade = graph_add(&graph, NODE_SHADE);
@@ -174,6 +183,18 @@ static void check_all_layers(void)
         "an unconnected shape gets the largest canvas");
     image_free(&all);
     image_free(&alone);
+    image_free(&small);
+
+    // Assemble can do without a part, so the others stay.
+    Graph sword = {0};
+    const int assemble = graph_add(&sword, NODE_ASSEMBLE), guard = graph_add(&sword, NODE_GUARD);
+    const int handle = graph_add(&sword, NODE_HANDLE);
+    graph_connect(&sword, handle, assemble, 2);
+    sword.nodes[guard].hidden = true;
+    bool same = graph_run_all(&sword, &small) && count_pixels(&small) > 0;
+    same = graph_connect(&sword, guard, assemble, 1) && graph_run_all(&sword, &all) && same;
+    check(same && same_image(&all, &small), "a sword with a hidden guard shows its other parts");
+    image_free(&all);
     image_free(&small);
 }
 
