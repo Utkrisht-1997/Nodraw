@@ -45,7 +45,7 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
             {"Darkest", -1, -1, 0xFFFFFF, NULL, true}, {"Dark", -1, -1, 0xFFFFFF, NULL, true},
             {"Brightest", -1, -1, 0xFFFFFF, NULL, true}}},
     [NODE_SHADE] = {"Shade", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Light", 0, 0, 8, lights}}},
-    [NODE_OUTLINE] = {"Outline", VALUE_IMAGE, 1, {VALUE_IMAGE}, {{"Color", 0x181425, 0, 0xFFFFFF, NULL, true}}},
+    [NODE_OUTLINE] = {"Outline", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Color", 0x181425, 0, 0xFFFFFF, NULL, true}}},
     [NODE_OUTPUT] = {"Output", VALUE_IMAGE, 1, {VALUE_IMAGE}, {{"Canvas", 32, 8, 256}}},
 };
 

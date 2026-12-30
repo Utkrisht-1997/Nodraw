@@ -317,15 +317,15 @@ static void check_combine_eyes(void)
 static void check_layer_node(void)
 {
     const NodeKind chain[] = {NODE_COMBINE, NODE_ROTATE, NODE_OUTLINE, NODE_OUTPUT};
-    Image images[4] = {0};
+    Image images[5] = {0};
     bool ran = true;
-    for (int place = 0; place < 4; place++) {
+    for (int place = 0; place < 5; place++) {
         Graph graph = {0};
         int last = graph_add(&graph, NODE_POLYGON);
         const int guard = graph_add(&graph, NODE_GUARD);
         for (int i = 0; i < 4; i++) {
             // The last round has no Layer node.
-            if (i == place && place < 3) {
+            if (i == place) {
                 const int layer = graph_add(&graph, NODE_LAYER);
                 ran = ran && graph_connect(&graph, last, layer, 0);
                 last = layer;
@@ -337,7 +337,7 @@ static void check_layer_node(void)
         ran = ran && graph_run(&graph, last, &images[place]) && same_image(&images[0], &images[place]);
     }
     check(ran, "a Layer node doesn't change the picture");
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 5; i++) {
         image_free(&images[i]);
     }
 }
@@ -375,6 +375,55 @@ static void check_layers(void)
     check(graph_layers(&graph, layers, 4) == 0, "a Layer node without a visible shape is left out");
 }
 
+// A small ball in front of a large one. The kinds are the way of the small one to Combine.
+static Image draw_balls(const NodeKind kinds[2], bool line_around_all)
+{
+    Graph graph = {0};
+    int last = graph_add(&graph, NODE_ELLIPSE);
+    const int large = graph_add(&graph, NODE_ELLIPSE), combine = graph_add(&graph, NODE_COMBINE);
+    graph_set(&graph, last, 0, 8);
+    graph_set(&graph, last, 1, 8);
+    for (int i = 0; i < 2; i++) {
+        const int next = graph_add(&graph, kinds[i]);
+        graph_connect(&graph, last, next, 0);
+        last = next;
+    }
+    graph_connect(&graph, large, combine, 0);
+    graph_connect(&graph, last, combine, 1);
+    const int outline = graph_add(&graph, NODE_OUTLINE), output = graph_add(&graph, NODE_OUTPUT);
+    graph_connect(&graph, combine, outline, 0);
+    return picture_of(&graph, line_around_all ? outline : combine, output);
+}
+
+static void check_outline(void)
+{
+    const NodeKind users[] = {NODE_ROTATE, NODE_COLORIZE, NODE_MATERIAL, NODE_SHADE, NODE_LAYER};
+    bool same = true;
+    for (int i = 0; i < 5; i++) {
+        Image before = draw_balls((NodeKind[]){NODE_OUTLINE, users[i]}, true);
+        Image after = draw_balls((NodeKind[]){users[i], NODE_OUTLINE}, true);
+        same = same && same_image(&before, &after);
+        image_free(&before);
+        image_free(&after);
+    }
+    check(same, "other nodes work before and after Outline");
+
+    Image none = draw_balls((NodeKind[]){NODE_LAYER, NODE_LAYER}, false);
+    Image one = draw_balls((NodeKind[]){NODE_LAYER, NODE_OUTLINE}, false);
+    const Color line = image_get(&one, 11, 16);
+    check(line.r == 24 && line.g == 20 && line.b == 37 && count_pixels(&one) == count_pixels(&none),
+        "a line around the small ball lies on the large one");
+    Image all = draw_balls((NodeKind[]){NODE_LAYER, NODE_LAYER}, true);
+    Image twice = draw_balls((NodeKind[]){NODE_LAYER, NODE_OUTLINE}, true);
+    check(count_pixels(&all) > count_pixels(&none) && count_pixels(&all) == count_pixels(&twice)
+            && !same_image(&all, &twice),
+        "with a line around both, it is still there");
+    image_free(&none);
+    image_free(&one);
+    image_free(&all);
+    image_free(&twice);
+}
+
 int main(void)
 {
     check_empty_inputs();
@@ -387,10 +436,12 @@ int main(void)
     check_combine_eyes();
     check_layer_node();
     check_layers();
+    check_outline();
 
     // Added back to front, so running them by number would not work.
     Graph graph = {0};
     const int outline = graph_add(&graph, NODE_OUTLINE);
+    const int outlined_result = graph_add(&graph, NODE_OUTPUT);
     const int plain_result = graph_add(&graph, NODE_OUTPUT);
     const int fire_result = graph_add(&graph, NODE_OUTPUT);
     const int classic = graph_add(&graph, NODE_COLORIZE);
@@ -411,13 +462,14 @@ int main(void)
     graph_connect(&graph, shade, fire, 0);
     graph_connect(&graph, fire, fire_result, 0);
     graph_connect(&graph, classic, outline, 0);
+    graph_connect(&graph, outline, outlined_result, 0);
 
     Image sword, plain, burning, shorter, none;
-    check(graph_run(&graph, outline, &shorter), "a sword without a pommel can be made");
+    check(graph_run(&graph, outlined_result, &shorter), "a sword without a pommel can be made");
     image_free(&shorter);
     graph_connect(&graph, graph_add(&graph, NODE_POMMEL), assemble, 3);
     graph_add(&graph, NODE_ROTATE);
-    check(graph_run(&graph, outline, &sword), "a node that isn't needed may be unconnected");
+    check(graph_run(&graph, outlined_result, &sword), "a node that isn't needed may be unconnected");
     check(png_save(&sword, OUTPUT_DIR "/graph.png"), "saved " OUTPUT_DIR "/graph.png");
 
     check(graph_run(&graph, plain_result, &plain), "another result can be asked for");
@@ -433,7 +485,8 @@ int main(void)
     image_free(&cleaned);
 
     graph_set(&graph, blade, 0, 14);
-    check(graph_run(&graph, outline, &shorter) && !same_image(&shorter, &sword), "a setting changes the picture");
+    check(graph_run(&graph, outlined_result, &shorter) && !same_image(&shorter, &sword),
+        "a setting changes the picture");
     check(!graph_run(&graph, blade, &none), "a blade alone is not an image");
     check(!graph_run(&graph, NO_NODE, &none) && !graph_run(&graph, graph.count, &none), "nor is a missing node");
 
