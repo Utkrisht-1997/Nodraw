@@ -202,6 +202,34 @@ static void check_materials(void)
     }
 }
 
+// Moving must not change any pixel, only its place.
+static void check_move(const Value *object)
+{
+    const Node shade = {NODE_SHADE, .settings = {96}};
+    Value before = {0};
+    bool same = node_run(&shade, (const Value *[NODE_MAX_INPUTS]){object}, &before);
+    for (int right = -9; same && right <= 9; right += 3) {
+        const int down = 5 - right;
+        const Node move = {NODE_MOVE, .settings = {right, down}};
+        Value moved = {0}, after = {0};
+        same = node_run(&move, (const Value *[NODE_MAX_INPUTS]){object}, &moved)
+            && node_run(&shade, (const Value *[NODE_MAX_INPUTS]){&moved}, &after);
+        int filled = 0;
+        for (int i = 0; same && i < 64 * 64; i++) {
+            const int x = i % 64 + 16, y = i / 64 + 16;
+            const ShadedPixel a = before.shaded.pixels[y * 96 + x];
+            const ShadedPixel b = after.shaded.pixels[(y + down) * 96 + x + right];
+            same = a.filled == b.filled && a.material == b.material && a.step == b.step;
+            filled += a.filled;
+        }
+        same = same && filled > 0;
+        value_free(NODE_MOVE, &moved);
+        value_free(NODE_SHADE, &after);
+    }
+    value_free(NODE_SHADE, &before);
+    check(same, "Move keeps every pixel");
+}
+
 // In every size, both halves must look the same, and a rectangle must fill all its pixels.
 // With an odd number of corners, the top and the bottom are different.
 static void check_basic_shape(NodeKind kind, int corners, double star)
@@ -279,6 +307,8 @@ int main(void)
     printf("Turned 45 degrees, the tip is at (%.1f, %.1f)\n", tip.x, tip.y);
     check(tip.x > 0 && tip.y < 0, "the tip points to the top right");
 
+    check_move(&assembled);
+    check_move(&turned);
     check_dot();
     check_many_layers();
     check_materials();
