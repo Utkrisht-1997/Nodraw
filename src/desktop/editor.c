@@ -814,6 +814,24 @@ static bool group_chosen(Editor *editor, Graph *graph)
     return true;
 }
 
+// When a box is taken apart, its contents don't belong to its original anymore.
+static void leave_original(Graph *graph, int box)
+{
+    for (int i = 0; i < graph->count; i++) {
+        Node *node = &graph->nodes[i];
+        // A box from the menu, put in later, has an original of its own.
+        if (graph_box(graph, i, box) != NO_NODE && graph->nodes[box].original != NO_NODE
+            && graph_box(&originals.graph, node->original, graph->nodes[box].original) != NO_NODE) {
+            // What was changed only in that original is now its own.
+            const Node *original = &originals.graph.nodes[node->original];
+            for (int j = 0; j < (int)SDL_arraysize(node->own); j++) {
+                node->own[j] = node->own[j] || original->own[j];
+            }
+            node->original = original->original;
+        }
+    }
+}
+
 // With contents, everything inside of the selected groups goes too. Returns true if a node is gone.
 static bool delete_chosen(Editor *editor, Graph *graph, bool contents)
 {
@@ -829,6 +847,7 @@ static bool delete_chosen(Editor *editor, Graph *graph, bool contents)
         if (editor->chosen[i] && graph->nodes[i].kind == NODE_OUTPUT) {
             editor->message = "Output can't be deleted, because it shows the picture.";
         } else if (editor->chosen[i]) {
+            leave_original(graph, i);
             graph_remove(graph, i);
             editor->inside -= editor->inside > i;
             SDL_memmove(&editor->places[i], &editor->places[i + 1], (size_t)(graph->count - i) * sizeof(Point));
