@@ -778,6 +778,40 @@ void graph_remove(Graph *graph, int index)
     }
 }
 
+// Tells whether a node was made from this original, directly or through other originals.
+static bool is_copy(const Graph *originals, const Node *node, int original)
+{
+    int next = node->original;
+    while (next != NO_NODE && next != original) {
+        next = originals->nodes[next].original;
+    }
+    return next != NO_NODE;
+}
+
+void graph_mark_copies(const Graph *graph, const Graph *originals, int box, int node, bool in_graph[GRAPH_MAX_NODES],
+    bool in_originals[GRAPH_MAX_NODES])
+{
+    const int first = graph_first_original(originals, graph->nodes[box].original);
+    const int original = first == NO_NODE ? NO_NODE : find_original(originals, &graph->nodes[node], first);
+    for (int i = 0; i < graph->count && original != NO_NODE; i++) {
+        in_graph[i] = in_graph[i] || is_copy(originals, &graph->nodes[i], original);
+    }
+    for (int i = 0; i < originals->count && original != NO_NODE; i++) {
+        in_originals[i] = in_originals[i] || i == original || is_copy(originals, &originals->nodes[i], original);
+    }
+}
+
+void graph_remove_original(Graph *graph, Graph *originals, int index)
+{
+    const int next = originals->nodes[index].original;
+    for (int i = 0; i < graph->count + originals->count; i++) {
+        Node *node = i < graph->count ? &graph->nodes[i] : &originals->nodes[i - graph->count];
+        node->original = node->original == index ? next : node->original;
+        node->original -= node->original > index;
+    }
+    graph_remove(originals, index);
+}
+
 int graph_output(Graph *graph)
 {
     for (int i = 0; i < graph->count; i++) {
