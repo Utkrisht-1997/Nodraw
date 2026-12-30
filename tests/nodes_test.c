@@ -62,6 +62,15 @@ static void check_picture(const Value *object, double choice, const Palette *exp
             && outlined.image.width == 40 && outlined.image.height == 40
             && memcmp(outlined.image.pixels, expected.pixels, 40 * 40 * sizeof(Color)) == 0,
         "every pixel is the same as without nodes");
+    // A line in the list of layers must give the same picture as the Outline node.
+    Part layers[SWORD_PARTS + 1] = {0};
+    memcpy(layers, colored.object.layers, SWORD_PARTS * sizeof(Part));
+    layers[SWORD_PARTS] = (Part){.around = SWORD_PARTS, .line = {24, 20, 37, 255}};
+    Image lined = {0};
+    check(object_draw(&(Object){layers, SWORD_PARTS + 1}, 40, &lined)
+            && memcmp(lined.pixels, expected.pixels, 40 * 40 * sizeof(Color)) == 0,
+        "a line around all layers is the same as Outline");
+    image_free(&lined);
     check(memcmp(drawn.image.pixels, expected.pixels, 40 * 40 * sizeof(Color)) != 0,
         "Outline leaves its input as it was");
     check(png_save(&outlined.image, path), path);
@@ -132,6 +141,38 @@ static void check_own_color(void)
     check(ran && golden.object.layers[0].own[0].a == 0, "a material after it replaces the color");
     value_free(NODE_COLORIZE, &colored);
     value_free(NODE_MATERIAL, &golden);
+}
+
+static const Color DARK = {24, 20, 37, 255}, RED = {255, 0, 0, 255};
+
+static bool is_color(const Image *image, int x, int y, Color color)
+{
+    const Color found = image_get(image, x, y);
+    return memcmp(&found, &color, sizeof(Color)) == 0;
+}
+
+// A small rectangle with a red line lies on a large one. Then everything gets a dark line.
+static void check_lines(void)
+{
+    const Shape large = {{{-10, -4}, {4, -4}, {4, 4}, {-10, 4}}, 4}, small = {{{-2, -2}, {8, -2}, {8, 2}, {-2, 2}}, 4};
+    const Part parts[] = {{.shape = large}, {.around = 1}, {.shape = small}, {.around = 0},
+        {.around = 2, .line = RED}, {.around = 5, .line = DARK}};
+    Object object = {0};
+    Image image = {0};
+    // The third line goes around nothing, so it is left out.
+    bool right = object_create(&object, parts, 6) && object.count == 5 && object.layers[3].around == 1
+        && object.layers[4].around == 4 && object_draw(&object, 32, &image);
+    check(right, "lines go around fewer layers if one is left out");
+    check(is_color(&image, 14, 16, RED) && is_color(&image, 17, 14, RED), "a line lies on what is behind it");
+    check(is_color(&image, 25, 16, DARK) && is_color(&image, 6, 16, DARK), "the last line is at the outside");
+    check(image_get(&image, 26, 16).a == 0 && !is_color(&image, 13, 16, RED), "every line is one pixel thin");
+    image_free(&image);
+
+    object.layers[2].hidden = true;
+    right = object_draw(&object, 32, &image) && !is_color(&image, 14, 16, RED) && image_get(&image, 25, 16).a == 0;
+    check(right, "a hidden layer has no line");
+    image_free(&image);
+    object_free(&object);
 }
 
 // Every material must get brighter from shade to shade, or the shading looks wrong.
@@ -440,6 +481,7 @@ int main(void)
     check_nested();
     check_shades();
     check_own_color();
+    check_lines();
     check_basic_shape(NODE_RECTANGLE, 4, 0);
     check_basic_shape(NODE_ELLIPSE, 4, 0);
     for (int corners = 3; corners <= 12; corners++) {

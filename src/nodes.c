@@ -455,6 +455,36 @@ static bool place_groups(Object *object, Point center)
     return true;
 }
 
+// Shades the layers from back to front. Those with a line around them get a picture of their
+// own first, or the line would also go around what is behind them.
+static bool shade_layers(const Part *layers, int count, ShadedImage *shaded)
+{
+    for (int i = 0; i < count; i++) {
+        // Several lines can start with the same layer. The last one goes around the others.
+        int end = i;
+        for (int j = i + 1; j < count; j++) {
+            end = j - layers[j].around == i ? j : end;
+        }
+        if (end == i) {
+            part_shade(shaded, &layers[i], lights[layers[i].light]);
+            continue;
+        }
+        ShadedImage inside;
+        const bool made = shaded_create(&inside, shaded->width, shaded->height)
+            && shade_layers(&layers[i], end - i, &inside) && shaded_clean(&inside)
+            && shaded_outline(&inside, layers[end].line);
+        for (int j = 0; made && j < shaded->width * shaded->height; j++) {
+            shaded->pixels[j] = inside.pixels[j].filled ? inside.pixels[j] : shaded->pixels[j];
+        }
+        shaded_free(&inside);
+        if (!made) {
+            return false;
+        }
+        i = end;
+    }
+    return true;
+}
+
 bool object_shade(const Object *object, int canvas, ShadedImage *shaded)
 {
     // A copy, because other nodes may use the same object.
@@ -462,7 +492,7 @@ bool object_shade(const Object *object, int canvas, ShadedImage *shaded)
     if (!object_create(&placed, object->layers, object->count)) {
         return false;
     }
-    const bool created = place_groups(&placed, (Point){canvas / 2.0, canvas / 2.0})
+    bool created = place_groups(&placed, (Point){canvas / 2.0, canvas / 2.0})
         && shaded_create(shaded, canvas, canvas);
     for (int i = 0; created && i < placed.count; i++) {
         Part *part = &placed.layers[i];
@@ -470,8 +500,8 @@ bool object_shade(const Object *object, int canvas, ShadedImage *shaded)
         if (part->palette != NULL && part->own[0].a == 0) {
             memcpy(part->own, part->palette->colors[part->material], sizeof(part->own));
         }
-        part_shade(shaded, part, lights[part->light]);
     }
+    created = created && shade_layers(placed.layers, placed.count, shaded);
     object_free(&placed);
     return created;
 }

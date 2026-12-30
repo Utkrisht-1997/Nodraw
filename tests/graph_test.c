@@ -53,7 +53,7 @@ static void check_connections(void)
         "each connection goes to the right input");
     print_graph(&graph);
 
-    check(!graph_connect(&graph, outline, rotate, 0), "an image can't be rotated");
+    check(!graph_connect(&graph, graph_add(&graph, NODE_OUTPUT), rotate, 0), "an image can't be rotated");
     check(graph.nodes[rotate].inputs[0] == assemble, "a refused connection changes nothing");
     check(!graph_connect(&graph, blade, rotate, 1), "an input that doesn't exist is refused");
     check(!graph_connect(&graph, color, assemble, -1), "a negative input is refused");
@@ -165,7 +165,7 @@ static void check_reason(const Graph *graph, int from, int to, int input, const 
 static void check_reasons(void)
 {
     Graph graph = {0};
-    const int guard = graph_add(&graph, NODE_GUARD), outline = graph_add(&graph, NODE_OUTLINE);
+    const int guard = graph_add(&graph, NODE_GUARD), output = graph_add(&graph, NODE_OUTPUT);
     const int first = graph_add(&graph, NODE_ROTATE), second = graph_add(&graph, NODE_ROTATE);
     char reason[160] = "old text";
     check(graph_can_connect(&graph, first, second, 0, reason, sizeof(reason)) && reason[0] == '\0',
@@ -173,7 +173,7 @@ static void check_reasons(void)
     check(graph.nodes[second].inputs[0] == NO_NODE, "asking connects nothing");
 
     graph_connect(&graph, first, second, 0);
-    check_reason(&graph, outline, first, 0, "Rotate needs an object here, but Outline makes an image.");
+    check_reason(&graph, output, first, 0, "Rotate needs an object here, but Output makes an image.");
     check_reason(&graph, first, first, 0, "Rotate can't use its own result.");
     check_reason(&graph, second, first, 0,
         "This would make a loop, because that Rotate already uses the result of this Rotate.");

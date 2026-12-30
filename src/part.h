@@ -46,6 +46,9 @@ typedef struct {
     bool attached; // Follows the parts of its group that are not attached.
     int light;     // A choice of the Shade node. 0 is from the top left.
     const Palette *palette; // Used instead of the one in Colorize, unless it is NULL. Never freed.
+    // If it isn't 0, this is not a shape, but a line around that many layers before it.
+    int around;
+    Color line;
     int layer;     // The node that this part is a layer of: its shape, or the last Layer node.
 } Part;
 
@@ -61,8 +64,8 @@ typedef struct {
     int count;
 } Object;
 
-// Makes an object with copies of these parts. Parts without corners are left out.
-// Returns false if memory runs out. The caller must free it with object_free.
+// Makes an object with copies of these parts. Parts without corners are left out,
+// and so are lines around nothing. Returns false if memory runs out. The caller must free it with object_free.
 bool object_create(Object *object, const Part *parts, int count);
 void object_free(Object *object);
 
@@ -72,6 +75,7 @@ typedef struct {
     Material material;
     int step;
     Color own[PALETTE_SHADES]; // The same as in Part.
+    bool line;                 // Part of an outline.
 } ShadedPixel;
 
 // A picture that is shaded but has no colours yet. Pixels are stored in rows.
@@ -87,6 +91,14 @@ void shaded_free(ShadedImage *shaded);
 
 // Covers what was there before.
 void part_shade(ShadedImage *shaded, const Part *part, Light light);
+
+// Clears filled pixels that touch the rest of the art at one corner or not at all.
+// Returns false, without changing anything, if memory runs out.
+bool shaded_clean(ShadedImage *shaded);
+
+// Puts a line around everything, one pixel thin. Where an earlier line is at the outside, it
+// gets the new color instead of a second line. Returns false in the same case.
+bool shaded_outline(ShadedImage *shaded, Color color);
 
 // Pixels of the image where nothing is shaded are left alone.
 void shaded_color(const ShadedImage *shaded, const Palette *palette, Image *image);
