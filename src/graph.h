@@ -89,6 +89,7 @@ typedef struct {
     bool hidden_inputs[NODE_MAX_INPUTS]; // The same for each object of Combine, but only there.
     Attachment attached[NODE_MAX_INPUTS]; // Only used by Combine.
     int group;                            // The Group node that it is inside of, or NO_NODE.
+    bool open[NODE_MAX_INPUTS];           // Stays a dot of its Group, even if nothing is connected.
     char name[NODE_NAME_SIZE];            // No other node in the graph has the same.
 } Node;
 
@@ -136,8 +137,11 @@ bool graph_is_marked(const Graph *graph, int index, const bool marked[GRAPH_MAX_
 int graph_outermost(const Graph *graph, int index);
 
 // Finds the node and input behind a dot of a Group. Its dots are the inputs that are connected
-// to a node outside. Returns false if it has fewer dots.
+// to a node outside, or were free when the Group was made. Returns false if it has fewer dots.
 bool graph_group_dot(const Graph *graph, int group, int dot, int *node, int *input);
+
+// Returns the node inside a Group that gives its result, or NO_NODE if there is none.
+int graph_group_result(const Graph *graph, int group);
 
 // Removes a node. What was connected to its first input takes its place, if that
 // fits. What is inside a Group comes out of it. All later nodes move down by one, so their index changes.

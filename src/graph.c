@@ -278,6 +278,15 @@ int graph_group(Graph *graph, const bool chosen[GRAPH_MAX_NODES], char *reason, 
         snprintf(reason, size, "There can't be more than %d nodes.", GRAPH_MAX_NODES);
         return NO_NODE;
     }
+    for (int i = 0; i < group * NODE_MAX_INPUTS; i++) {
+        Node *node = &graph->nodes[i / NODE_MAX_INPUTS];
+        const int input = i % NODE_MAX_INPUTS;
+        // Combine always has free inputs, so an empty one says nothing.
+        if (input < node_info(node->kind)->input_count && graph_is_marked(graph, i / NODE_MAX_INPUTS, chosen)
+            && (node->inputs[input] != NO_NODE || node->kind != NODE_COMBINE)) {
+            node->open[input] = node->open[input] || !graph_is_marked(graph, node->inputs[input], chosen);
+        }
+    }
     for (int i = 0; i < group; i++) {
         graph->nodes[i].group = chosen[i] ? group : graph->nodes[i].group;
     }
@@ -301,12 +310,21 @@ bool graph_group_dot(const Graph *graph, int group, int dot, int *node, int *inp
         *node = i / NODE_MAX_INPUTS;
         *input = i % NODE_MAX_INPUTS;
         const int source = graph->nodes[*node].inputs[*input];
-        if (source != NO_NODE && graph_is_marked(graph, *node, marked)
+        if ((source != NO_NODE || graph->nodes[*node].open[*input]) && graph_is_marked(graph, *node, marked)
             && !graph_is_marked(graph, source, marked) && dot-- == 0) {
             return true;
         }
     }
     return false;
+}
+
+int graph_group_result(const Graph *graph, int group)
+{
+    bool marked[GRAPH_MAX_NODES] = {false};
+    marked[group] = true;
+    int result;
+    count_results(graph, marked, &result);
+    return result;
 }
 
 void graph_remove(Graph *graph, int index)
@@ -327,6 +345,9 @@ void graph_remove(Graph *graph, int index)
         int *group = &graph->nodes[i].group;
         *group = *group == index ? outer : *group;
         *group -= *group > index;
+        for (int j = 0; j < NODE_MAX_INPUTS; j++) {
+            graph->nodes[i].open[j] = graph->nodes[i].open[j] && *group != NO_NODE;
+        }
     }
     graph->count--;
     for (int i = index; i < graph->count; i++) {
