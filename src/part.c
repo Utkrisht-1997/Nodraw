@@ -108,6 +108,16 @@ void parts_place(Part *parts, int count, Point center, double degrees)
     }
 }
 
+static void remove_layer(Object *object, int index)
+{
+    for (int i = index + 1; i < object->count; i++) {
+        // A line that went around this layer now goes around one less.
+        object->layers[i].around -= i - object->layers[i].around <= index;
+    }
+    object->count--;
+    memmove(&object->layers[index], &object->layers[index + 1], (size_t)(object->count - index) * sizeof(Part));
+}
+
 bool object_create(Object *object, const Part *parts, int count)
 {
     *object = (Object){0};
@@ -119,10 +129,13 @@ bool object_create(Object *object, const Part *parts, int count)
     if (object->layers == NULL) {
         return false;
     }
-    for (int i = 0; i < count; i++) {
-        if (parts[i].shape.count > 0) {
-            object->layers[object->count] = parts[i];
-            object->count++;
+    memcpy(object->layers, parts, (size_t)count * sizeof(Part));
+    object->count = count;
+    for (int i = 0; i < object->count;) {
+        if (object->layers[i].shape.count == 0 && object->layers[i].around == 0) {
+            remove_layer(object, i);
+        } else {
+            i++;
         }
     }
     return true;
@@ -171,6 +184,76 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
             }
         }
     }
+}
+
+static bool is_filled(const ShadedImage *shaded, int x, int y)
+{
+    return x >= 0 && y >= 0 && x < shaded->width && y < shaded->height && shaded->pixels[y * shaded->width + x].filled;
+}
+
+static bool is_art(const ShadedImage *shaded, int x, int y)
+{
+    return is_filled(shaded, x, y) && !shaded->pixels[y * shaded->width + x].line;
+}
+
+static int count_sides(const ShadedImage *shaded, int x, int y)
+{
+    return is_filled(shaded, x - 1, y) + is_filled(shaded, x + 1, y)
+        + is_filled(shaded, x, y - 1) + is_filled(shaded, x, y + 1);
+}
+
+static int count_corners(const ShadedImage *shaded, int x, int y)
+{
+    return is_filled(shaded, x - 1, y - 1) + is_filled(shaded, x + 1, y - 1)
+        + is_filled(shaded, x - 1, y + 1) + is_filled(shaded, x + 1, y + 1);
+}
+
+// The caller must free the copy with shaded_free.
+static bool copy_shaded(ShadedImage *copy, const ShadedImage *shaded)
+{
+    if (!shaded_create(copy, shaded->width, shaded->height)) {
+        return false;
+    }
+    memcpy(copy->pixels, shaded->pixels, (size_t)shaded->width * shaded->height * sizeof(ShadedPixel));
+    return true;
+}
+
+bool shaded_clean(ShadedImage *shaded)
+{
+    // Without a copy, removing one pixel could make the next one look loose.
+    ShadedImage before;
+    if (!copy_shaded(&before, shaded)) {
+        return false;
+    }
+    for (int i = 0; i < shaded->width * shaded->height; i++) {
+        const int x = i % shaded->width, y = i / shaded->width;
+        if (count_sides(&before, x, y) == 0 && count_corners(&before, x, y) <= 1) {
+            shaded->pixels[i] = (ShadedPixel){0};
+        }
+    }
+    shaded_free(&before);
+    return true;
+}
+
+bool shaded_outline(ShadedImage *shaded, Color color)
+{
+    // Without a copy, each new pixel of the line would get a line too.
+    ShadedImage before;
+    if (!copy_shaded(&before, shaded)) {
+        return false;
+    }
+    const ShadedPixel line = {.filled = true, .own = {color, color, color, color}, .line = true};
+    for (int i = 0; i < shaded->width * shaded->height; i++) {
+        const int x = i % shaded->width, y = i / shaded->width;
+        const bool beside = is_art(&before, x - 1, y) || is_art(&before, x + 1, y)
+            || is_art(&before, x, y - 1) || is_art(&before, x, y + 1);
+        const bool outside = count_sides(&before, x, y) + count_corners(&before, x, y) < 8;
+        if (before.pixels[i].line ? outside : beside && !before.pixels[i].filled) {
+            shaded->pixels[i] = line;
+        }
+    }
+    shaded_free(&before);
+    return true;
 }
 
 void shaded_color(const ShadedImage *shaded, const Palette *palette, Image *image)
