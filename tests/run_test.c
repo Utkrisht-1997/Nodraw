@@ -643,6 +643,39 @@ static int add_copy(Graph *graph, const Graph *originals, int index)
     return copy;
 }
 
+// Box 1 and box 3 have a rectangle inside, 0 and 2. Rectangle 4 is outside.
+static void check_names_inside(void)
+{
+    static Graph graph;
+    char reason[160];
+    add_square(&graph, 9);
+    graph_group(&graph, (bool[GRAPH_MAX_NODES]){[0] = true}, reason, sizeof(reason));
+    const int copy = graph_copy(&graph, &graph, 1, true), outside = add_square(&graph, 5);
+    const Node *nodes = graph.nodes;
+    check(strcmp(nodes[copy].name, "Group 2") == 0 && strcmp(nodes[copy - 1].name, "Rectangle") == 0
+            && strcmp(nodes[outside].name, "Rectangle") == 0,
+        "every box has names of its own");
+    check(graph_rename(&graph, copy, "Rectangle") == false && graph_rename(&graph, outside, "Bite")
+            && graph_rename(&graph, copy, "Rectangle"),
+        "a box can have the name of a node inside, but not of one next to it");
+    const int added = graph_add(&graph, NODE_RECTANGLE);
+    graph_put(&graph, added, copy, "Rectangle");
+    check(strcmp(nodes[added].name, "Rectangle 2") == 0, "what is put in gets a number if it needs one");
+
+    graph_rename(&graph, 0, "Bite");
+    graph_remove(&graph, 1);
+    check(strcmp(nodes[0].name, "Bite 2") == 0 && strcmp(nodes[outside - 1].name, "Bite") == 0,
+        "so does what is taken out");
+    graph_rename(&graph, outside - 1, "Rectangle 2");
+    graph_remove(&graph, copy - 1);
+    check(strcmp(nodes[1].name, "Rectangle") == 0 && strcmp(nodes[added - 2].name, "Rectangle 3") == 0,
+        "the name of a box is free again when it is gone");
+
+    const int outer = graph_group(&graph, (bool[GRAPH_MAX_NODES]){[1] = true}, reason, sizeof(reason));
+    const int inner = graph_group(&graph, (bool[GRAPH_MAX_NODES]){[1] = true}, reason, sizeof(reason));
+    check(nodes[inner].group == outer && strcmp(nodes[inner].name, "Group") == 0, "a new box counts from its place");
+}
+
 // Square 0 is in box 1, and that is in box 2. The second original, 3 to 5, is a copy of the first.
 static void check_modify(void)
 {
@@ -724,11 +757,11 @@ static void check_add_to_original(void)
 
     // Added in the box that is a copy of a copy.
     const int added = add_square(&graph, 5);
-    nodes[added].group = inner;
+    graph_put(&graph, added, inner, "Rectangle");
     check(graph_add_to_original(&graph, &originals, (Added){added, 1, added}, reason, sizeof(reason)), "added");
     check(graph.count == added + 2 && nodes[added + 1].group == plain, "only the other box gets one");
     check(originals.count == 7 && originals.nodes[5].group == 1 && originals.nodes[6].group == 3, "both originals too");
-    check(strcmp(nodes[added].name, nodes[added + 1].name) != 0, "the copy has its own name");
+    check(strcmp(nodes[added].name, nodes[added + 1].name) == 0, "in another box, the copy has the same name");
     Node old = nodes[added];
     graph_set(&graph, added, 0, 7);
     graph_changed(&graph, &originals, inner, added, &old, true);
@@ -739,9 +772,11 @@ static void check_add_to_original(void)
     const int other = graph_group(&originals, (bool[GRAPH_MAX_NODES]){[7] = true}, reason, sizeof(reason));
     const int box = add_copy(&graph, &originals, other), count = graph.count;
     nodes[box].group = plain;
+    graph_rename(&graph, inner - 1, originals.nodes[other].name);
     check(graph_add_to_original(&graph, &originals, (Added){box - 1, 2, box}, reason, sizeof(reason)), "a box added");
     check(graph.count == count + 2 && nodes[count + 1].group == inner && nodes[count].group == count + 1, "all of it");
     check(graph_first_original(&originals, nodes[count].original) == 7, "which still have their own original");
+    check(strcmp(nodes[count + 1].name, nodes[inner - 1].name) != 0, "a name that is taken there gets a number");
 
     // The outer box contains a copy of the inner one, so it can't go in there.
     const int again = add_copy(&graph, &originals, 4), size = graph.count - count - 2;
@@ -1090,6 +1125,7 @@ int main(void)
     check_groups();
     check_result();
     check_copy();
+    check_names_inside();
     check_modify();
     check_modify_inside();
     check_add_to_original();

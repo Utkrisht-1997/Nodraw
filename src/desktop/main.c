@@ -61,7 +61,7 @@ typedef struct {
     Shown shown;
     // One picture for each layer, but only for SHOW_SEPARATE.
     SDL_Texture *layers[MAX_LAYERS];
-    const char *names[MAX_LAYERS];
+    char names[MAX_LAYERS][2 * NODE_NAME_SIZE + 2];
     int layer_count;
 } App;
 
@@ -84,7 +84,10 @@ static bool update_layers(App *app)
             return false;
         }
         app->layers[i] = make_texture(app->renderer, &image);
-        app->names[i] = app->graph.nodes[layers[i].node].name;
+        // Two boxes can contain nodes with the same name.
+        const Node *node = &app->graph.nodes[layers[i].node];
+        const char *box = node->group == NO_NODE ? "" : app->graph.nodes[node->group].name;
+        SDL_snprintf(app->names[i], sizeof(app->names[i]), "%s%s%s", box, box[0] == '\0' ? "" : ": ", node->name);
         image_free(&image);
         if (app->layers[i] == NULL) {
             return false;
