@@ -94,6 +94,25 @@ static bool run_rotate(const double *settings, const Value *const *inputs, Value
     return true;
 }
 
+static bool run_material(const double *settings, const Value *const *inputs, Value *output)
+{
+    Object *object = &output->object;
+    if (!object_create(object, inputs[0]->object.layers, inputs[0]->object.count)) {
+        return false;
+    }
+    // Choice 0 keeps what each layer has.
+    const int material = (int)settings[0] - 1, surface = (int)settings[1] - 1;
+    for (int i = 0; i < object->count; i++) {
+        if (material >= 0) {
+            object->layers[i].material = (Material)material;
+        }
+        if (surface >= 0) {
+            object->layers[i].surface = (Surface){(SurfaceKind)surface, settings[2]};
+        }
+    }
+    return true;
+}
+
 static bool run_shade(const double *settings, const Value *const *inputs, Value *output)
 {
     const int canvas = (int)settings[0];
@@ -156,6 +175,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_POMMEL] = run_pommel,
     [NODE_ASSEMBLE] = run_assemble,
     [NODE_ROTATE] = run_rotate,
+    [NODE_MATERIAL] = run_material,
     [NODE_SHADE] = run_shade,
     [NODE_PALETTE] = run_palette,
     [NODE_COLOR] = run_color,

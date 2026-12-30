@@ -29,6 +29,7 @@ typedef enum {
     NODE_POMMEL,
     NODE_ASSEMBLE,
     NODE_ROTATE,
+    NODE_MATERIAL,
     NODE_SHADE,
     NODE_PALETTE,
     NODE_COLOR,
