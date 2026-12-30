@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "settings.h"
 
+#include "eyedropper.h"
 #include "part.h"
 
 #include <SDL3/SDL.h>
@@ -54,6 +55,10 @@ static bool show_color(const SettingInfo *info, Color color, double *value)
     // Without a border, a dark color can't be seen on the dark button.
     ImDrawList_AddRectEx(list, from, to, IM_COL32(150, 150, 165, 255), inset, 1, 0);
 
+    const ImGuiID id = ImGui_GetID("Pick a color");
+    if (eyedropper_take(id, value)) {
+        return true;
+    }
     if (!ImGui_BeginPopup("Pick a color", 0)) {
         return false;
     }
@@ -62,6 +67,10 @@ static bool show_color(const SettingInfo *info, Color color, double *value)
     bool changed = ImGui_ColorPicker3("##picker", parts, look);
     if (changed) {
         *value = SDL_lroundf(parts[0] * 255) * 65536 + SDL_lroundf(parts[1] * 255) * 256 + SDL_lroundf(parts[2] * 255);
+    }
+    if (ImGui_Button("Pick from the window")) {
+        eyedropper_start(id);
+        ImGui_CloseCurrentPopup();
     }
     if (info->min < 0 && *value >= 0 && ImGui_Button("Make it from Color again")) {
         *value = -1;

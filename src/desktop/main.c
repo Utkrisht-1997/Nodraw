@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "editor.h"
+#include "eyedropper.h"
 #include "interface.h"
 #include "open.h"
 #include "read.h"
@@ -183,10 +184,12 @@ static void draw(App *app)
         app->editor.message = "The picture can't be made.";
     }
     show_panel(app, panel);
+    eyedropper_show();
 
     SDL_SetRenderDrawColor(app->renderer, 26, 26, 32, 255);
     SDL_RenderClear(app->renderer);
     interface_draw(app->renderer);
+    eyedropper_read(app->renderer);
     SDL_RenderPresent(app->renderer);
 }
 
