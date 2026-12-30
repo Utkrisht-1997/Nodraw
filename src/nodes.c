@@ -239,6 +239,13 @@ static bool run_combine(const Node *node, const Value *const *inputs, Value *out
     return true;
 }
 
+// Changes nothing. Only its name and its place in the graph matter.
+static bool run_layer(const double *settings, const Value *const *inputs, Value *output)
+{
+    (void)settings;
+    return object_create(&output->object, inputs[0]->object.layers, inputs[0]->object.count);
+}
+
 static bool run_move(const double *settings, const Value *const *inputs, Value *output)
 {
     Object *object = &output->object;
@@ -511,6 +518,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_HANDLE] = run_handle,
     [NODE_POMMEL] = run_pommel,
     [NODE_ASSEMBLE] = run_assemble,
+    [NODE_LAYER] = run_layer,
     [NODE_MOVE] = run_move,
     [NODE_ROTATE] = run_rotate,
     [NODE_SCALE] = run_scale,

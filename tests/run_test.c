@@ -307,6 +307,35 @@ static void check_combine_eyes(void)
         "a shape that is hidden everywhere is not a layer");
 }
 
+// A Layer node must not change the picture, wherever it is.
+static void check_layer_node(void)
+{
+    const NodeKind chain[] = {NODE_COMBINE, NODE_ROTATE, NODE_OUTLINE, NODE_OUTPUT};
+    Image images[4] = {0};
+    bool ran = true;
+    for (int place = 0; place < 4; place++) {
+        Graph graph = {0};
+        int last = graph_add(&graph, NODE_POLYGON);
+        const int guard = graph_add(&graph, NODE_GUARD);
+        for (int i = 0; i < 4; i++) {
+            // The last round has no Layer node.
+            if (i == place && place < 3) {
+                const int layer = graph_add(&graph, NODE_LAYER);
+                ran = ran && graph_connect(&graph, last, layer, 0);
+                last = layer;
+            }
+            const int next = graph_add(&graph, chain[i]);
+            ran = ran && graph_connect(&graph, last, next, 0) && (i > 0 || graph_connect(&graph, guard, next, 1));
+            last = next;
+        }
+        ran = ran && graph_run(&graph, last, &images[place]) && same_image(&images[0], &images[place]);
+    }
+    check(ran, "a Layer node doesn't change the picture");
+    for (int i = 0; i < 4; i++) {
+        image_free(&images[i]);
+    }
+}
+
 int main(void)
 {
     check_empty_inputs();
@@ -317,6 +346,7 @@ int main(void)
     check_hidden_parts();
     check_combine();
     check_combine_eyes();
+    check_layer_node();
 
     // Added back to front, so running them by number would not work.
     Graph graph = {0};
