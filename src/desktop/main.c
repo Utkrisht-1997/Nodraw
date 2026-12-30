@@ -13,17 +13,8 @@
 
 #define START_BRIGHTNESS 92
 
-// What a new window shows.
-static const char *const start_sword =
-    "blade  = Blade\n"
-    "guard  = Guard\n"
-    "handle = Handle\n"
-    "pommel = Pommel\n"
-    "sword  = Assemble blade guard handle pommel\n"
-    "turned = Rotate sword\n"
-    "shaded = Shade turned\n"
-    "lined  = Outline shaded\n"
-    "result = Output lined\n";
+// What a new window shows. CMake makes start_sword.c from examples/sword.txt.
+extern const char start_sword[];
 
 // A program without a console has nowhere else to show a message.
 static void show_error(void)

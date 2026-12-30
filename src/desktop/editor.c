@@ -312,7 +312,7 @@ static bool show_objects(Editor *editor, Graph *graph, int index, ImVec2 corner,
         }
         // Boxes can have the same name, so its line shows which one this is.
         if (node->inputs[row] != NO_NODE) {
-            show_line(list, output_dot(box_corner(editor, node->inputs[row], u), u), input_dot(corner, row, u), u,
+            show_line(list, output_place(editor, graph, node->inputs[row], index, row, u), input_dot(corner, row, u), u,
                 RGB(255, 255, 255), true);
         }
     }
@@ -1167,7 +1167,7 @@ static bool show_attach_menu(Editor *editor, Graph *graph, ImDrawList *list, flo
         // Many can have the same name, so this shows which one it is.
         if (ImGui_IsItemHovered(0)) {
             show_row(list, corner, i, u, 0x38FFC896);
-            show_line(list, output_dot(box_corner(editor, node->inputs[i], u), u), input_dot(corner, i, u), u,
+            show_line(list, output_place(editor, graph, node->inputs[i], index, i, u), input_dot(corner, i, u), u,
                 RGB(255, 255, 255), true);
         }
         ImGui_EndDisabled();
