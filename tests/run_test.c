@@ -96,7 +96,26 @@ static void check_left_out_nodes(void)
         image_free(&image);
     }
     image_free(&complete);
-    check(!graph_connect(&graph, blade, output, 0) && !graph_connect(&graph, color, shade, 0), "other types don't fit");
+    check(!graph_connect(&graph, color, shade, 0), "an image can't become an object again");
+}
+
+// A part connected directly must look the same as one that goes through Assemble.
+static void check_single_parts(void)
+{
+    const NodeKind users[] = {NODE_ROTATE, NODE_SHADE, NODE_COLOR, NODE_OUTPUT};
+    for (int i = 0; i < 4; i++) {
+        Graph graph = {0};
+        const int blade = graph_add(&graph, NODE_BLADE), assemble = graph_add(&graph, NODE_ASSEMBLE);
+        const int user = graph_add(&graph, users[i]), output = graph_add(&graph, NODE_OUTPUT);
+        graph_connect(&graph, blade, assemble, 0);
+        graph_connect(&graph, assemble, user, 0);
+        Image assembled = picture_of(&graph, user, output);
+        check(graph_connect(&graph, blade, user, 0), node_info(users[i])->name);
+        Image single = picture_of(&graph, user, output);
+        check(count_pixels(&single) > 0 && same_image(&single, &assembled), "takes a blade");
+        image_free(&assembled);
+        image_free(&single);
+    }
 }
 
 static void check_empty_inputs(void)
@@ -121,6 +140,7 @@ int main(void)
     check_empty_inputs();
     check_missing_parts();
     check_left_out_nodes();
+    check_single_parts();
 
     // Added back to front, so running them by number would not work.
     Graph graph = {0};

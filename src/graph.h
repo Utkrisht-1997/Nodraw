@@ -10,8 +10,8 @@
 #define NODE_MAX_SETTINGS 4
 #define NO_NODE (-1)
 
-// What travels along a connection. Types must match, except that shading and
-// coloring happen by themselves if their nodes are left out.
+// What travels along a connection. A type also fits where a later one is needed,
+// because the missing steps happen by themselves. Only palettes stand alone.
 typedef enum {
     VALUE_PART,
     VALUE_OBJECT,
@@ -79,7 +79,7 @@ bool graph_connect(Graph *graph, int from, int to, int input);
 void graph_remove(Graph *graph, int index);
 
 // Returns the Output node. If there is none, it adds one after the last node.
-// Returns NO_NODE if that is not possible, because the last node makes no image.
+// Returns NO_NODE if that is not possible, because the last node makes nothing to show.
 int graph_output(Graph *graph);
 
 // Tells whether graph_connect would work, without changing anything. If not, reason

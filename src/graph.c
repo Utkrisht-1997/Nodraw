@@ -58,8 +58,7 @@ bool graph_set(Graph *graph, int index, int setting, double value)
 
 static bool fits(ValueType from, ValueType to)
 {
-    return from == to || (from == VALUE_OBJECT && (to == VALUE_SHADED || to == VALUE_IMAGE))
-        || (from == VALUE_SHADED && to == VALUE_IMAGE);
+    return from == to || (from < to && from != VALUE_PALETTE && to != VALUE_PALETTE);
 }
 
 bool graph_connect(Graph *graph, int from, int to, int input)
@@ -118,7 +117,7 @@ int graph_output(Graph *graph)
         }
     }
     const int last = graph->count - 1;
-    if (last < 0 || node_info(graph->nodes[last].kind)->output != VALUE_IMAGE) {
+    if (last < 0 || !fits(node_info(graph->nodes[last].kind)->output, VALUE_IMAGE)) {
         return NO_NODE;
     }
     const int output = graph_add(graph, NODE_OUTPUT);
