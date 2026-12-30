@@ -49,6 +49,8 @@ typedef struct {
     // If it isn't 0, this is not a shape, but a line around that many layers before it.
     int around;
     Color line;
+    // If it isn't 0, there is no line. Instead, the last ones of those layers cut a hole into the others.
+    int cutters;
     int layer;     // The node that this part is a layer of: its shape, or the last Layer node.
 } Part;
 

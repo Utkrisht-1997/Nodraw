@@ -28,6 +28,8 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_ASSEMBLE] = {"Assemble", VALUE_OBJECT, 4, {VALUE_PART, VALUE_PART, VALUE_PART, VALUE_PART}},
     // All its inputs are parts, because VALUE_PART is 0.
     [NODE_COMBINE] = {"Combine", VALUE_OBJECT, NODE_MAX_INPUTS, {VALUE_PART}},
+    // The second one may be empty, so that the picture stays while you are still connecting.
+    [NODE_CUT] = {"Cut", VALUE_OBJECT, 2, {VALUE_OBJECT, VALUE_PART}},
     [NODE_LAYER] = {"Layer", VALUE_OBJECT, 1, {VALUE_OBJECT}},
     [NODE_MOVE] = {"Move", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Right", 0, -256, 256}, {"Down", 0, -256, 256}}},
     [NODE_ROTATE] = {"Rotate", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Degrees", 45, -360, 360}}},

@@ -197,6 +197,8 @@ if it is missed:
 - Ranges and the "new sword" button
 - Undo
 - Palettes of your own: change single colours of a palette, for each material
+- A custom surface that starts from the surface you had, and keeps a curve you already changed
+- The word "Height" at the curve of a custom surface
 - The shape playground: dragging the corners of a Polygon with the mouse
 - Animation, where each layer moves on its own
 

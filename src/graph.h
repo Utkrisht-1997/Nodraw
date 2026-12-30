@@ -29,6 +29,7 @@ typedef enum {
     NODE_POMMEL,
     NODE_ASSEMBLE,
     NODE_COMBINE,
+    NODE_CUT,
     NODE_LAYER,
     NODE_MOVE,
     NODE_ROTATE,
