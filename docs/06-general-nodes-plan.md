@@ -195,7 +195,7 @@ Several boxes become one. It can be used again and again, and each use can be di
 | 38 | A look for each layer | Give one layer its own palette or outline, a surface with your own curve, or light from another side |
 | 39 | Cut | **Make an axe:** cut a bite out of a round head |
 | 40 | Make a node | Select boxes, turn them into one, choose its settings, and open it again |
-| 41 | The sword from general nodes | Open the Blade node and see how it is made. Assemble and Color are gone |
+| 41 | The sword from general nodes | Open the Blade box and see how it is made. The old sword parts and Assemble are gone |
 | 42 | Save and open | Close Nodraw and continue the next day |
 | 42b | **Feedback by the owner** | Make a few things, and say what should change: node settings, a Center node, and everything else |
 | 43 | Save pictures | Save the finished picture, **or every layer as its own picture** |

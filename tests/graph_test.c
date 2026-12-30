@@ -30,39 +30,35 @@ static void print_graph(const Graph *graph)
 static void check_connections(void)
 {
     Graph graph = {0};
-    const int blade = graph_add(&graph, NODE_BLADE);
-    const int guard = graph_add(&graph, NODE_GUARD);
-    const int handle = graph_add(&graph, NODE_HANDLE);
-    const int pommel = graph_add(&graph, NODE_POMMEL);
-    const int assemble = graph_add(&graph, NODE_ASSEMBLE);
+    const int ball = graph_add(&graph, NODE_ELLIPSE);
+    const int star = graph_add(&graph, NODE_POLYGON);
+    const int combine = graph_add(&graph, NODE_COMBINE);
     const int rotate = graph_add(&graph, NODE_ROTATE);
     const int shade = graph_add(&graph, NODE_SHADE);
     const int color = graph_add(&graph, NODE_COLORIZE);
     const int outline = graph_add(&graph, NODE_OUTLINE);
 
-    const bool connected = graph_connect(&graph, blade, assemble, 0)
-        && graph_connect(&graph, guard, assemble, 1)
-        && graph_connect(&graph, handle, assemble, 2)
-        && graph_connect(&graph, pommel, assemble, 3)
-        && graph_connect(&graph, assemble, rotate, 0)
+    const bool connected = graph_connect(&graph, ball, combine, 0)
+        && graph_connect(&graph, star, combine, 3)
+        && graph_connect(&graph, combine, rotate, 0)
         && graph_connect(&graph, rotate, shade, 0)
         && graph_connect(&graph, shade, color, 0)
         && graph_connect(&graph, color, outline, 0);
-    check(connected, "the sword graph can be connected");
-    check(graph.nodes[assemble].inputs[0] == blade && graph.nodes[assemble].inputs[3] == pommel,
+    check(connected, "a graph can be connected");
+    check(graph.nodes[combine].inputs[0] == ball && graph.nodes[combine].inputs[3] == star,
         "each connection goes to the right input");
     print_graph(&graph);
 
     check(!graph_connect(&graph, graph_add(&graph, NODE_OUTPUT), rotate, 0), "an image can't be rotated");
-    check(graph.nodes[rotate].inputs[0] == assemble, "a refused connection changes nothing");
-    check(!graph_connect(&graph, blade, rotate, 1), "an input that doesn't exist is refused");
-    check(!graph_connect(&graph, color, assemble, -1), "a negative input is refused");
-    check(!graph_connect(&graph, 99, assemble, 0), "a node that doesn't exist is refused");
-    check(!graph_connect(&graph, blade, NO_NODE, 0), "connecting to no node is refused");
+    check(graph.nodes[rotate].inputs[0] == combine, "a refused connection changes nothing");
+    check(!graph_connect(&graph, ball, rotate, 1), "an input that doesn't exist is refused");
+    check(!graph_connect(&graph, color, combine, -1), "a negative input is refused");
+    check(!graph_connect(&graph, 99, combine, 0), "a node that doesn't exist is refused");
+    check(!graph_connect(&graph, ball, NO_NODE, 0), "connecting to no node is refused");
 
-    const int dagger = graph_add(&graph, NODE_BLADE);
-    graph_connect(&graph, dagger, assemble, 0);
-    check(graph.nodes[assemble].inputs[0] == dagger, "a new connection replaces the old one");
+    const int other = graph_add(&graph, NODE_ELLIPSE);
+    graph_connect(&graph, other, combine, 0);
+    check(graph.nodes[combine].inputs[0] == other, "a new connection replaces the old one");
 }
 
 static bool is_valid_order(const Graph *graph, const int order[GRAPH_MAX_NODES])
@@ -92,17 +88,17 @@ static void check_order(void)
     const int shade = graph_add(&graph, NODE_SHADE);
     const int second = graph_add(&graph, NODE_ROTATE);
     const int first = graph_add(&graph, NODE_ROTATE);
-    const int blade = graph_add(&graph, NODE_BLADE);
-    const int assemble = graph_add(&graph, NODE_ASSEMBLE);
-    const int guard = graph_add(&graph, NODE_GUARD);
+    const int ball = graph_add(&graph, NODE_ELLIPSE);
+    const int combine = graph_add(&graph, NODE_COMBINE);
+    const int block = graph_add(&graph, NODE_RECTANGLE);
     const bool connected = graph_connect(&graph, color, outline, 0)
         && graph_connect(&graph, shade, color, 0)
         && graph_connect(&graph, second, shade, 0)
         && graph_connect(&graph, first, second, 0)
-        && graph_connect(&graph, assemble, first, 0)
-        && graph_connect(&graph, guard, assemble, 1);
+        && graph_connect(&graph, combine, first, 0)
+        && graph_connect(&graph, block, combine, 1);
     check(connected, "nodes can be connected in any order");
-    check(graph_connect(&graph, blade, assemble, 0) && graph_connect(&graph, blade, assemble, 2),
+    check(graph_connect(&graph, ball, combine, 0) && graph_connect(&graph, ball, combine, 2),
         "one node can feed two inputs");
 
     int order[GRAPH_MAX_NODES] = {0};
@@ -116,7 +112,7 @@ static void check_order(void)
 
     check(!graph_connect(&graph, first, first, 0), "a node can't feed itself");
     check(!graph_connect(&graph, second, first, 0), "a loop of two nodes is refused");
-    check(graph.nodes[first].inputs[0] == assemble, "a refused loop keeps the old connection");
+    check(graph.nodes[first].inputs[0] == combine, "a refused loop keeps the old connection");
 
     graph.nodes[first].inputs[0] = second;
     check(!graph_order(&graph, order), "a graph with a loop has no order");
@@ -137,12 +133,12 @@ static void check_settings(void)
     check(all_fit, "every setting starts within its limits");
 
     Graph graph = {0};
-    const int first = graph_add(&graph, NODE_GUARD);
-    const int second = graph_add(&graph, NODE_GUARD);
+    const int first = graph_add(&graph, NODE_RECTANGLE);
+    const int second = graph_add(&graph, NODE_RECTANGLE);
     const double *settings = graph.nodes[second].settings;
-    check(settings[0] == 11 && settings[1] == 2, "a new guard is 11 wide and 2 thick");
+    check(settings[0] == 16 && settings[1] == 10, "a new rectangle is 16 wide and 10 high");
     check(graph_set(&graph, second, 1, 3) && settings[1] == 3, "a setting can be changed");
-    check(settings[0] == 11 && graph.nodes[first].settings[1] == 2, "nothing else changes");
+    check(settings[0] == 16 && graph.nodes[first].settings[1] == 10, "nothing else changes");
 
     check(graph_set(&graph, second, 1, 1) && graph_set(&graph, second, 1, 64), "both limits are allowed");
     check(!graph_set(&graph, second, 1, 0.9) && !graph_set(&graph, second, 1, 64.1), "values past them are not");
@@ -165,7 +161,7 @@ static void check_reason(const Graph *graph, int from, int to, int input, const 
 static void check_reasons(void)
 {
     Graph graph = {0};
-    const int guard = graph_add(&graph, NODE_GUARD), output = graph_add(&graph, NODE_OUTPUT);
+    const int block = graph_add(&graph, NODE_RECTANGLE), output = graph_add(&graph, NODE_OUTPUT);
     const int first = graph_add(&graph, NODE_ROTATE), second = graph_add(&graph, NODE_ROTATE);
     char reason[160] = "old text";
     check(graph_can_connect(&graph, first, second, 0, reason, sizeof(reason)) && reason[0] == '\0',
@@ -178,7 +174,7 @@ static void check_reasons(void)
     check_reason(&graph, second, first, 0,
         "This would make a loop, because that Rotate already uses the result of this Rotate.");
     check_reason(&graph, NO_NODE, first, 0, "");
-    check_reason(&graph, guard, guard, 0, "");
+    check_reason(&graph, block, block, 0, "");
 }
 
 static void check_output(void)
@@ -190,7 +186,7 @@ static void check_output(void)
     check(output == 1 && graph.nodes[output].kind == NODE_OUTPUT, "an output is added");
     check(graph.nodes[output].inputs[0] == color, "it shows the last node");
 
-    graph_add(&graph, NODE_BLADE);
+    graph_add(&graph, NODE_ELLIPSE);
     check(graph_output(&graph) == output && graph.count == 3, "later nodes don't add another one");
     graph.nodes[output].inputs[0] = NO_NODE;
     check(graph_output(&graph) == output && graph.nodes[output].inputs[0] == NO_NODE, "it can stay unconnected");
@@ -206,7 +202,7 @@ static void check_move_input(void)
     Graph graph = {0};
     const int combine = graph_add(&graph, NODE_COMBINE);
     for (int i = 0; i < 4; i++) {
-        graph_connect(&graph, graph_add(&graph, NODE_BLADE), combine, i);
+        graph_connect(&graph, graph_add(&graph, NODE_ELLIPSE), combine, i);
     }
     const int *inputs = graph.nodes[combine].inputs;
     bool moved = graph_move_input(&graph, combine, 0, 2);
@@ -223,9 +219,9 @@ static void check_move_input(void)
 static void check_attach(void)
 {
     Graph graph = {0};
-    const int combine = graph_add(&graph, NODE_COMBINE), blade = graph_add(&graph, NODE_BLADE);
+    const int combine = graph_add(&graph, NODE_COMBINE), ball = graph_add(&graph, NODE_ELLIPSE);
     for (int i = 0; i < 3; i++) {
-        graph_connect(&graph, blade, combine, i);
+        graph_connect(&graph, ball, combine, i);
     }
     const Attachment *attached = graph.nodes[combine].attached;
     check(graph_attach(&graph, combine, 1, (Attachment){SIDE_ABOVE, 0, 2}) && attached[1].distance == 2
@@ -235,7 +231,7 @@ static void check_attach(void)
             && !graph_attach(&graph, combine, 0, (Attachment){SIDE_BELOW, 0, 0}) && attached[0].side == SIDE_NONE,
         "an object can't be attached to itself, not even through others");
     check(!graph_attach(&graph, combine, 0, (Attachment){SIDE_BELOW, 3, 0})
-            && !graph_attach(&graph, blade, 0, (Attachment){SIDE_BELOW, 1, 0}),
+            && !graph_attach(&graph, ball, 0, (Attachment){SIDE_BELOW, 1, 0}),
         "both objects must be there");
     check(graph_attach(&graph, combine, 1, (Attachment){0}) && attached[1].side == SIDE_NONE
             && graph_attach(&graph, combine, 0, (Attachment){SIDE_BELOW, 2, 0}),
@@ -246,18 +242,19 @@ static void check_names(void)
 {
     Graph graph = {0};
     for (int i = 0; i < 3; i++) {
-        graph_add(&graph, NODE_BLADE);
+        graph_add(&graph, NODE_ELLIPSE);
     }
     const Node *nodes = graph.nodes;
-    check(strcmp(nodes[0].name, "Blade") == 0 && strcmp(nodes[2].name, "Blade 3") == 0, "every node has its own name");
+    check(strcmp(nodes[0].name, "Ellipse") == 0 && strcmp(nodes[2].name, "Ellipse 3") == 0,
+        "every node has its own name");
     check(graph_rename(&graph, 0, "Small hat") && graph_rename(&graph, 0, nodes[0].name)
-            && strcmp(nodes[graph_add(&graph, NODE_BLADE)].name, "Blade") == 0,
+            && strcmp(nodes[graph_add(&graph, NODE_ELLIPSE)].name, "Ellipse") == 0,
         "a node can be renamed, and its old name is free again");
     static const char *const wrong[] = {"", "small HAT", "Small_hat", "2 hats", " hat", "hat ", "hat=2", "h\xC3\xBCt",
         "a name with more than thirty one"};
     bool refused = true;
     for (int i = 0; i < 9; i++) {
-        refused = refused && !graph_rename(&graph, 1, wrong[i]) && strcmp(nodes[1].name, "Blade 2") == 0;
+        refused = refused && !graph_rename(&graph, 1, wrong[i]) && strcmp(nodes[1].name, "Ellipse 2") == 0;
     }
     check(refused, "taken names and those that a file can't have are refused");
 }
@@ -265,25 +262,25 @@ static void check_names(void)
 static void check_remove(void)
 {
     Graph graph = {0};
-    const int blade = graph_add(&graph, NODE_BLADE), assemble = graph_add(&graph, NODE_ASSEMBLE);
+    const int ball = graph_add(&graph, NODE_ELLIPSE), inner = graph_add(&graph, NODE_COMBINE);
     const int shade = graph_add(&graph, NODE_SHADE);
     int combine = graph_add(&graph, NODE_COMBINE);
-    const int guard = graph_add(&graph, NODE_GUARD);
-    graph_connect(&graph, blade, assemble, 0);
-    graph_connect(&graph, assemble, shade, 0);
+    const int block = graph_add(&graph, NODE_RECTANGLE);
+    graph_connect(&graph, ball, inner, 0);
+    graph_connect(&graph, inner, shade, 0);
     graph_connect(&graph, shade, combine, 0);
-    graph_connect(&graph, guard, combine, 1);
+    graph_connect(&graph, block, combine, 1);
 
     graph_remove(&graph, shade);
     combine--;
     check(graph.count == 4 && graph.nodes[combine].kind == NODE_COMBINE, "later nodes move down");
-    check(graph.nodes[combine].inputs[0] == assemble, "the two ends are joined");
-    check(graph.nodes[combine].inputs[1] == guard - 1, "other connections stay");
+    check(graph.nodes[combine].inputs[0] == inner, "the two ends are joined");
+    check(graph.nodes[combine].inputs[1] == block - 1, "other connections stay");
 
-    graph_remove(&graph, assemble);
+    graph_remove(&graph, inner);
     combine--;
-    check(graph.nodes[combine].inputs[0] == blade, "a single part takes the place of the sword");
-    graph_remove(&graph, blade);
+    check(graph.nodes[combine].inputs[0] == ball, "a single shape takes the place of both");
+    graph_remove(&graph, ball);
     graph_remove(&graph, NO_NODE);
     graph_remove(&graph, graph.count);
     check(graph.count == 2 && graph.nodes[0].inputs[1] == 1, "only nodes that exist can be removed");
@@ -315,15 +312,15 @@ int main(void)
     check(all_named, "every kind of node is described");
 
     Graph graph = {0};
-    const int blade = graph_add(&graph, NODE_BLADE);
+    const int ball = graph_add(&graph, NODE_ELLIPSE);
     const int color = graph_add(&graph, NODE_COLORIZE);
-    check(blade == 0 && color == 1, "nodes are numbered from 0");
+    check(ball == 0 && color == 1, "nodes are numbered from 0");
     check(graph.nodes[color].kind == NODE_COLORIZE, "a node remembers its kind");
     check(graph.nodes[color].inputs[0] == NO_NODE, "a new node has nothing connected");
 
     while (graph.count < GRAPH_MAX_NODES) {
-        graph_add(&graph, NODE_BLADE);
+        graph_add(&graph, NODE_ELLIPSE);
     }
-    check(graph_add(&graph, NODE_BLADE) == NO_NODE, "a full graph refuses more nodes");
+    check(graph_add(&graph, NODE_ELLIPSE) == NO_NODE, "a full graph refuses more nodes");
     return failures == 0 ? 0 : 1;
 }

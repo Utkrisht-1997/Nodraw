@@ -3,7 +3,7 @@
 #define NODRAW_NODES_H
 
 #include "graph.h"
-#include "sword.h"
+#include "part.h"
 
 // The result of a node. Its kind of node decides which one of these is used.
 typedef union {

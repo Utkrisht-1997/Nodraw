@@ -50,9 +50,11 @@ void color_shades(Color color, Color shades[PALETTE_SHADES])
 }
 
 // How far to move to reach the nearest middle or edge of a pixel.
-static double to_pixel(double place, bool edge, double nudge)
+static double to_pixel(double place, bool edge)
 {
     const double half = edge ? 0 : 0.5;
+    // More than this could make the two halves of a shape different.
+    const double nudge = 0.0000001;
     // The nudge puts it slightly off, so no edge runs exactly through the middle of other pixels.
     // Without the first one, 15.9999999 would land a whole pixel before 16.
     return floor(place + nudge + 0.5 - half) + half + nudge - place;
@@ -68,28 +70,22 @@ static Point pixel_move(const Part *part)
         bottom = fmax(bottom, part->shape.points[i].y);
     }
     // A shape 6 pixels wide has its middle between two pixels, not on one.
-    const bool alone = part->snap == SNAP_ROUND;
-    // Even this little can make the two halves of a shape different, so it is less for these.
-    const double nudge = alone ? 0.0000001 : 0.0001;
     return (Point){
-        to_pixel((left + right) / 2, alone && lround(right - left) % 2 == 0, nudge),
-        to_pixel((top + bottom) / 2, alone && lround(bottom - top) % 2 == 0, nudge),
+        to_pixel((left + right) / 2, lround(right - left) % 2 == 0),
+        to_pixel((top + bottom) / 2, lround(bottom - top) % 2 == 0),
     };
 }
 
-void parts_place(Part *parts, int count, Point center, double degrees)
+void parts_place(Part *parts, int count, Point center)
 {
     int leader = -1;
     for (int i = 0; i < count; i++) {
-        const Shape turned = shape_rotate(parts[i].shape, (Point){0, 0}, degrees);
-        parts[i].shape = shape_move(turned, center.x, center.y);
+        parts[i].shape = shape_move(parts[i].shape, center.x, center.y);
         if (parts[i].shape.count == 0) {
             continue;
         }
         // Being attached counts first, so that the order of attached objects doesn't matter.
-        if (leader < 0 || (parts[leader].attached && !parts[i].attached)
-            || (parts[leader].attached == parts[i].attached && parts[i].snap == SNAP_LEAD
-                && parts[leader].snap != SNAP_LEAD)) {
+        if (leader < 0 || (parts[leader].attached && !parts[i].attached)) {
             leader = i;
         }
     }
@@ -100,11 +96,12 @@ void parts_place(Part *parts, int count, Point center, double degrees)
     // All parts make the same move first, so no gaps can open between them.
     const Point move = pixel_move(&parts[leader]);
     for (int i = 0; i < count; i++) {
-        parts[i].shape = shape_move(parts[i].shape, move.x, move.y);
-        if (parts[i].snap == SNAP_ROUND) {
-            const Point own = pixel_move(&parts[i]);
-            parts[i].shape = shape_move(parts[i].shape, own.x, own.y);
+        if (parts[i].shape.count == 0) {
+            continue;
         }
+        parts[i].shape = shape_move(parts[i].shape, move.x, move.y);
+        const Point own = pixel_move(&parts[i]);
+        parts[i].shape = shape_move(parts[i].shape, own.x, own.y);
     }
 }
 

@@ -15,7 +15,7 @@ add_library(options INTERFACE)
 
 add_library(engine STATIC
   src/draw.c src/graph.c src/image.c src/nodes.c src/part.c src/png.c
-  src/point.c src/read.c src/run.c src/seed.c src/shade.c src/shape.c src/surface.c src/sword.c src/token.c)
+  src/point.c src/read.c src/run.c src/seed.c src/shade.c src/shape.c src/surface.c src/token.c)
 target_include_directories(engine PUBLIC src)
 target_link_libraries(engine PUBLIC options)
 
@@ -114,7 +114,7 @@ set_tests_properties(prints_version PROPERTIES
 add_test(NAME makes_sword COMMAND nodraw ${CMAKE_SOURCE_DIR}/examples/sword.txt ${CMAKE_BINARY_DIR}/sword.png)
 add_test(NAME reports_mistake COMMAND nodraw ${CMAKE_SOURCE_DIR}/tests/mistake.txt mistake.png)
 set_tests_properties(reports_mistake PROPERTIES
-  PASS_REGULAR_EXPRESSION "mistake.txt, line 2: there is no kind of node called \"Gaurd\"")
+  PASS_REGULAR_EXPRESSION "mistake.txt, line 2: there is no kind of node called \"Rectangel\"")
 add_test(NAME reports_missing_file COMMAND nodraw missing.txt missing.png)
 set_tests_properties(reports_missing_file PROPERTIES PASS_REGULAR_EXPRESSION "missing.txt can't be opened")
 add_test(NAME refuses_wrong_seed COMMAND nodraw missing.txt sword.png 1.5)
@@ -150,11 +150,6 @@ target_link_libraries(draw_test PRIVATE engine)
 target_compile_definitions(draw_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
 add_test(NAME draw COMMAND draw_test)
 
-add_executable(sword_test tests/sword_test.c)
-target_link_libraries(sword_test PRIVATE engine)
-target_compile_definitions(sword_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
-add_test(NAME sword COMMAND sword_test)
-
 add_executable(surface_test tests/surface_test.c)
 target_link_libraries(surface_test PRIVATE engine)
 target_compile_definitions(surface_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
@@ -162,17 +157,14 @@ add_test(NAME surface COMMAND surface_test)
 
 add_executable(shade_test tests/shade_test.c)
 target_link_libraries(shade_test PRIVATE engine)
-target_compile_definitions(shade_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
 add_test(NAME shade COMMAND shade_test)
 
 add_executable(part_test tests/part_test.c)
 target_link_libraries(part_test PRIVATE engine)
-target_compile_definitions(part_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
 add_test(NAME part COMMAND part_test)
 
 add_executable(outline_test tests/outline_test.c)
 target_link_libraries(outline_test PRIVATE engine)
-target_compile_definitions(outline_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
 add_test(NAME outline COMMAND outline_test)
 
 add_executable(graph_test tests/graph_test.c)

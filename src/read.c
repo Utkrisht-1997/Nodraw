@@ -190,7 +190,7 @@ static bool read_node(Graph *graph, int group, const Token *name, Reader *reader
     }
     const Token word = token_read(reader);
     if (word.kind != TOKEN_WORD) {
-        return fail(error, name->line, "after the = there must be a kind of node, such as Blade");
+        return fail(error, name->line, "after the = there must be a kind of node, such as Rectangle");
     }
     int kind = 0;
     while (kind < NODE_KIND_COUNT && !is_word(&word, node_info((NodeKind)kind)->name)) {

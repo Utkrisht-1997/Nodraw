@@ -45,7 +45,7 @@ static void check_wrong(const char *text)
 
 int main(void)
 {
-    const char *text = "sword = Assemble blade guard\n# A comment\nturned = Rotate sword degrees -45";
+    const char *text = "sword = Combine blade guard\n# A comment\nturned = Rotate sword degrees -45";
     Reader reader = {text, 1};
     Token token = token_read(&reader);
     check(token.start == text && token.length == 5, "the first word is sword");

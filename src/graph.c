@@ -20,12 +20,6 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_ELLIPSE] = {"Ellipse", VALUE_PART, 0, {0}, {{"Width", 16, 1, 64}, {"Height", 16, 1, 64}}},
     [NODE_POLYGON] = {"Polygon", VALUE_PART, 0, {0},
         {{"Width", 16, 1, 64}, {"Height", 16, 1, 64}, {"Corners", 6, 3, 12}, {"Star", 0, 0, 0.9}}},
-    [NODE_BLADE] = {"Blade", VALUE_PART, 0, {0},
-        {{"Length", 26, 1, 256}, {"Width", 5, 1, 64}, {"Tip length", 4, 0, 256}, {"Taper", 0.1, 0, 1}}},
-    [NODE_GUARD] = {"Guard", VALUE_PART, 0, {0}, {{"Width", 11, 1, 256}, {"Thickness", 2, 1, 64}}},
-    [NODE_HANDLE] = {"Handle", VALUE_PART, 0, {0}, {{"Length", 8, 1, 256}, {"Width", 3, 1, 64}}},
-    [NODE_POMMEL] = {"Pommel", VALUE_PART, 0, {0}, {{"Size", 5, 1, 64}}},
-    [NODE_ASSEMBLE] = {"Assemble", VALUE_OBJECT, 4, {VALUE_PART, VALUE_PART, VALUE_PART, VALUE_PART}},
     // All its inputs are parts, because VALUE_PART is 0.
     [NODE_COMBINE] = {"Combine", VALUE_OBJECT, NODE_MAX_INPUTS, {VALUE_PART}},
     // The second one may be empty, so that the picture stays while you are still connecting.

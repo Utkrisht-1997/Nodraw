@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "nodes.h"
 
-
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,7 +30,7 @@ static bool give_part(Part part, Value *output)
 // Until it goes through a Material node, every basic shape is made of steel.
 static Part steel_part(Shape shape, double width, double height)
 {
-    return (Part){shape, {SURFACE_ROUND, fmin(width, height) / 2}, MATERIAL_STEEL, SNAP_ROUND};
+    return (Part){shape, {SURFACE_ROUND, fmin(width, height) / 2}, MATERIAL_STEEL};
 }
 
 static bool run_rectangle(const double *settings, const Value *const *inputs, Value *output)
@@ -81,30 +80,6 @@ static bool run_polygon(const double *settings, const Value *const *inputs, Valu
     return give_part(steel_part(shape, width, height), output);
 }
 
-static bool run_blade(const double *settings, const Value *const *inputs, Value *output)
-{
-    (void)inputs;
-    return give_part(blade_part((Blade){settings[0], settings[1], settings[2], settings[3]}), output);
-}
-
-static bool run_guard(const double *settings, const Value *const *inputs, Value *output)
-{
-    (void)inputs;
-    return give_part(guard_part((Guard){settings[0], settings[1]}), output);
-}
-
-static bool run_handle(const double *settings, const Value *const *inputs, Value *output)
-{
-    (void)inputs;
-    return give_part(handle_part((Handle){settings[0], settings[1]}), output);
-}
-
-static bool run_pommel(const double *settings, const Value *const *inputs, Value *output)
-{
-    (void)inputs;
-    return give_part(pommel_part((Pommel){settings[0]}), output);
-}
-
 // Puts the layers of all inputs into one object, the first input at the back. Each section
 // is the part of it that came from one input, so sections must not be freed.
 static bool join_inputs(const Value *const *inputs, Object *object, Object sections[NODE_MAX_INPUTS])
@@ -139,21 +114,6 @@ static bool join_inputs(const Value *const *inputs, Object *object, Object secti
             // Attached layers have the group of another one, so the last layer may not have the last group.
             next = sections[i].layers[j].group >= next ? sections[i].layers[j].group + 1 : next;
         }
-    }
-    return true;
-}
-
-static bool run_assemble(const double *settings, const Value *const *inputs, Value *output)
-{
-    (void)settings;
-    Object sections[NODE_MAX_INPUTS] = {0};
-    if (!join_inputs(inputs, &output->object, sections)) {
-        return false;
-    }
-    sword_stack(sections);
-    for (int i = 0; i < output->object.count; i++) {
-        output->object.layers[i].group = 0;
-        output->object.layers[i].attached = false;
     }
     return true;
 }
@@ -220,6 +180,52 @@ static void join_sides(Object *object, const Object *other, double outside)
             }
         }
     }
+}
+
+// Where the object begins and ends at this x. It changes nothing if there is nothing.
+static void ends_at(const Object *object, double x, double *top, double *bottom)
+{
+    double highest = INFINITY, lowest = -INFINITY;
+    for (int i = 0; i < object->count; i++) {
+        const Shape *shape = &object->layers[i].shape;
+        for (int j = 0; !object->layers[i].cutter && j < shape->count; j++) {
+            const Point a = shape->points[j], b = shape->points[(j + 1) % shape->count];
+            if ((a.x <= x) != (b.x <= x)) {
+                const double y = a.y + (x - a.x) * (b.y - a.y) / (b.x - a.x);
+                highest = fmin(highest, y);
+                lowest = fmax(lowest, y);
+            }
+        }
+    }
+    if (highest <= lowest) {
+        *top = highest;
+        *bottom = lowest;
+    }
+}
+
+// How far the lower object must move down to meet the upper one. Round objects sink in a
+// little, so that they don't touch at a single point only.
+static double object_drop(const Object *upper, const Object *lower)
+{
+    const Box above = box_around(upper->layers, upper->count), below = box_around(lower->layers, lower->count);
+    // How much wider the upper one is. If they are about equal, both count as the narrow one.
+    const double wider = above.right - above.left - (below.right - below.left);
+    const double touching = above.bottom - below.top;
+    const double left = fmax(above.left, below.left), right = fmin(above.right, below.right);
+    const int steps = 64;
+    double drop = touching;
+    for (int i = 0; i < steps && left < right; i++) {
+        double top = INFINITY, bottom = -INFINITY, unused;
+        const double x = left + (right - left) * (i + 0.5) / steps;
+        ends_at(upper, x, &unused, &bottom);
+        ends_at(lower, x, &top, &unused);
+        // The narrow one meets the other with its last row of pixels, so only that row counts.
+        const bool last_row = (wider < 0.5 && above.bottom - bottom < 1) || (wider > -0.5 && top - below.top < 1);
+        if (last_row && top < INFINITY && bottom > -INFINITY) {
+            drop = fmin(drop, bottom - top);
+        }
+    }
+    return drop;
 }
 
 // Puts an object next to the one it is attached to, after that one is in its own place.
@@ -516,7 +522,7 @@ static bool place_groups(Object *object, Point center)
                 group.layers[count++] = object->layers[i];
             }
         }
-        parts_place(group.layers, count, center, 0);
+        parts_place(group.layers, count, center);
         for (int i = 0; i < object->count; i++) {
             if (object->layers[i].group == number) {
                 object->layers[i] = group.layers[next++];
@@ -687,11 +693,6 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_RECTANGLE] = run_rectangle,
     [NODE_ELLIPSE] = run_ellipse,
     [NODE_POLYGON] = run_polygon,
-    [NODE_BLADE] = run_blade,
-    [NODE_GUARD] = run_guard,
-    [NODE_HANDLE] = run_handle,
-    [NODE_POMMEL] = run_pommel,
-    [NODE_ASSEMBLE] = run_assemble,
     [NODE_CUT] = run_cut,
     [NODE_LAYER] = run_layer,
     [NODE_MOVE] = run_move,

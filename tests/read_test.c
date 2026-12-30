@@ -26,11 +26,11 @@ static void check_error(const char *text, int line, const char *message)
 }
 
 static const char *const sword =
-    "blade    = Blade length 20 width 7 tip_length 6\n"
-    "guard    = Guard width 13\n"
-    "handle   = Handle\n"
-    "pommel   = Pommel size 6\n"
-    "sword    = Assemble blade guard handle pommel\n"
+    "guard    = Rectangle width 13 height 3\n"
+    "blade    = Rectangle height 20 width 7\n"
+    "handle   = Rectangle width 3 height 8\n"
+    "pommel   = Ellipse width 6 height 6\n"
+    "sword    = Combine guard blade above guard handle below guard pommel below handle\n"
     "turned   = Rotate sword degrees 45\n"
     "shaded   = Shade turned\n"
     "colors   = Colorize shaded palette Classic\n"
@@ -41,10 +41,10 @@ static void check_sword(void)
     Graph graph;
     ReadError error;
     check(graph_read(&graph, sword, 0, &error) && graph.count == 9, "a whole sword can be read");
-    const Node *blade = &graph.nodes[0], *assemble = &graph.nodes[4];
-    check(blade->settings[0] == 20 && blade->settings[2] == 6, "settings are read");
-    check(blade->settings[3] == 0.1, "a setting that is left out keeps its start value");
-    check(assemble->inputs[0] == 0 && assemble->inputs[3] == 3, "nodes are connected in the order they are written");
+    const Node *blade = &graph.nodes[1], *combine = &graph.nodes[4];
+    check(blade->settings[0] == 7 && blade->settings[1] == 20, "settings are read");
+    check(graph.nodes[7].settings[1] == 0x9646BE, "a setting that is left out keeps its start value");
+    check(combine->inputs[0] == 0 && combine->inputs[3] == 3, "nodes are connected in the order they are written");
 
     Image image;
     check(graph_run(&graph, graph_output(&graph), &image) && png_save(&image, OUTPUT_DIR "/from_text.png"),
@@ -54,7 +54,7 @@ static void check_sword(void)
 
 static void check_ranges(void)
 {
-    const char *text = "long = Blade length 20 to 30 width 4\nlast = Blade length 20 to 30";
+    const char *text = "long = Rectangle width 20 to 30 height 4\nlast = Rectangle width 20 to 30";
     Graph graph, other;
     ReadError error;
     bool fits = true, again = true;
@@ -75,7 +75,7 @@ static void check_ranges(void)
 
 static void check_combine(void)
 {
-    char text[256] = "a = Blade\nb = Guard\nc = Combine";
+    char text[256] = "a = Ellipse\nb = Rectangle\nc = Combine";
     Graph graph;
     ReadError error;
     bool read = graph_read(&graph, text, 0, &error) && graph.nodes[2].inputs[0] == NO_NODE;
@@ -131,7 +131,7 @@ static void check_attached(void)
     for (int i = 0; i < 3; i++) {
         value_free(graph.nodes[i].kind, &values[i]);
     }
-    check_error("a = Blade\nb = Guard\nc = Combine a above b b", 3,
+    check_error("a = Ellipse\nb = Rectangle\nc = Combine a above b b", 3,
         "\"b\" must come earlier in this Combine, because \"above\" needs it");
 }
 
@@ -185,11 +185,40 @@ static void check_meeting(void)
     check(gaps == 0, "a ball and a rod of any width meet without a gap");
 }
 
+// A longer or turned handle must not change how large the guard and the round pommel look.
+static void check_steady(void)
+{
+    bool steady = true;
+    for (int turn = 0; turn < 24; turn++) {
+        int guard = 0;
+        for (double length = 6; length <= 10; length += 0.25) {
+            char text[256];
+            snprintf(text, sizeof(text), "g = Rectangle width 11 height 2\nh = Rectangle width 3 height %g\n"
+                "p = Ellipse width 5 height 5\nc = Combine g h below g p below h\nr = Rotate c degrees %d\n"
+                "o = Output r", length, turn * 15);
+            Graph graph;
+            ReadError error;
+            Image images[2] = {0};
+            steady = steady && graph_read(&graph, text, 0, &error) && graph_run_layer(&graph, (Layer){0, 5}, &images[0])
+                && graph_run_layer(&graph, (Layer){2, 5}, &images[1]);
+            int counts[2] = {0};
+            for (int i = 0; steady && i < 2 * 32 * 32; i++) {
+                counts[i % 2] += images[i % 2].pixels[i / 2].a > 0;
+            }
+            guard = guard == 0 ? counts[0] : guard;
+            steady = steady && guard > 0 && counts[0] == guard && counts[1] == 21;
+            image_free(&images[0]);
+            image_free(&images[1]);
+        }
+    }
+    check(steady, "attached parts keep their size at every angle");
+}
+
 // Every part alone must look the same, wherever its object is in the list.
 static void check_attached_order(void)
 {
     const char *form = "a = Ellipse width %d height 11\nm = Move a down 7\nb = Ellipse width 9 height %d\n"
-        "c = Blade length 7 width %d\nd = Rectangle width 5 height %d\n"
+        "c = Rectangle width %d height 7\nd = Rectangle width 5 height %d\n"
         "e = Combine m b above m c left_of b d above b\no = Output e";
     int jumps = 0;
     for (int size = 3; size < 9; size++) {
@@ -282,24 +311,26 @@ static void check_groups(void)
     check(graph_read(&graph, "a = Ellipse\nb = Group\nc = Combine a\nend\n", 0, &error) && nodes[2].open[0],
         "that dot stays without its line");
 
-    check(graph_read(&graph, "a = Group\nshow = Blade\nshow show WIDTH tip_length\nend", 0, &error)
-            && nodes[1].shown[1] && nodes[1].shown[2] && !nodes[1].shown[0],
+    check(graph_read(&graph, "a = Group\nb = Ellipse\nshow = Taper b\nshow show LENGTH narrow_end\nend", 0, &error)
+            && nodes[2].shown[1] && nodes[2].shown[2] && !nodes[2].shown[0],
         "a group can show settings, and a node can still be called show");
-    check_error("a = Blade\nshow a width", 2,
+    check_error("a = Ellipse\nshow a width", 2,
         "\"show\" must be inside of a Group, with a node and its settings after it");
-    check_error("a = Group\nb = Blade\nshow b\nend", 3,
+    check_error("a = Group\nb = Ellipse\nshow b\nend", 3,
         "\"show\" must be inside of a Group, with a node and its settings after it");
-    check_error("b = Blade\na = Group\nshow b width", 3, "there is no node called \"b\" in this Group above this line");
-    check_error("a = Group\nb = Blade\nshow b width size", 3, "Blade has no setting called \"size\"");
-    check_error("a = Group\nb = Blade\nshow b width 5", 3, "after \"show\" there can only be a node and its settings");
-    check_error("a = Group\nb = Blade", 1, "A needs an \"end\" after its last node");
-    check_error("a = Blade\nend", 2, "there is no Group that could end here");
+    check_error("b = Ellipse\na = Group\nshow b width", 3,
+        "there is no node called \"b\" in this Group above this line");
+    check_error("a = Group\nb = Ellipse\nshow b width size", 3, "Ellipse has no setting called \"size\"");
+    check_error("a = Group\nb = Ellipse\nshow b width 5", 3,
+        "after \"show\" there can only be a node and its settings");
+    check_error("a = Group\nb = Ellipse", 1, "A needs an \"end\" after its last node");
+    check_error("a = Ellipse\nend", 2, "there is no Group that could end here");
     check_error("a = Group\n\nend", 3, "there is nothing inside of A");
-    check_error("a = Group\nb = Blade\nend\nc = Rotate b", 4, "there is no node called \"b\" above this line");
-    check_error("a = Group\nb = Blade\nc = Rotate a\nend", 3, "there is no node called \"a\" above this line");
-    check_error("a = Group\nb = Blade\nB = Blade\nend", 3, "there is already a node called \"B\"");
-    check_error("a = Blade\nb = Group a\nend", 2, "\"a\" is one node too many for Group");
-    check_error("a = Group\nb = Blade\nc = Output b\nend", 3,
+    check_error("a = Group\nb = Ellipse\nend\nc = Rotate b", 4, "there is no node called \"b\" above this line");
+    check_error("a = Group\nb = Ellipse\nc = Rotate a\nend", 3, "there is no node called \"a\" above this line");
+    check_error("a = Group\nb = Ellipse\nB = Ellipse\nend", 3, "there is already a node called \"B\"");
+    check_error("a = Ellipse\nb = Group a\nend", 2, "\"a\" is one node too many for Group");
+    check_error("a = Group\nb = Ellipse\nc = Output b\nend", 3,
         "Output can't be inside of a Group, because it shows the picture");
 }
 
@@ -310,58 +341,58 @@ int main(void)
 
     Graph graph;
     ReadError error;
-    const char *text = "# My sword\nblade = Blade\n\nedge = blade width 6 # Again\ncolors = COLORIZE edge";
+    const char *text = "# My sword\nblade = Rectangle\n\nedge = rectangle width 6 # Again\ncolors = COLORIZE edge";
     check(graph_read(&graph, text, 0, &error), "a text can be read");
     check(graph.count == 3, "every line with a name is one node");
-    check(graph.nodes[0].kind == NODE_BLADE && graph.nodes[2].kind == NODE_COLORIZE, "the kinds are right");
-    check(graph.nodes[1].kind == NODE_BLADE, "capitals don't matter");
-    check(graph_read(&graph, "x = Blade\na = Colorize x palette fire\nb = Colorize x palette CLASSIC\n"
+    check(graph.nodes[0].kind == NODE_RECTANGLE && graph.nodes[2].kind == NODE_COLORIZE, "the kinds are right");
+    check(graph.nodes[1].kind == NODE_RECTANGLE, "capitals don't matter");
+    check(graph_read(&graph, "x = Ellipse\na = Colorize x palette fire\nb = Colorize x palette CLASSIC\n"
                               "c = Colorize x palette 1", 0, &error)
             && graph.nodes[1].settings[0] == 1 && graph.nodes[2].settings[0] == 0 && graph.nodes[3].settings[0] == 1,
         "a choice can be a name or its number");
     check(graph_read(&graph, "", 0, &error) && graph.count == 0, "an empty text gives an empty graph");
 
-    check_error("a = Blade\nb = Colorize a a", 2, "\"a\" is one node too many for Colorize");
+    check_error("a = Ellipse\nb = Colorize a a", 2, "\"a\" is one node too many for Colorize");
 
-    check_error("a = Blade\n= Guard", 2, "a line must start with a name");
-    check_error("\nblade Blade", 2, "there must be a = after \"blade\"");
-    check_error("blade =\n", 1, "after the = there must be a kind of node, such as Blade");
-    check_error("blade = Blde", 1, "there is no kind of node called \"Blde\"");
-    check_error("blade = Blades", 1, "there is no kind of node called \"Blades\"");
-    check_error("blade = Blad", 1, "there is no kind of node called \"Blad\"");
-    check_error("blade = Blade !", 1, "there is something that is not a node or a setting");
-    check_error("a = Blade\nA = Guard", 2, "there is already a node called \"A\"");
+    check_error("a = Ellipse\n= Rectangle", 2, "a line must start with a name");
+    check_error("\nblade Ellipse", 2, "there must be a = after \"blade\"");
+    check_error("blade =\n", 1, "after the = there must be a kind of node, such as Rectangle");
+    check_error("blade = Elipse", 1, "there is no kind of node called \"Elipse\"");
+    check_error("blade = Ellipses", 1, "there is no kind of node called \"Ellipses\"");
+    check_error("blade = Ellips", 1, "there is no kind of node called \"Ellips\"");
+    check_error("blade = Ellipse !", 1, "there is something that is not a node or a setting");
+    check_error("a = Ellipse\nA = Rectangle", 2, "there is already a node called \"A\"");
 
-    check_error("a = Blade length 500", 1, "Length of Blade must be from 1 to 256, not 500");
-    check_error("a = Blade length 5 to 500", 1, "Length of Blade must be from 1 to 256, not 500");
-    check_error("a = Blade length 0 to 5", 1, "Length of Blade must be from 1 to 256, not 0");
-    check_error("a = Blade length 9 to 5", 1, "Length must start with the smaller number: 5 to 9");
-    check_error("a = Blade length 9 to", 1, "\"to\" needs a number after it");
-    check_error("a = Blade size 5", 1, "Blade has no setting called \"size\"");
-    check_error("a = Blade length width 5", 1, "\"length\" needs a number after it");
-    check_error("a = Blade\nb = Colorize a palette frie", 2,
+    check_error("a = Ellipse width 500", 1, "Width of Ellipse must be from 1 to 64, not 500");
+    check_error("a = Ellipse width 5 to 500", 1, "Width of Ellipse must be from 1 to 64, not 500");
+    check_error("a = Ellipse width 0 to 5", 1, "Width of Ellipse must be from 1 to 64, not 0");
+    check_error("a = Ellipse width 9 to 5", 1, "Width must start with the smaller number: 5 to 9");
+    check_error("a = Ellipse width 9 to", 1, "\"to\" needs a number after it");
+    check_error("a = Ellipse size 5", 1, "Ellipse has no setting called \"size\"");
+    check_error("a = Ellipse width height 5", 1, "\"width\" needs a number after it");
+    check_error("a = Ellipse\nb = Colorize a palette frie", 2,
         "\"palette\" needs one of its choices after it, such as Classic");
-    check_error("a = Blade\nb = Colorize a palette", 2,
+    check_error("a = Ellipse\nb = Colorize a palette", 2,
         "\"palette\" needs one of its choices after it, such as Classic");
-    check_error("a = Blade\nb = Colorize a palette 3", 2, "Palette of Colorize must be from 0 to 2, not 3");
-    check_error("a = Blade length fire", 1, "\"length\" needs a number after it");
+    check_error("a = Ellipse\nb = Colorize a palette 3", 2, "Palette of Colorize must be from 0 to 2, not 3");
+    check_error("a = Ellipse width fire", 1, "\"width\" needs a number after it");
     check_error("a = Rotate gaurd", 1, "there is no node called \"gaurd\" above this line");
-    check_error("a = Rotate b\nb = Blade", 1, "there is no node called \"b\" above this line");
+    check_error("a = Rotate b\nb = Ellipse", 1, "there is no node called \"b\" above this line");
     check_error("a = Rotate a", 1, "there is no node called \"a\" above this line");
-    check_error("a = Blade\nb = Output a\nc = Rotate b", 3, "Rotate needs an object here, but \"b\" is an image");
-    check_error("a = Blade\ndegrees = Output a\nb = Rotate degrees", 3,
+    check_error("a = Ellipse\nb = Output a\nc = Rotate b", 3, "Rotate needs an object here, but \"b\" is an image");
+    check_error("a = Ellipse\ndegrees = Output a\nb = Rotate degrees", 3,
         "Rotate needs an object here, but \"degrees\" is an image");
-    check_error("blades = Blade\nb = Rotate blade", 2, "there is no node called \"blade\" above this line");
-    check_error("a = Blade\nb = Guard a", 2, "\"a\" is one node too many for Guard");
-    check_error("a = Blade\nb = Assemble a", 2, "Assemble needs 4 nodes, not 1");
+    check_error("blades = Ellipse\nb = Rotate blade", 2, "there is no node called \"blade\" above this line");
+    check_error("a = Ellipse\nb = Rectangle a", 2, "\"a\" is one node too many for Rectangle");
+    check_error("a = Ellipse\nb = Cut a", 2, "Cut needs 2 nodes, not 1");
     check_error("a = Rotate degrees 45", 1, "Rotate needs 1 node, not 0");
 
-    char many[(GRAPH_MAX_NODES + 1) * 12] = "";
+    char many[(GRAPH_MAX_NODES + 1) * 14] = "";
     for (int i = 0; i < GRAPH_MAX_NODES; i++) {
-        snprintf(many + i * 11, 12, "n%03d=Blade\n", i);
+        snprintf(many + i * 13, 14, "n%03d=Ellipse\n", i);
     }
     check(graph_read(&graph, many, 0, &error) && graph.count == GRAPH_MAX_NODES, "256 nodes can be read");
-    snprintf(many + GRAPH_MAX_NODES * 11, 12, "last=Blade");
+    snprintf(many + GRAPH_MAX_NODES * 13, 14, "last=Ellipse");
     check_error(many, 257, "there can't be more than 256 nodes");
 
     char long_name[400] = "";
@@ -372,6 +403,7 @@ int main(void)
     check_combine();
     check_attached();
     check_meeting();
+    check_steady();
     check_attached_order();
     check_one_layer("Shade", "light From_right", "light From_bottom");
     check_one_layer("Colorize", "palette Fire", "palette Classic");
