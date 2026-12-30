@@ -95,7 +95,8 @@ bool graph_rename(Graph *graph, int index, const char *name)
         return false;
     }
     for (int i = 0; i < graph->count; i++) {
-        if (i != index && is_same_name(graph->nodes[i].name, name)) {
+        const bool together = graph->nodes[i].group == graph->nodes[index].group;
+        if (i != index && together && is_same_name(graph->nodes[i].name, name)) {
             return false;
         }
     }
@@ -104,7 +105,7 @@ bool graph_rename(Graph *graph, int index, const char *name)
     return true;
 }
 
-// If another node has the same name, this one gets a number, or a higher one.
+// If another node of its group has the same name, this one gets a number, or a higher one.
 static void make_unique(Graph *graph, int index)
 {
     char base[NODE_NAME_SIZE], name[NODE_NAME_SIZE + 12];
@@ -120,6 +121,14 @@ static void make_unique(Graph *graph, int index)
     for (int number = 2; !graph_rename(graph, index, name); number++) {
         snprintf(name, sizeof(name), "%s %d", base, number);
     }
+}
+
+void graph_put(Graph *graph, int index, int group, const char *name)
+{
+    graph->nodes[index].group = group;
+    // The name may be the node's own.
+    memmove(graph->nodes[index].name, name, strlen(name) + 1);
+    make_unique(graph, index);
 }
 
 int graph_add(Graph *graph, NodeKind kind)
@@ -327,7 +336,7 @@ int graph_group(Graph *graph, const bool chosen[GRAPH_MAX_NODES], char *reason, 
     for (int i = 0; i < group; i++) {
         graph->nodes[i].group = chosen[i] ? group : graph->nodes[i].group;
     }
-    graph->nodes[group].group = outer;
+    graph_put(graph, group, outer, node_info(NODE_GROUP)->name);
     graph->nodes[group].result = last;
     return group;
 }
@@ -504,7 +513,7 @@ static Added link_added(Graph *graph, const Graph *originals, Added original, in
         copy = *present;
     } else {
         graph_copy(graph, originals, original.root, graph != originals);
-        graph->nodes[copy.root].group = box;
+        graph_put(graph, copy.root, box, originals->nodes[original.root].name);
     }
     for (int i = 0; i < copy.size; i++) {
         graph->nodes[copy.first + i].original = original.first + i;
@@ -556,7 +565,7 @@ bool graph_add_to_original(Graph *graph, Graph *originals, Added added, char *re
     }
     const Added original = {originals->count, added.size, originals->count + added.root - added.first};
     graph_copy(originals, graph, added.root, false);
-    originals->nodes[original.root].group = target;
+    graph_put(originals, original.root, target, graph->nodes[added.root].name);
     add_to_copies(graph, originals, original, added);
     return true;
 }
@@ -758,8 +767,10 @@ void graph_remove(Graph *graph, int index)
             }
         }
     }
+    bool moved[GRAPH_MAX_NODES] = {false};
     for (int i = 0; i < graph->count; i++) {
         int *group = &graph->nodes[i].group;
+        moved[i - (i > index)] = *group == index;
         *group = *group == index ? outer : *group;
         *group -= *group > index;
         graph->nodes[i].result -= graph->nodes[i].result > index;
@@ -774,6 +785,11 @@ void graph_remove(Graph *graph, int index)
     for (int i = 0; i < graph->count; i++) {
         for (int j = 0; j < NODE_MAX_INPUTS; j++) {
             graph->nodes[i].inputs[j] -= graph->nodes[i].inputs[j] > index;
+        }
+    }
+    for (int i = 0; i < graph->count; i++) {
+        if (moved[i]) {
+            make_unique(graph, i);
         }
     }
 }

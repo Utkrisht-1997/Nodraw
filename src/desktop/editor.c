@@ -163,6 +163,15 @@ static void show_name(ImDrawList *list, ImVec2 corner, ImVec2 place, float width
     ImDrawList_PopClipRect(list);
 }
 
+// What the user sees of a node: its name, or the one of the closed box that it is in.
+static const char *visible_name(const Graph *graph, int index, int inside)
+{
+    while (graph_box(graph, index, inside) == NO_NODE) {
+        inside = graph->nodes[inside].group;
+    }
+    return graph->nodes[graph_box(graph, index, inside)].name;
+}
+
 // Inside of a group: names what comes from outside, and marks what gives the result.
 static void show_ends(ImDrawList *list, const Editor *editor, const Graph *graph, float u)
 {
@@ -172,8 +181,9 @@ static void show_ends(ImDrawList *list, const Editor *editor, const Graph *graph
         if (source != NO_NODE && graph_box(graph, node, editor->inside) != NO_NODE
             && graph_box(graph, source, editor->inside) == NO_NODE) {
             const ImVec2 end = output_place(editor, graph, source, node, input, u);
-            const float left = end.x - 5 * u - ImGui_CalcTextSize(graph->nodes[source].name).x;
-            ImDrawList_AddText(list, (ImVec2){left, end.y - 8 * u}, color, graph->nodes[source].name);
+            const char *name = visible_name(graph, source, editor->inside);
+            const float left = end.x - 5 * u - ImGui_CalcTextSize(name).x;
+            ImDrawList_AddText(list, (ImVec2){left, end.y - 8 * u}, color, name);
         }
     }
     const int result = graph_result(graph, editor->inside);
@@ -217,8 +227,7 @@ static void show_box(ImDrawList *list, const Editor *editor, const Graph *graph,
         // Many objects can be connected to Combine, so their names say more.
         const bool named = owner->kind == NODE_COMBINE && owner->inputs[input] != NO_NODE;
         // Most single inputs are called Object, so the name of the node inside says more.
-        const int source = named ? graph_box(graph, owner->inputs[input], editor->inside) : NO_NODE;
-        const char *name = named ? graph->nodes[source == NO_NODE ? owner->inputs[input] : source].name
+        const char *name = named ? visible_name(graph, owner->inputs[input], editor->inside)
             : behind && node_info(owner->kind)->input_count == 1 ? owner->name
                                                                  : input_name(owner->kind, input);
         show_name(list, corner, (ImVec2){x + 12 * u, top + 4 * u}, (named ? EYE_LEFT - 24 : BOX_WIDTH) * u,
@@ -421,7 +430,7 @@ static void show_rename(Editor *editor, Graph *graph, ImVec2 corner, float u)
         // Alone in a graph, only a wrong name is refused.
         Graph alone = {0};
         const bool taken = graph_rename(&alone, graph_add(&alone, NODE_OUTPUT), editor->typed);
-        editor->message = taken ? "Another node already has this name."
+        editor->message = taken ? "Another node here already has this name."
                                 : "A name needs a letter first, and then letters, digits or spaces.";
     }
     rename_original(graph, editor->renamed);
@@ -1109,8 +1118,11 @@ static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
     if (added == NO_NODE && made == NO_NODE) {
         return false;
     }
+    // Not the name it has now, because that got a number if it is taken outside.
+    const char *name = made == NO_NODE ? node_info(graph->nodes[added].kind)->name
+                                       : originals.graph.nodes[graph->nodes[made].original].name;
     added = added == NO_NODE ? made : added;
-    graph->nodes[added].group = editor->inside;
+    graph_put(graph, added, editor->inside, name);
     editor->places[added] = editor->menu;
     if (editor->inside != NO_NODE && editor->modifies && !add_to_original(editor, graph, first, added)) {
         return false;
@@ -1174,7 +1186,7 @@ static bool show_attach_menu(Editor *editor, Graph *graph, ImDrawList *list, flo
         }
         ImGui_PushIDInt(i);
         ImGui_BeginDisabled(!can_attach(graph, index, row, i));
-        if (ImGui_RadioButton(graph->nodes[node->inputs[i]].name, attached.to == i)) {
+        if (ImGui_RadioButton(visible_name(graph, node->inputs[i], editor->inside), attached.to == i)) {
             attached.to = i;
             changed = true;
         }

@@ -108,9 +108,12 @@ const NodeInfo *node_info(NodeKind kind);
 // with a number if there is already such a name.
 int graph_add(Graph *graph, NodeKind kind);
 
-// Returns false, changing nothing, if another node has this name or a graph file couldn't have
+// Returns false, changing nothing, if another node of the same group has this name or a graph file couldn't have
 // it. It needs a letter first and then letters, digits, spaces or _. Capitals don't matter.
 bool graph_rename(Graph *graph, int index, const char *name);
+
+// Puts a node into a group, or into none, with this name. It gets a number if the name is taken there.
+void graph_put(Graph *graph, int index, int group, const char *name);
 
 // Returns false, changing nothing, if there is no such setting or the value is
 // outside its limits.

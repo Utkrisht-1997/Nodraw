@@ -24,7 +24,7 @@ simpler nodes. Until now the sword parts were fixed in the code.
 | How is something coloured? | With Colorize, one node for everything: an existing palette, or custom with one colour and its shades |
 | What are layers for? | Order and complex shapes now, animating each layer later |
 | What is a layer? | Every shape is one. A Layer node turns everything that flows into it into one layer instead |
-| How are nodes told apart? | Every node has its own name, which can be changed. A Layer node names its layer |
+| How are nodes told apart? | Every node has its own name inside of its box, which can be changed. A Layer node names its layer |
 
 ## Objects and layers
 
@@ -176,6 +176,8 @@ Several boxes become one. It can be used again and again, and each use can be di
   box that was made from the same original.
 - The checkbox says how many boxes use the original, so that nobody changes them by accident.
 - A new one from the menu starts like the original.
+- **Every box has names of its own.** Two boxes can both contain a `Bite`. If a box is taken
+  apart, a name that is already used outside gets a number.
 - If the original changes, a box with its own changes keeps them, and gets everything else
   that is new.
 
@@ -195,6 +197,7 @@ Several boxes become one. It can be used again and again, and each use can be di
 | 40 | Make a node | Select boxes, turn them into one, choose its settings, and open it again |
 | 41 | The sword from general nodes | Open the Blade node and see how it is made. Assemble and Color are gone |
 | 42 | Save and open | Close Nodraw and continue the next day |
+| 42b | **Feedback by the owner** | Make a few things, and say what should change: node settings, a Center node, and everything else |
 | 43 | Save pictures | Save the finished picture, **or every layer as its own picture** |
 | 44 | Light in a game | **Move a lamp around your sword in Godot**, tilt it, and see light and shadow follow |
 | 45 | **Trial by the owner** | Make something that is not a sword, without help |
