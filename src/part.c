@@ -152,6 +152,9 @@ void shaded_free(ShadedImage *shaded)
 
 void part_shade(ShadedImage *shaded, const Part *part, Light light)
 {
+    if (part->hidden) {
+        return;
+    }
     for (int y = 0; y < shaded->height; y++) {
         for (int x = 0; x < shaded->width; x++) {
             const Point middle = {x + 0.5, y + 0.5};

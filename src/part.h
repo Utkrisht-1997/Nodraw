@@ -41,6 +41,7 @@ typedef struct {
     Snap snap;
     // Used instead of the material's colours, unless they are transparent.
     Color own[PALETTE_SHADES];
+    bool hidden; // Takes up its space, but is not drawn.
 } Part;
 
 // Makes four shades of one colour, from darkest to brightest. The third is the colour itself.

@@ -184,18 +184,42 @@ static void check_all_layers(void)
     image_free(&all);
     image_free(&alone);
     image_free(&small);
+}
 
-    // Assemble can do without a part, so the others stay.
+// Hides one node of the start sword after another.
+static void check_hidden_parts(void)
+{
     Graph sword = {0};
-    const int assemble = graph_add(&sword, NODE_ASSEMBLE), guard = graph_add(&sword, NODE_GUARD);
-    const int handle = graph_add(&sword, NODE_HANDLE);
-    graph_connect(&sword, handle, assemble, 2);
-    sword.nodes[guard].hidden = true;
-    bool same = graph_run_all(&sword, &small) && count_pixels(&small) > 0;
-    same = graph_connect(&sword, guard, assemble, 1) && graph_run_all(&sword, &all) && same;
-    check(same && same_image(&all, &small), "a sword with a hidden guard shows its other parts");
-    image_free(&all);
-    image_free(&small);
+    const int assemble = graph_add(&sword, NODE_ASSEMBLE), rotate = graph_add(&sword, NODE_ROTATE);
+    const int shade = graph_add(&sword, NODE_SHADE), color = graph_add(&sword, NODE_COLOR);
+    graph_connect(&sword, assemble, rotate, 0);
+    graph_connect(&sword, rotate, shade, 0);
+    graph_connect(&sword, shade, color, 0);
+    for (int i = 0; i < SWORD_PARTS; i++) {
+        graph_connect(&sword, graph_add(&sword, (NodeKind)(NODE_BLADE + i)), assemble, i);
+    }
+    Image whole, all;
+    int missing = 0;
+    bool in_place = graph_run(&sword, color, &whole);
+    for (int i = 0; in_place && i < sword.count; i++) {
+        sword.nodes[i].hidden = true;
+        in_place = graph_run_all(&sword, &all);
+        int gone = 0;
+        for (int j = 0; in_place && j < 32 * 32; j++) {
+            gone += whole.pixels[j].a > 0 && all.pixels[j].a == 0;
+            in_place = all.pixels[j].a == 0 || memcmp(&all.pixels[j], &whole.pixels[j], sizeof(Color)) == 0;
+        }
+        in_place = in_place && (i <= color ? gone == count_pixels(&whole) : gone > 0);
+        missing += i > color ? gone : 0;
+        Image output = {0};
+        in_place = in_place && graph_run(&sword, color, &output) && same_image(&output, &all);
+        image_free(&output);
+        image_free(&all);
+        sword.nodes[i].hidden = false;
+    }
+    printf("The sword has %d pixels, and its hidden parts had %d\n", count_pixels(&whole), missing);
+    check(in_place && missing == count_pixels(&whole), "hiding a part leaves every other pixel as it was");
+    image_free(&whole);
 }
 
 int main(void)
@@ -205,6 +229,7 @@ int main(void)
     check_left_out_nodes();
     check_single_parts();
     check_all_layers();
+    check_hidden_parts();
 
     // Added back to front, so running them by number would not work.
     Graph graph = {0};

@@ -98,7 +98,7 @@ static void show_box(ImDrawList *list, NodeKind kind, ImVec2 corner, float u, Im
     }
 }
 
-// The eye decides whether the view of all layers shows this node. Returns true if it was clicked.
+// The eye decides whether the picture shows this node. Returns true if it was clicked.
 static bool show_eye(Graph *graph, int index, ImVec2 corner, float u)
 {
     Node *node = &graph->nodes[index];
@@ -109,7 +109,7 @@ static bool show_eye(Graph *graph, int index, ImVec2 corner, float u)
     ImGui_SetCursorScreenPos((ImVec2){middle.x - 10 * u, middle.y - 9 * u});
     ImGui_PushIDInt(index);
     const bool clicked = ImGui_InvisibleButton("eye", (ImVec2){20 * u, 18 * u}, 0);
-    ImGui_SetItemTooltip("%s", node->hidden ? "Show this in All layers" : "Hide this in All layers");
+    ImGui_SetItemTooltip("%s", node->hidden ? "Show" : "Hide");
     ImGui_PopID();
     node->hidden = node->hidden != clicked;
 
