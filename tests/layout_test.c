@@ -52,6 +52,28 @@ static void check_settings(void)
         "Material only has a size and heights for the surfaces that need them");
 }
 
+// Group 1 uses ball 0 twice, in two columns of its own. Move 5 uses the group.
+static void check_groups(void)
+{
+    const char *text = "ball = Ellipse\nbox = Group\n  one = Move ball\n  two = Move one\n"
+        "  both = Combine two ball\nend\nlast = Move box\nnext = Group\n  other = Ellipse\nend\n";
+    Graph graph;
+    ReadError error;
+    Point places[GRAPH_MAX_NODES];
+    const bool read = graph_read(&graph, text, 0, &error);
+    layout_nodes(&graph, places);
+    const double step = places[1].x - places[0].x;
+    check(read && step > BOX_WIDTH && places[5].x == places[1].x + step, "a group takes a single column");
+    check(places[2].x == places[0].x && places[3].x == places[2].x + step && places[4].x == places[3].x + step,
+        "its contents have columns of their own");
+    // Next to Move 5 there is group 6, which nothing uses. It has no dots.
+    check(places[0].x == places[6].x && places[6].y == places[0].y + box_height(&graph.nodes[0]) + 32,
+        "a group is below what is above it");
+    graph_read(&graph, "c = Ellipse\na = Group\nb = Combine c c c\nend\nd = Ellipse\ne = Combine a d", 0, &error);
+    layout_nodes(&graph, places);
+    check(places[3].y == places[1].y + box_height(&graph.nodes[1]) + 3 * ROW_HEIGHT + 32, "its dots need room");
+}
+
 int main(void)
 {
     const char *sword =
@@ -86,6 +108,7 @@ int main(void)
 
     check_dots();
     check_settings();
+    check_groups();
 
     graph.count = 0;
     layout_nodes(&graph, places);

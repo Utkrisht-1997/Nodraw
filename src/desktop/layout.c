@@ -54,8 +54,9 @@ static int larger(int a, int b)
     return a > b ? a : b;
 }
 
-// Returns the number of columns.
-static int find_columns(const Graph *graph, int columns[GRAPH_MAX_NODES])
+// Finds the columns inside of a group. Another group in it is a single box, whose contents need and
+// give what it does. Returns the number of columns.
+static int find_columns(const Graph *graph, int group, int columns[GRAPH_MAX_NODES])
 {
     int order[GRAPH_MAX_NODES];
     if (!graph_order(graph, order)) {
@@ -63,14 +64,14 @@ static int find_columns(const Graph *graph, int columns[GRAPH_MAX_NODES])
     }
     int count = 0;
     for (int i = 0; i < graph->count; i++) {
-        const Node *node = &graph->nodes[order[i]];
-        columns[order[i]] = 0;
-        for (int j = 0; j < node_info(node->kind)->input_count; j++) {
-            if (node->inputs[j] != NO_NODE) {
-                columns[order[i]] = larger(columns[order[i]], columns[node->inputs[j]] + 1);
+        const int box = graph_box(graph, order[i], group);
+        for (int j = 0; j < NODE_MAX_INPUTS && box != NO_NODE; j++) {
+            const int input = graph_box(graph, graph->nodes[order[i]].inputs[j], group);
+            if (input != NO_NODE && input != box) {
+                columns[box] = larger(columns[box], columns[input] + 1);
             }
         }
-        count = larger(count, columns[order[i]] + 1);
+        count = box == NO_NODE ? count : larger(count, columns[box] + 1);
     }
 
     // Moves nodes right, next to the first node that uses them. A palette would
@@ -80,36 +81,60 @@ static int find_columns(const Graph *graph, int columns[GRAPH_MAX_NODES])
         limits[i] = count;
     }
     for (int i = graph->count - 1; i >= 0; i--) {
-        const int index = order[i];
-        if (limits[index] < count) {
-            columns[index] = limits[index];
+        const int box = graph_box(graph, order[i], group);
+        if (box != NO_NODE && limits[box] < count) {
+            columns[box] = limits[box];
         }
-        for (int j = 0; j < NODE_MAX_INPUTS; j++) {
-            const int input = graph->nodes[index].inputs[j];
-            if (input != NO_NODE && columns[index] - 1 < limits[input]) {
-                limits[input] = columns[index] - 1;
+        for (int j = 0; j < NODE_MAX_INPUTS && box != NO_NODE; j++) {
+            const int input = graph_box(graph, graph->nodes[order[i]].inputs[j], group);
+            if (input != NO_NODE && input != box && columns[box] - 1 < limits[input]) {
+                limits[input] = columns[box] - 1;
             }
         }
     }
     return count;
 }
 
-Point layout_nodes(const Graph *graph, Point places[GRAPH_MAX_NODES])
+// The rows for the dots of a group. Without any, it still has an empty one.
+static int group_rows(const Graph *graph, int index)
+{
+    int count = 0, node, input;
+    while (graph->nodes[index].kind == NODE_GROUP && graph_group_dot(graph, index, count, &node, &input)) {
+        count++;
+    }
+    return graph->nodes[index].kind == NODE_GROUP ? larger(count, 1) : 0;
+}
+
+static Point layout_group(const Graph *graph, int group, Point places[GRAPH_MAX_NODES])
 {
     int columns[GRAPH_MAX_NODES] = {0};
     double heights[GRAPH_MAX_NODES] = {0};
-    const int count = find_columns(graph, columns);
+    const int count = find_columns(graph, group, columns);
     double tallest = 0;
     for (int i = 0; i < graph->count; i++) {
-        double *height = &heights[columns[i]];
-        places[i].x = MARGIN + columns[i] * (BOX_WIDTH + COLUMN_GAP);
-        places[i].y = *height;
-        *height += box_height(&graph->nodes[i]) + ROW_GAP;
-        tallest = *height > tallest ? *height : tallest;
+        if (graph->nodes[i].group == group) {
+            double *height = &heights[columns[i]];
+            places[i].x = MARGIN + columns[i] * (BOX_WIDTH + COLUMN_GAP);
+            places[i].y = *height;
+            *height += box_height(&graph->nodes[i]) + group_rows(graph, i) * ROW_HEIGHT + ROW_GAP;
+            tallest = *height > tallest ? *height : tallest;
+        }
     }
     // Puts the middle of every column at the same height.
     for (int i = 0; i < graph->count; i++) {
-        places[i].y += MARGIN + (tallest - heights[columns[i]]) / 2;
+        if (graph->nodes[i].group == group) {
+            places[i].y += MARGIN + (tallest - heights[columns[i]]) / 2;
+        }
     }
     return (Point){2 * MARGIN + count * (BOX_WIDTH + COLUMN_GAP) - COLUMN_GAP, 2 * MARGIN + tallest - ROW_GAP};
+}
+
+Point layout_nodes(const Graph *graph, Point places[GRAPH_MAX_NODES])
+{
+    for (int i = 0; i < graph->count; i++) {
+        if (graph->nodes[i].kind == NODE_GROUP) {
+            layout_group(graph, i, places);
+        }
+    }
+    return layout_group(graph, NO_NODE, places);
 }

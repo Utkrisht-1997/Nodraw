@@ -112,7 +112,7 @@ add_test(NAME refuses_wrong_seed COMMAND nodraw missing.txt sword.png 1.5)
 set_tests_properties(refuses_wrong_seed PROPERTIES PASS_REGULAR_EXPRESSION "The seed must be a whole number")
 add_test(NAME makes_random_sword COMMAND nodraw
   ${CMAKE_SOURCE_DIR}/examples/random_sword.txt ${CMAKE_BINARY_DIR}/random_sword.png 7)
-foreach(example axe flower hammer snowman)
+foreach(example axe flower hammer snowman sword_boxes)
   add_test(NAME makes_${example} COMMAND nodraw ${CMAKE_SOURCE_DIR}/examples/${example}.txt
     ${CMAKE_BINARY_DIR}/${example}.png)
 endforeach()
