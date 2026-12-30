@@ -115,3 +115,56 @@ bool show_setting(Graph *graph, int index, int setting)
     ImGui_PopID();
     return moved && graph_set(graph, index, setting, value);
 }
+
+bool show_curve(Graph *graph, int index, float width, float height)
+{
+    const ImVec2 corner = ImGui_GetCursorScreenPos();
+    const float text = ImGui_GetFontSize(), radius = text / 4;
+    // The names of both ends have a line of their own below the curve.
+    const float left = corner.x + 2 * radius, step = (width - 4 * radius) / (SURFACE_POINTS - 1);
+    const float top = corner.y + 2 * radius, bottom = corner.y + height - text - 2 * radius;
+    ImDrawList *list = ImGui_GetWindowDrawList();
+    ImDrawList_AddRectFilledEx(list, corner, (ImVec2){corner.x + width, corner.y + height},
+        ImGui_GetColorU32(ImGuiCol_FrameBg), radius, 0);
+
+    ImVec2 points[SURFACE_POINTS];
+    bool changed = false;
+    int used = -1;
+    ImGui_PushIDInt(index);
+    for (int i = 0; i < SURFACE_POINTS; i++) {
+        // Every point has a whole column, because the point alone is hard to hit.
+        const float from = SDL_max(left + (i - 0.5f) * step, corner.x);
+        const float to = SDL_min(left + (i + 0.5f) * step, corner.x + width);
+        ImGui_SetCursorScreenPos((ImVec2){from, corner.y});
+        ImGui_PushIDInt(i);
+        ImGui_InvisibleButton("point", (ImVec2){to - from, height}, 0);
+        ImGui_PopID();
+        if (ImGui_IsItemActive()) {
+            const float percent = 100 * (bottom - ImGui_GetIO()->MousePos.y) / (bottom - top);
+            const double before = graph->nodes[index].settings[FIRST_HEIGHT + i];
+            const double value = SDL_roundf(SDL_clamp(percent, 0, 100));
+            changed = changed || (value != before && graph_set(graph, index, FIRST_HEIGHT + i, value));
+        }
+        used = ImGui_IsItemActive() || ImGui_IsItemHovered(0) ? i : used;
+        const float share = (float)graph->nodes[index].settings[FIRST_HEIGHT + i] / 100;
+        points[i] = (ImVec2){left + i * step, bottom - share * (bottom - top)};
+    }
+    ImGui_PopID();
+
+    ImDrawList_AddPolyline(list, points, SURFACE_POINTS, IM_COL32(110, 160, 235, 255), radius / 2, 0);
+    for (int i = 0; i < SURFACE_POINTS; i++) {
+        const ImU32 color = i == used ? IM_COL32(255, 255, 255, 255) : IM_COL32(110, 160, 235, 255);
+        ImDrawList_AddCircleFilled(list, points[i], i == used ? 1.4f * radius : radius, color, 0);
+    }
+    const SettingInfo *infos = &node_info(graph->nodes[index].kind)->settings[FIRST_HEIGHT];
+    const char *last = infos[SURFACE_POINTS - 1].name;
+    const float line = corner.y + height - text - radius / 2;
+    const ImU32 dim = ImGui_GetColorU32(ImGuiCol_TextDisabled);
+    ImDrawList_AddText(list, (ImVec2){corner.x + radius, line}, dim, infos[0].name);
+    ImDrawList_AddText(list, (ImVec2){corner.x + width - radius - ImGui_CalcTextSize(last).x, line}, dim, last);
+    if (used >= 0) {
+        ImGui_SetMouseCursor(ImGuiMouseCursor_Hand);
+        ImGui_SetTooltip("%s  %.0f%%", infos[used].name, graph->nodes[index].settings[FIRST_HEIGHT + used]);
+    }
+    return changed;
+}
