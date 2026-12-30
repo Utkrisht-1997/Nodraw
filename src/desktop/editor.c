@@ -23,6 +23,9 @@ static const char *input_name(NodeKind kind, int input)
 {
     static const char *const parts[] = {"Blade", "Guard", "Handle", "Pommel"};
     static const char *const types[] = {"Object", "Object", "Image"};
+    if (kind == NODE_CUT && input == 1) {
+        return "Cutter";
+    }
     return kind == NODE_ASSEMBLE ? parts[input] : types[node_info(kind)->inputs[input]];
 }
 

@@ -51,6 +51,7 @@ typedef struct {
     Color line;
     // If it isn't 0, there is no line. Instead, the last ones of those layers cut a hole into the others.
     int cutters;
+    bool cutter; // One of those that cut, so it is never visible itself.
     int layer;     // The node that this part is a layer of: its shape, or the last Layer node.
 } Part;
 

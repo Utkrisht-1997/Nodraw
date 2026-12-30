@@ -372,6 +372,17 @@ static void check_cut(void)
     graph_connect(&graph, hole, move, 0);
     graph_connect(&graph, move, cut, 1);
     check_pixels(&graph, cut, output, 400 - 32, "a bite out of the right side");
+    Layer layers[4];
+    const int count = graph_layers(&graph, layers, 4);
+    int blocks = 0, cutters = 0;
+    for (int i = 0; i < count; i++) {
+        Image one = {0};
+        const bool cut_block = layers[i].node == block && layers[i].result == output;
+        blocks += cut_block && graph_run_layer(&graph, layers[i], &one) && count_pixels(&one) == 400 - 32;
+        cutters += layers[i].node == hole;
+        image_free(&one);
+    }
+    check(blocks == 1 && cutters == 0, "a layer has its hole, and the cutter is not a layer");
     graph_connect(&graph, hole, ring, 0);
     graph_connect(&graph, core, ring, 1);
     graph_connect(&graph, ring, cut, 1);

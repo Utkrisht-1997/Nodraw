@@ -70,7 +70,9 @@ static bool is_shape(const Graph *graph, int index)
 static void hide_other_layers(Object *object, int layer)
 {
     for (int i = 0; i < object->count; i++) {
-        object->layers[i].hidden = object->layers[i].hidden || object->layers[i].layer != layer;
+        // A hidden cutter would not cut, and then the layer would have no hole.
+        const bool other = object->layers[i].layer != layer && !object->layers[i].cutter;
+        object->layers[i].hidden = object->layers[i].hidden || other;
     }
 }
 
@@ -193,6 +195,13 @@ static void put_image(Image *image, const Image *top)
     }
 }
 
+// Tells whether something from this input can be seen in the result of the node.
+static bool is_shown(const Node *node, int input)
+{
+    const bool cutter = node->kind == NODE_CUT && input == 1;
+    return node->inputs[input] != NO_NODE && !node->hidden_inputs[input] && !cutter;
+}
+
 // Marks the layers that the result shows, so not those that are only behind closed eyes.
 static void find_layers(const Graph *graph, int result, const int *order, bool *layers)
 {
@@ -202,8 +211,7 @@ static void find_layers(const Graph *graph, int result, const int *order, bool *
         const Node *node = &graph->nodes[order[i]];
         bool has_shape = is_shape(graph, order[i]);
         for (int j = 0; j < NODE_MAX_INPUTS; j++) {
-            const int input = node->inputs[j];
-            has_shape = has_shape || (input != NO_NODE && !node->hidden_inputs[j] && visible[input]);
+            has_shape = has_shape || (is_shown(node, j) && visible[node->inputs[j]]);
         }
         visible[order[i]] = has_shape && !node->hidden;
     }
@@ -215,7 +223,7 @@ static void find_layers(const Graph *graph, int result, const int *order, bool *
         layers[index] = shown && (node->kind == NODE_LAYER || is_shape(graph, index));
         // What is inside a layer is not a layer of its own.
         for (int j = 0; shown && !layers[index] && j < NODE_MAX_INPUTS; j++) {
-            if (node->inputs[j] != NO_NODE && !node->hidden_inputs[j]) {
+            if (is_shown(node, j)) {
                 reached[node->inputs[j]] = true;
             }
         }
