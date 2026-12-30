@@ -26,31 +26,30 @@ static Point middle_of(const Shape *shape)
     return middle;
 }
 
-// The move that puts a point on the nearest middle or corner of a pixel.
-static Point to_pixel(Point point, bool corner)
+// How far to move to reach the nearest middle or edge of a pixel.
+static double to_pixel(double place, bool edge)
 {
-    const double half = corner ? 0 : 0.5;
+    const double half = edge ? 0 : 0.5;
     // Slightly off, so no edge runs exactly through the middle of other pixels.
     const double nudge = 0.0001;
-    const double x = floor(point.x + 0.5 - half) + half + nudge;
-    const double y = floor(point.y + 0.5 - half) + half + nudge;
-    return (Point){x - point.x, y - point.y};
-}
-
-// A circle 6 pixels wide has its middle between two pixels, not on one.
-static bool has_even_size(const Shape *shape)
-{
-    const Point middle = middle_of(shape);
-    double radius = 0;
-    for (int i = 0; i < shape->count; i++) {
-        radius = fmax(radius, hypot(shape->points[i].x - middle.x, shape->points[i].y - middle.y));
-    }
-    return lround(radius * 2) % 2 == 0;
+    // Without the second nudge, 15.9999999 would land a whole pixel before 16.
+    return floor(place + nudge + 0.5 - half) + half + nudge - place;
 }
 
 static Point pixel_move(const Part *part)
 {
-    return to_pixel(middle_of(&part->shape), part->snap == SNAP_ROUND && has_even_size(&part->shape));
+    const Point middle = middle_of(&part->shape);
+    double right = 0, down = 0;
+    for (int i = 0; i < part->shape.count; i++) {
+        right = fmax(right, fabs(part->shape.points[i].x - middle.x));
+        down = fmax(down, fabs(part->shape.points[i].y - middle.y));
+    }
+    // A shape 6 pixels wide has its middle between two pixels, not on one.
+    const bool alone = part->snap == SNAP_ROUND;
+    return (Point){
+        to_pixel(middle.x, alone && lround(right * 2) % 2 == 0),
+        to_pixel(middle.y, alone && lround(down * 2) % 2 == 0),
+    };
 }
 
 void parts_place(Part *parts, int count, Point center, double degrees)

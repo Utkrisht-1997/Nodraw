@@ -108,6 +108,36 @@ static void check_many_layers(void)
     value_free(NODE_SHADE, &shaded);
 }
 
+// In every size, both halves must look the same, and a rectangle must fill all its pixels.
+static void check_basic_shape(NodeKind kind)
+{
+    bool even = true;
+    for (int size = 0; size < 20 * 20; size++) {
+        const int width = size % 20 + 1, height = size / 20 + 1;
+        Value values[3] = {0};
+        const Node shape = {kind, .settings = {width, height}}, shade = {NODE_SHADE, .settings = {32}};
+        const bool ran = node_run(&shape, (const Value *[NODE_MAX_INPUTS]){0}, &values[0])
+            && node_run(&(Node){NODE_ASSEMBLE}, (const Value *[NODE_MAX_INPUTS]){&values[0]}, &values[1])
+            && node_run(&shade, (const Value *[NODE_MAX_INPUTS]){&values[1]}, &values[2]);
+        // An odd size has its middle on pixel 16, an even one between 15 and 16.
+        const int last_x = 31 + width % 2, last_y = 31 + height % 2;
+        int filled = 0;
+        const ShadedPixel *pixels = values[2].shaded.pixels;
+        for (int i = 0; ran && i < 32 * 32; i++) {
+            const int x = i % 32, y = i / 32;
+            if (pixels[i].filled) {
+                filled++;
+                even = even && x > 0 && y > 0 && pixels[y * 32 + last_x - x].filled
+                    && pixels[(last_y - y) * 32 + x].filled;
+            }
+        }
+        even = even && ran && filled > 0 && (kind == NODE_ELLIPSE || filled == width * height);
+        value_free(NODE_ASSEMBLE, &values[1]);
+        value_free(NODE_SHADE, &values[2]);
+    }
+    check(even, node_info(kind)->name);
+}
+
 int main(void)
 {
     // Unlike the start values, no two settings of a node are the same here.
@@ -152,6 +182,8 @@ int main(void)
 
     check_dot();
     check_many_layers();
+    check_basic_shape(NODE_RECTANGLE);
+    check_basic_shape(NODE_ELLIPSE);
     check_picture(&turned, 0, &PALETTE_CLASSIC, OUTPUT_DIR "/nodes_classic.png");
     check_picture(&turned, 1, &PALETTE_FIRE, OUTPUT_DIR "/nodes_fire.png");
     value_free(NODE_ASSEMBLE, &assembled);
