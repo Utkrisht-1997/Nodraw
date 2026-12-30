@@ -200,8 +200,8 @@ static void check_output(void)
     check(graph_output(&graph) == output && graph.nodes[output].inputs[0] == NO_NODE, "it can stay unconnected");
 
     graph = (Graph){0};
-    graph_add(&graph, NODE_BLADE);
-    check(graph_output(&graph) == NO_NODE && graph.count == 1, "a blade is not an image to show");
+    graph_add(&graph, NODE_PALETTE);
+    check(graph_output(&graph) == NO_NODE && graph.count == 1, "a palette is nothing to show");
     while (graph_add(&graph, NODE_COLOR) != NO_NODE) {
     }
     check(graph_output(&graph) == GRAPH_MAX_NODES - 1, "a full graph shows its last node");
@@ -227,7 +227,7 @@ static void check_remove(void)
 
     graph_remove(&graph, assemble);
     color--;
-    check(graph.nodes[color].inputs[0] == NO_NODE, "a blade doesn't fit into Color, so nothing is joined");
+    check(graph.nodes[color].inputs[0] == blade, "a single part takes the place of the sword");
     graph_remove(&graph, blade);
     graph_remove(&graph, NO_NODE);
     graph_remove(&graph, graph.count);
