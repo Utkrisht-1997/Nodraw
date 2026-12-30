@@ -12,7 +12,10 @@ sword  = Assemble blade guard handle pommel
 turned = Rotate sword degrees 45
 
 # Turn it into a picture. Palette choice 1 has fire colors.
-shaded   = Shade turned canvas 32
+shaded   = Shade turned
 colors   = Palette choice 0
 picture  = Color shaded colors
 finished = Outline picture
+
+# The canvas is the size of the picture.
+result = Output finished canvas 32
