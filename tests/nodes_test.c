@@ -45,11 +45,12 @@ static bool draw_without_nodes(const Part object[SWORD_PARTS], const Palette *pa
 
 static void check_picture(const Value *object, double choice, const Palette *expected_palette, const char *path)
 {
+    const Node dark = {NODE_OUTLINE, .settings = {0x181425}};
     Value shaded = {0}, palette = {0}, colored = {0}, outlined = {0};
     const bool ran = node_run(&(Node){NODE_SHADE, .settings = {40}}, (const Value *[NODE_MAX_INPUTS]){object}, &shaded)
         && node_run(&(Node){NODE_PALETTE, .settings = {choice}}, (const Value *[NODE_MAX_INPUTS]){0}, &palette)
         && node_run(&(Node){NODE_COLOR}, (const Value *[NODE_MAX_INPUTS]){&shaded, &palette}, &colored)
-        && node_run(&(Node){NODE_OUTLINE}, (const Value *[NODE_MAX_INPUTS]){&colored}, &outlined);
+        && node_run(&dark, (const Value *[NODE_MAX_INPUTS]){&colored}, &outlined);
     check(ran, "the four picture nodes run");
     if (!ran) {
         return;
@@ -80,8 +81,11 @@ static void check_dot(void)
         return;
     }
     image_set(&dot.image, 1, 1, (Color){255, 0, 0, 255});
-    const bool ran = node_run(&(Node){NODE_OUTLINE}, (const Value *[NODE_MAX_INPUTS]){&dot}, &outlined);
+    const Node bright = {NODE_OUTLINE, .settings = {0xC0FFEE}};
+    const bool ran = node_run(&bright, (const Value *[NODE_MAX_INPUTS]){&dot}, &outlined);
     check(ran && image_get(&outlined.image, 1, 1).r == 255, "Outline keeps a single pixel");
+    const Color beside = image_get(&outlined.image, 0, 1), chosen = {0xC0, 0xFF, 0xEE, 255};
+    check(memcmp(&beside, &chosen, sizeof(Color)) == 0, "the outline has the chosen color");
     image_free(&dot.image);
     value_free(NODE_OUTLINE, &outlined);
 }
@@ -106,6 +110,27 @@ static void check_many_layers(void)
     check(filled == COUNT * 12, "an object can have twenty layers");
     value_free(NODE_ASSEMBLE, &row);
     value_free(NODE_SHADE, &shaded);
+}
+
+static void check_own_color(void)
+{
+    Part part = guard_part((Guard){11, 2});
+    const Value object = {.object = {&part, 1}};
+    Value colored = {0}, golden = {0};
+    // Pink, with a green of its own as the brightest shade.
+    const Node pink = {NODE_OWN_COLOR, .settings = {0xF08CB4, -1, -1, 0x00FF10}};
+    bool ran = node_run(&pink, (const Value *[NODE_MAX_INPUTS]){&object}, &colored);
+    Color expected[PALETTE_SHADES];
+    color_shades((Color){240, 140, 180, 255}, expected);
+    expected[3] = (Color){0, 255, 16, 255};
+    check(ran && memcmp(colored.object.layers[0].own, expected, sizeof(expected)) == 0,
+        "three shades follow the color, and one is chosen");
+
+    const Node gold = {NODE_MATERIAL, .settings = {2, 0, 4}};
+    ran = ran && node_run(&gold, (const Value *[NODE_MAX_INPUTS]){&colored}, &golden);
+    check(ran && golden.object.layers[0].own[0].a == 0, "a material after it replaces the color");
+    value_free(NODE_OWN_COLOR, &colored);
+    value_free(NODE_MATERIAL, &golden);
 }
 
 // Every material must get brighter from shade to shade, or the shading looks wrong.
@@ -255,6 +280,7 @@ int main(void)
     check_materials();
     check_nested();
     check_shades();
+    check_own_color();
     check_basic_shape(NODE_RECTANGLE);
     check_basic_shape(NODE_ELLIPSE);
     check_picture(&turned, 0, &PALETTE_CLASSIC, OUTPUT_DIR "/nodes_classic.png");

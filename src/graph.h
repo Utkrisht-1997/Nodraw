@@ -30,6 +30,7 @@ typedef enum {
     NODE_ASSEMBLE,
     NODE_ROTATE,
     NODE_MATERIAL,
+    NODE_OWN_COLOR,
     NODE_SHADE,
     NODE_PALETTE,
     NODE_COLOR,
@@ -44,6 +45,8 @@ typedef struct {
     const char *name;
     double start, min, max;
     const char *const *choices;
+    // The value is red * 65536 + green * 256 + blue. -1 means that Nodraw makes the color.
+    bool color;
 } SettingInfo;
 
 typedef struct {

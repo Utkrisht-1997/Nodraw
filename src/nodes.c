@@ -9,9 +9,8 @@
 
 #define ASSEMBLE_MAX_LAYERS 1024
 
-// These become settings later.
+// This becomes a setting later.
 static const Light TOP_LEFT = {-1, -1, 1};
-static const Color DARK = {24, 20, 37, 255};
 
 // Every kind of node has a function like this one.
 typedef bool (*NodeFunction)(const double *settings, const Value *const *inputs, Value *output);
@@ -130,10 +129,38 @@ static bool run_material(const double *settings, const Value *const *inputs, Val
     for (int i = 0; i < object->count; i++) {
         if (material >= 0) {
             object->layers[i].material = (Material)material;
+            memset(object->layers[i].own, 0, sizeof(object->layers[i].own));
         }
         if (surface >= 0) {
             object->layers[i].surface = (Surface){(SurfaceKind)surface, settings[2]};
         }
+    }
+    return true;
+}
+
+static Color to_color(double value)
+{
+    const int number = (int)value;
+    return (Color){(uint8_t)(number >> 16), (uint8_t)(number >> 8), (uint8_t)number, 255};
+}
+
+static bool run_own_color(const double *settings, const Value *const *inputs, Value *output)
+{
+    Object *object = &output->object;
+    if (!object_create(object, inputs[0]->object.layers, inputs[0]->object.count)) {
+        return false;
+    }
+    Color shades[PALETTE_SHADES];
+    color_shades(to_color(settings[0]), shades);
+    // Setting 0 is shade 2, the colour itself.
+    static const int places[] = {2, 0, 1, 3};
+    for (int i = 1; i < PALETTE_SHADES; i++) {
+        if (settings[i] >= 0) {
+            shades[places[i]] = to_color(settings[i]);
+        }
+    }
+    for (int i = 0; i < object->count; i++) {
+        memcpy(object->layers[i].own, shades, sizeof(shades));
     }
     return true;
 }
@@ -188,7 +215,7 @@ static bool run_output(const double *settings, const Value *const *inputs, Value
 
 static bool run_outline(const double *settings, const Value *const *inputs, Value *output)
 {
-    return run_output(settings, inputs, output) && outline_add(&output->image, DARK);
+    return run_output(settings, inputs, output) && outline_add(&output->image, to_color(settings[0]));
 }
 
 static const NodeFunction functions[NODE_KIND_COUNT] = {
@@ -201,6 +228,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_ASSEMBLE] = run_assemble,
     [NODE_ROTATE] = run_rotate,
     [NODE_MATERIAL] = run_material,
+    [NODE_OWN_COLOR] = run_own_color,
     [NODE_SHADE] = run_shade,
     [NODE_PALETTE] = run_palette,
     [NODE_COLOR] = run_color,

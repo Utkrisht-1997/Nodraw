@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "settings.h"
 
+#include "part.h"
+
 #include <SDL3/SDL.h>
 #include <dcimgui.h>
 
@@ -21,6 +23,54 @@ static bool show_choice(const SettingInfo *info, double *value)
     // The last number makes room for all of them. Otherwise only eight are visible.
     const bool changed = ImGui_ComboCharEx("##choice", &choice, info->choices, count, count);
     *value = choice;
+    return changed;
+}
+
+// The first color is the one that was picked. Others may be made from it.
+static Color find_color(const double *settings, int setting)
+{
+    const int number = (int)settings[settings[setting] < 0 ? 0 : setting];
+    Color shades[PALETTE_SHADES];
+    color_shades((Color){(Uint8)(number >> 16), (Uint8)(number >> 8), (Uint8)number, 255}, shades);
+    static const int places[] = {2, 0, 1, 3};
+    return shades[settings[setting] < 0 ? places[setting] : 2];
+}
+
+static bool show_color(const SettingInfo *info, Color color, double *value)
+{
+    // A button that looks like a slider, with the color at its left end.
+    const ImVec2 corner = ImGui_GetCursorScreenPos();
+    const float height = ImGui_GetFrameHeight();
+    ImGui_PushStyleColorImVec4(ImGuiCol_Button, *ImGui_GetStyleColorVec4(ImGuiCol_FrameBg));
+    ImGui_PushStyleColor(ImGuiCol_Text, ImGui_GetColorU32(*value < 0 ? ImGuiCol_TextDisabled : ImGuiCol_Text));
+    if (ImGui_ButtonEx(info->name, (ImVec2){ImGui_CalcItemWidth(), height})) {
+        ImGui_OpenPopup("Pick a color", 0);
+    }
+    ImGui_PopStyleColorEx(2);
+    const float inset = height * 0.15f, end = height * 0.85f;
+    const ImVec2 from = {corner.x + inset, corner.y + inset}, to = {corner.x + end, corner.y + end};
+    ImDrawList *list = ImGui_GetWindowDrawList();
+    ImDrawList_AddRectFilledEx(list, from, to, IM_COL32(color.r, color.g, color.b, 255), inset, 0);
+    // Without a border, a dark color can't be seen on the dark button.
+    ImDrawList_AddRectEx(list, from, to, IM_COL32(150, 150, 165, 255), inset, 1, 0);
+
+    if (!ImGui_BeginPopup("Pick a color", 0)) {
+        return false;
+    }
+    float parts[] = {color.r / 255.0f, color.g / 255.0f, color.b / 255.0f};
+    const ImGuiColorEditFlags look = ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_DisplayHex;
+    bool changed = ImGui_ColorPicker3("##picker", parts, look);
+    if (changed) {
+        *value = SDL_lroundf(parts[0] * 255) * 65536 + SDL_lroundf(parts[1] * 255) * 256 + SDL_lroundf(parts[2] * 255);
+    }
+    if (info->min < 0 && *value >= 0 && ImGui_Button("Make it from Color again")) {
+        *value = -1;
+        changed = true;
+    }
+    if (ImGui_IsKeyPressed(ImGuiKey_Escape)) {
+        ImGui_CloseCurrentPopup();
+    }
+    ImGui_EndPopup();
     return changed;
 }
 
@@ -45,7 +95,8 @@ bool show_setting(Graph *graph, int index, int setting)
     double value = graph->nodes[index].settings[setting];
     ImGui_PushIDInt(index * NODE_MAX_SETTINGS + setting);
     const bool moved = info->choices != NULL ? show_choice(info, &value)
-                                             : show_slider(info, slider_ends[kind][setting], &value);
+        : info->color ? show_color(info, find_color(graph->nodes[index].settings, setting), &value)
+                      : show_slider(info, slider_ends[kind][setting], &value);
     ImGui_PopID();
     return moved && graph_set(graph, index, setting, value);
 }
