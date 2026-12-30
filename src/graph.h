@@ -6,7 +6,7 @@
 #include <stddef.h>
 
 #define GRAPH_MAX_NODES 256
-#define NODE_MAX_INPUTS 4
+#define NODE_MAX_INPUTS 32
 #define NODE_MAX_SETTINGS 4
 #define NO_NODE (-1)
 
