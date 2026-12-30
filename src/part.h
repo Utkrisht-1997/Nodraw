@@ -44,6 +44,7 @@ typedef struct {
     bool hidden; // Takes up its space, but is not drawn.
     int group;   // Layers with the same number line up with the pixels together.
     bool attached; // Follows the parts of its group that are not attached.
+    int light;     // A choice of the Shade node. 0 is from the top left.
     int layer;     // The node that this part is a layer of: its shape, or the last Layer node.
 } Part;
 

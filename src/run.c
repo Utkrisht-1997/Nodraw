@@ -48,18 +48,17 @@ static double canvas_size(const Graph *graph)
 // The caller must free the result with value_free, even after a failure.
 static bool convert(const Value *value, ValueType from, ValueType to, double canvas, Value *result)
 {
-    const Node shade = {.kind = NODE_SHADE, .settings = {[SHADE_CANVAS] = canvas}};
     const Node color = {.kind = NODE_COLOR};
     if (to == VALUE_SHADED) {
-        return node_run(&shade, (const Value *[NODE_MAX_INPUTS]){value}, result);
+        return object_shade(&value->object, (int)canvas, &result->shaded);
     }
     if (from == VALUE_SHADED) {
         return node_run(&color, (const Value *[NODE_MAX_INPUTS]){value}, result);
     }
     Value shaded = {0};
-    const bool ran = node_run(&shade, (const Value *[NODE_MAX_INPUTS]){value}, &shaded)
+    const bool ran = object_shade(&value->object, (int)canvas, &shaded.shaded)
         && node_run(&color, (const Value *[NODE_MAX_INPUTS]){&shaded}, result);
-    value_free(NODE_SHADE, &shaded);
+    shaded_free(&shaded.shaded);
     return ran;
 }
 

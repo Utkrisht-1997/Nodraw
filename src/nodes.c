@@ -9,7 +9,6 @@
 
 #define MAX_LAYERS 1024
 
-// This becomes a setting later.
 // In the order of the choices of Shade. All of them are equally long and equally high, except
 // the last, so that a flat surface doesn't change.
 #define DIAGONAL 1.4142135623730951
@@ -460,21 +459,34 @@ static bool place_groups(Object *object, Point center)
     return true;
 }
 
-static bool run_shade(const double *settings, const Value *const *inputs, Value *output)
+bool object_shade(const Object *object, int canvas, ShadedImage *shaded)
 {
-    const int canvas = (int)settings[SHADE_CANVAS];
     // A copy, because other nodes may use the same object.
     Object placed;
-    if (!object_create(&placed, inputs[0]->object.layers, inputs[0]->object.count)) {
+    if (!object_create(&placed, object->layers, object->count)) {
         return false;
     }
     const bool created = place_groups(&placed, (Point){canvas / 2.0, canvas / 2.0})
-        && shaded_create(&output->shaded, canvas, canvas);
+        && shaded_create(shaded, canvas, canvas);
     for (int i = 0; created && i < placed.count; i++) {
-        part_shade(&output->shaded, &placed.layers[i], lights[(int)settings[0]]);
+        part_shade(shaded, &placed.layers[i], lights[placed.layers[i].light]);
     }
     object_free(&placed);
     return created;
+}
+
+static bool run_shade(const double *settings, const Value *const *inputs, Value *output)
+{
+    Object lit;
+    if (!object_create(&lit, inputs[0]->object.layers, inputs[0]->object.count)) {
+        return false;
+    }
+    for (int i = 0; i < lit.count; i++) {
+        lit.layers[i].light = (int)settings[0];
+    }
+    const bool shaded = object_shade(&lit, (int)settings[SHADE_CANVAS], &output->shaded);
+    object_free(&lit);
+    return shaded;
 }
 
 static bool run_palette(const double *settings, const Value *const *inputs, Value *output)
