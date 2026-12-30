@@ -9,10 +9,6 @@
 
 // Where sliders end, because 1 to 256 is hard to aim at. 0 means at the real limit.
 static const double slider_ends[NODE_KIND_COUNT][NODE_MAX_SETTINGS] = {
-    [NODE_BLADE] = {40, 16, 24},
-    [NODE_GUARD] = {32, 8},
-    [NODE_HANDLE] = {24, 8},
-    [NODE_POMMEL] = {16},
     [NODE_MOVE] = {32, 32},
     [NODE_ROTATE] = {180},
     [NODE_SCALE] = {200, 200, 200},

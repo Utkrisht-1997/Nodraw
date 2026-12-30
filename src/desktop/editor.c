@@ -21,12 +21,11 @@ static const ImU32 type_colors[] = {
 
 static const char *input_name(NodeKind kind, int input)
 {
-    static const char *const parts[] = {"Blade", "Guard", "Handle", "Pommel"};
     static const char *const types[] = {"Object", "Object", "Image"};
     if (kind == NODE_CUT && input == 1) {
         return "Cutter";
     }
-    return kind == NODE_ASSEMBLE ? parts[input] : types[node_info(kind)->inputs[input]];
+    return types[node_info(kind)->inputs[input]];
 }
 
 // Here and below, u is how many pixels of the screen one unit is.
@@ -168,7 +167,7 @@ static void show_box(ImDrawList *list, const Editor *editor, const Graph *graph,
         ImDrawFlags_RoundCornersTop);
     ImDrawList_AddRectEx(list, corner, (ImVec2){right, bottom}, border, round, 1, 0);
     show_name(list, corner, (ImVec2){x + 10 * u, y + text_top}, (EYE_LEFT - 12) * u, RGB(240, 240, 245), node->name);
-    // The kind of node follows, unless its name already says it, such as "Blade 2".
+    // The kind of node follows, unless its name already says it, such as "Ellipse 2".
     const size_t length = SDL_strlen(info->name);
     if (SDL_strncmp(node->name, info->name, length) != 0 || (node->name[length] != '\0' && node->name[length] != ' ')) {
         const float end = x + 17 * u + ImGui_CalcTextSize(node->name).x;
@@ -1005,7 +1004,7 @@ static bool change_node(Editor *editor, Graph *graph, Point mouse)
 static const struct {
     const char *name;
     NodeKind last;
-} groups[] = {{"Shapes", NODE_POLYGON}, {"Sword parts", NODE_ASSEMBLE}, {"Place", NODE_TAPER}, {"Look", NODE_OUTLINE}};
+} groups[] = {{"Shapes", NODE_POLYGON}, {"Place", NODE_TAPER}, {"Look", NODE_OUTLINE}};
 
 // Lists the nodes the user has made. Returns the new copy of one, or NO_NODE.
 static int show_originals(Editor *editor, Graph *graph)

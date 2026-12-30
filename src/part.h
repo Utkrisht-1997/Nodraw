@@ -27,18 +27,10 @@ typedef struct {
 extern const Palette PALETTE_CLASSIC;
 extern const Palette PALETTE_FIRE;
 
-// How a part lines up with the pixels, so that it looks the same wherever it lands.
-typedef enum {
-    SNAP_FOLLOW, // Moves along with the leading part.
-    SNAP_LEAD,   // Lines up, and the others follow. Without one, the first part leads.
-    SNAP_ROUND,  // Follows, then lines up by itself to stay evenly round.
-} Snap;
-
 typedef struct {
     Shape shape;
     Surface surface;
     Material material;
-    Snap snap;
     // Used instead of the material's colours, unless they are transparent.
     Color own[PALETTE_SHADES];
     bool hidden; // Takes up its space, but is not drawn.
@@ -59,8 +51,9 @@ typedef struct {
 // Makes four shades of one colour, from darkest to brightest. The third is the colour itself.
 void color_shades(Color color, Color shades[PALETTE_SHADES]);
 
-// Turns the parts around (0, 0) and puts that point within a pixel of center.
-void parts_place(Part *parts, int count, Point center, double degrees);
+// Puts (0, 0) within a pixel of center. Every part lines up with the pixels, so that it looks
+// the same wherever it lands.
+void parts_place(Part *parts, int count, Point center);
 
 // Any number of parts, from back to front.
 typedef struct {

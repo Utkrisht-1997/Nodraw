@@ -15,13 +15,13 @@ static void check(bool passed, const char *description)
 static void check_dots(void)
 {
     Graph graph = {0};
-    const int blade = graph_add(&graph, NODE_BLADE), combine = graph_add(&graph, NODE_COMBINE);
+    const int star = graph_add(&graph, NODE_POLYGON), combine = graph_add(&graph, NODE_COMBINE);
     const Node *node = &graph.nodes[combine];
     const int most = node_info(NODE_COMBINE)->input_count;
     const double height = box_height(node);
     bool grows = dot_count(node) == 2;
     for (int i = 0; i < most; i++) {
-        grows = grows && graph_connect(&graph, blade, combine, i) && dot_count(node) == (i + 2 < most ? i + 2 : most);
+        grows = grows && graph_connect(&graph, star, combine, i) && dot_count(node) == (i + 2 < most ? i + 2 : most);
     }
     check(grows, "Combine has a free dot until it is full");
     check(box_height(node) == height + (most - 2) * ROW_HEIGHT, "its box grows with the dots");
@@ -48,7 +48,7 @@ static void check_settings(void)
     for (int surface = 0; surface < 6; surface++) {
         right = right && graph_set(&graph, material, 1, surface) && setting_count(look) == counts[surface];
     }
-    check(right && setting_count(&graph.nodes[graph_add(&graph, NODE_BLADE)]) == 4,
+    check(right && setting_count(&graph.nodes[graph_add(&graph, NODE_POLYGON)]) == 4,
         "Material only has a size and heights for the surfaces that need them");
 }
 
@@ -82,8 +82,8 @@ static void check_groups(void)
 int main(void)
 {
     const char *sword =
-        "blade = Blade\nguard = Guard\nhandle = Handle\npommel = Pommel\n"
-        "sword = Assemble blade guard handle pommel\nturned = Rotate sword\nshaded = Shade turned\n"
+        "blade = Rectangle\nguard = Rectangle\nhandle = Rectangle\npommel = Ellipse\n"
+        "sword = Combine blade guard handle pommel\nturned = Rotate sword\nshaded = Shade turned\n"
         "gem = Ellipse\nimage = Combine shaded gem\nfinal = Outline image\n";
     Graph graph;
     ReadError error;

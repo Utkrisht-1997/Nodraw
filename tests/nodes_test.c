@@ -7,12 +7,21 @@
 #include <stdlib.h>
 #include <string.h>
 
+// The object that most tests use has this many layers.
+#define SHAPES 4
+
 static int failures = 0;
 
 static void check(bool passed, const char *description)
 {
     printf("%s: %s\n", passed ? "ok" : "FAILED", description);
     failures += !passed;
+}
+
+static Part box_part(double width, double height, Surface surface, Material material)
+{
+    const double x = width / 2, y = height / 2;
+    return (Part){{{{-x, -y}, {x, -y}, {x, y}, {-x, y}}, 4}, surface, material};
 }
 
 static bool same_part(const Part *a, const Part *b)
@@ -26,15 +35,15 @@ static bool same_part(const Part *a, const Part *b)
     return same;
 }
 
-// The way we made this picture before there were nodes.
-static bool draw_without_nodes(const Part object[SWORD_PARTS], const Palette *palette, Image *image)
+// Does the same steps as the nodes, one by one.
+static bool draw_without_nodes(const Part object[SHAPES], const Palette *palette, Image *image)
 {
-    Part parts[SWORD_PARTS];
+    Part parts[SHAPES];
     memcpy(parts, object, sizeof(parts));
-    sword_place(parts, (Point){20, 20}, 0);
+    parts_place(parts, SHAPES, (Point){20, 20});
     ShadedImage shaded;
     bool drawn = shaded_create(&shaded, 40, 40);
-    for (int i = 0; i < SWORD_PARTS; i++) {
+    for (int i = 0; i < SHAPES; i++) {
         part_shade(&shaded, &parts[i], (Light){-1, -1, 1});
     }
     drawn = image_create(image, 40, 40) && drawn && shaded_clean(&shaded)
@@ -63,7 +72,7 @@ static void check_picture(const Value *object, double choice, const Palette *exp
             && drawn.width == 40 && drawn.height == 40
             && memcmp(drawn.pixels, expected.pixels, 40 * 40 * sizeof(Color)) == 0,
         "every pixel is the same as without nodes");
-    check(colored.object.count == SWORD_PARTS && outlined.object.count == SWORD_PARTS + 1,
+    check(colored.object.count == SHAPES && outlined.object.count == SHAPES + 1,
         "Outline leaves its input as it was");
     check(png_save(&drawn, path), path);
 
@@ -73,15 +82,21 @@ static void check_picture(const Value *object, double choice, const Palette *exp
     value_free(NODE_OUTLINE, &outlined);
 }
 
-// Twenty balls in a row, which is far more than the parts of a sword.
+// Twenty balls in a row.
 static void check_many_layers(void)
 {
     enum { COUNT = 20 };
     Part balls[COUNT + 1] = {0};
-    for (int i = 0; i < COUNT; i++) {
-        balls[i] = pommel_part((Pommel){4});
-        balls[i].shape = shape_move(balls[i].shape, 5 * i - 47.5, -2);
+    Value ball = {0};
+    if (!node_run(&(Node){NODE_ELLIPSE, .settings = {4, 4}}, (const Value *[NODE_MAX_INPUTS]){0}, &ball)) {
+        failures++;
+        return;
     }
+    for (int i = 0; i < COUNT; i++) {
+        balls[i] = ball.object.layers[0];
+        balls[i].shape = shape_move(balls[i].shape, 5 * i - 47.5, 0);
+    }
+    value_free(NODE_ELLIPSE, &ball);
     Value row = {0};
     ShadedImage shaded = {0};
     const bool ran = object_create(&row.object, balls, COUNT + 1)
@@ -92,13 +107,13 @@ static void check_many_layers(void)
     }
     check(ran && row.object.count == COUNT, "a part without corners is left out");
     check(filled == COUNT * 12, "an object can have twenty layers");
-    value_free(NODE_ASSEMBLE, &row);
+    value_free(NODE_COMBINE, &row);
     shaded_free(&shaded);
 }
 
 static void check_own_color(void)
 {
-    Part part = guard_part((Guard){11, 2});
+    Part part = box_part(11, 2, (Surface){SURFACE_BEVEL, 1}, MATERIAL_GOLD);
     const Value object = {.object = {&part, 1}};
     Value colored = {0}, golden = {0};
     // Pink, with a green of its own as the brightest shade.
@@ -137,13 +152,13 @@ static void check_lines(void)
     bool right = object_create(&object, parts, 6) && object.count == 5 && object.layers[3].around == 1
         && object.layers[4].around == 4 && object_draw(&object, 32, &image);
     check(right, "lines go around fewer layers if one is left out");
-    check(is_color(&image, 14, 16, RED) && is_color(&image, 17, 14, RED), "a line lies on what is behind it");
-    check(is_color(&image, 25, 16, DARK) && is_color(&image, 6, 16, DARK), "the last line is at the outside");
-    check(image_get(&image, 26, 16).a == 0 && !is_color(&image, 13, 16, RED), "every line is one pixel thin");
+    check(is_color(&image, 13, 16, RED) && is_color(&image, 17, 13, RED), "a line lies on what is behind it");
+    check(is_color(&image, 24, 16, DARK) && is_color(&image, 5, 16, DARK), "the last line is at the outside");
+    check(image_get(&image, 25, 16).a == 0 && !is_color(&image, 12, 16, RED), "every line is one pixel thin");
     image_free(&image);
 
     object.layers[2].hidden = true;
-    right = object_draw(&object, 32, &image) && !is_color(&image, 14, 16, RED) && image_get(&image, 25, 16).a == 0;
+    right = object_draw(&object, 32, &image) && !is_color(&image, 13, 16, RED) && image_get(&image, 24, 16).a == 0;
     check(right, "a hidden layer has no line");
     image_free(&image);
     object_free(&object);
@@ -167,35 +182,39 @@ static void check_shades(void)
     check(node_info(NODE_MATERIAL)->settings[0].max == MATERIAL_COUNT, "every material can be chosen");
 }
 
-// Assembles four copies of an object, then four copies of the result, and so on.
+// Puts four copies of an object below each other, then four copies of the result, and so on.
 static void check_nested(void)
 {
     Value object = {0};
-    bool ran = node_run(&(Node){NODE_GUARD, .settings = {4, 1}}, (const Value *[NODE_MAX_INPUTS]){0}, &object);
+    bool ran = node_run(&(Node){NODE_RECTANGLE, .settings = {4, 1}}, (const Value *[NODE_MAX_INPUTS]){0}, &object);
+    Node combine = {NODE_COMBINE};
+    for (int i = 1; i < 4; i++) {
+        combine.attached[i] = (Attachment){SIDE_BELOW, i - 1, 0};
+    }
     int levels = 0;
     while (ran && levels < 10) {
         Value larger = {0};
         const Value *const four[NODE_MAX_INPUTS] = {&object, &object, &object, &object};
-        ran = node_run(&(Node){NODE_ASSEMBLE}, four, &larger);
+        ran = node_run(&combine, four, &larger);
         if (ran && levels == 1) {
-            // Sixteen guards, each 1 high, reach from -8 to 8.
             const Part *layers = larger.object.layers;
-            check(larger.object.count == 16 && fabs(layers[0].shape.points[0].y + 8) < 0.001
-                    && fabs(layers[15].shape.points[2].y - 8) < 0.001,
-                "an assembled object can be a part of another one");
+            const double distance = layers[15].shape.points[0].y - layers[0].shape.points[0].y;
+            check(larger.object.count == 16 && fabs(distance - 15) < 0.001,
+                "a combined object can be a part of another one");
         }
-        value_free(NODE_ASSEMBLE, &object);
+        value_free(NODE_COMBINE, &object);
         object = larger;
         levels += ran;
     }
     check(levels == 5, "more than 1024 layers are refused");
-    value_free(NODE_ASSEMBLE, &object);
+    value_free(NODE_COMBINE, &object);
 }
 
-// Tries every choice on a blade and a guard. Choice 0 must keep what they had.
+// Tries every choice on two different layers. Choice 0 must keep what they had.
 static void check_materials(void)
 {
-    Part parts[2] = {blade_part((Blade){20, 5, 4, 0}), guard_part((Guard){11, 2})};
+    Part parts[2] = {box_part(5, 20, (Surface){SURFACE_RIDGE, 0}, MATERIAL_STEEL),
+        box_part(11, 2, (Surface){SURFACE_BEVEL, 1}, MATERIAL_GOLD)};
     const Value object = {.object = {parts, 2}};
     const Material materials[] = {MATERIAL_STEEL, MATERIAL_GOLD, MATERIAL_LEATHER, MATERIAL_WOOD,
         MATERIAL_STONE, MATERIAL_GLASS, MATERIAL_CLOTH, MATERIAL_LEAF};
@@ -371,7 +390,7 @@ static void check_basic_shape(NodeKind kind, int corners, double star)
         ShadedImage shaded = {0};
         const Node shape = {kind, .settings = {width, height, corners, star}};
         const bool ran = node_run(&shape, (const Value *[NODE_MAX_INPUTS]){0}, &values[0])
-            && node_run(&(Node){NODE_ASSEMBLE}, (const Value *[NODE_MAX_INPUTS]){&values[0]}, &values[1])
+            && node_run(&(Node){NODE_COMBINE}, (const Value *[NODE_MAX_INPUTS]){&values[0]}, &values[1])
             && object_shade(&values[1].object, 32, &shaded);
         // An odd size has its middle on pixel 16, an even one between 15 and 16.
         const int last_x = 31 + width % 2, last_y = 31 + height % 2;
@@ -389,7 +408,7 @@ static void check_basic_shape(NodeKind kind, int corners, double star)
         const bool tiny_star = star > 0 && height <= 4 && width <= 6;
         even = even && ran && (filled > 0 || tiny_star) && (kind != NODE_RECTANGLE || filled == width * height);
         value_free(kind, &values[0]);
-        value_free(NODE_ASSEMBLE, &values[1]);
+        value_free(NODE_COMBINE, &values[1]);
         shaded_free(&shaded);
     }
     printf("%s, %d corners, star %.1f: ", node_info(kind)->name, corners, star);
@@ -469,47 +488,37 @@ static void check_light(void)
 
 int main(void)
 {
-    // Unlike the start values, no two settings of a node are the same here.
-    const Sword sword = {{24, 9, 6, 0.2}, {17, 3}, {7, 4}, {6}};
-    const Node nodes[SWORD_PARTS] = {
-        {NODE_BLADE, .settings = {24, 9, 6, 0.2}}, {NODE_GUARD, .settings = {17, 3}},
-        {NODE_HANDLE, .settings = {7, 4}}, {NODE_POMMEL, .settings = {6}},
+    const Node nodes[SHAPES] = {
+        {NODE_RECTANGLE, .settings = {17, 3}}, {NODE_RECTANGLE, .settings = {5, 14}},
+        {NODE_POLYGON, .settings = {8, 11, 5, 0.3}}, {NODE_ELLIPSE, .settings = {6, 9}},
     };
-    Value values[SWORD_PARTS] = {0};
+    Value values[SHAPES] = {0};
     const Value *inputs[NODE_MAX_INPUTS] = {0};
     bool ran = true;
-    for (int i = 0; i < SWORD_PARTS; i++) {
-        ran = ran && node_run(&nodes[i], inputs, &values[i]);
-    }
-    check(ran, "the four part nodes run");
-    for (int i = 0; i < SWORD_PARTS; i++) {
+    for (int i = 0; i < SHAPES; i++) {
+        ran = ran && node_run(&nodes[i], (const Value *[NODE_MAX_INPUTS]){0}, &values[i]);
         inputs[i] = &values[i];
     }
+    const Node combine = {NODE_COMBINE, .attached = {{0}, {SIDE_ABOVE, 0, 0}, {SIDE_BELOW, 0, 0}, {SIDE_LEFT, 0, 0}}};
+    Value combined = {0}, turned = {0};
+    ran = ran && node_run(&combine, inputs, &combined) && combined.object.count == SHAPES;
+    check(ran, "four shapes can be combined");
 
-    Part joined[SWORD_PARTS];
-    sword_parts(sword, joined);
-    Value assembled = {0}, turned = {0};
-    ran = node_run(&(Node){NODE_ASSEMBLE}, inputs, &assembled) && assembled.object.count == SWORD_PARTS;
-    for (int i = 0; i < SWORD_PARTS; i++) {
-        printf("Part %d: ", i + 1);
-        check(ran && same_part(&assembled.object.layers[i], &joined[i]), "same as without nodes");
-    }
-
-    const Value *object[NODE_MAX_INPUTS] = {&assembled};
-    ran = node_run(&(Node){NODE_ROTATE, .settings = {45}}, object, &turned);
-    for (int i = 0; i < SWORD_PARTS; i++) {
-        joined[i].shape = shape_rotate(joined[i].shape, (Point){0, 0}, 45);
-        ran = ran && same_part(&turned.object.layers[i], &joined[i]);
+    const Value *object[NODE_MAX_INPUTS] = {&combined};
+    ran = ran && node_run(&(Node){NODE_ROTATE, .settings = {45}}, object, &turned);
+    for (int i = 0; ran && i < SHAPES; i++) {
+        Part expected = combined.object.layers[i];
+        expected.shape = shape_rotate(expected.shape, (Point){0, 0}, 45);
+        ran = same_part(&turned.object.layers[i], &expected);
     }
     check(ran, "Rotate turns every part");
     if (!ran) {
         return 1;
     }
-    const Point tip = turned.object.layers[0].shape.points[0];
-    printf("Turned 45 degrees, the tip is at (%.1f, %.1f)\n", tip.x, tip.y);
-    check(tip.x > 0 && tip.y < 0, "the tip points to the top right");
+    const Point end = turned.object.layers[1].shape.points[0];
+    check(end.x > 0 && end.y < 0, "what was at the top points to the top right");
 
-    check_move(&assembled);
+    check_move(&combined);
     check_move(&turned);
     check_mirror(&turned);
     check_scale();
@@ -531,10 +540,10 @@ int main(void)
     }
     check_picture(&turned, 0, &PALETTE_CLASSIC, OUTPUT_DIR "/nodes_classic.png");
     check_picture(&turned, 1, &PALETTE_FIRE, OUTPUT_DIR "/nodes_fire.png");
-    for (int i = 0; i < SWORD_PARTS; i++) {
+    for (int i = 0; i < SHAPES; i++) {
         value_free(nodes[i].kind, &values[i]);
     }
-    value_free(NODE_ASSEMBLE, &assembled);
+    value_free(NODE_COMBINE, &combined);
     value_free(NODE_ROTATE, &turned);
     check_joined();
     check_light();

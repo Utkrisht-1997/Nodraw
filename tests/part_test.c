@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "part.h"
-#include "png.h"
-#include "sword.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -86,51 +84,11 @@ static void check_shades(void)
     image_free(&image);
 }
 
-static void draw_sword(Image *image, Sword sword, double x, const Palette *palette)
-{
-    ShadedImage shaded;
-    if (!shaded_create(&shaded, image->width, image->height)) {
-        failures++;
-        return;
-    }
-    Part parts[SWORD_PARTS];
-    sword_parts(sword, parts);
-    for (int i = 0; i < SWORD_PARTS; i++) {
-        const Shape turned = shape_rotate(parts[i].shape, (Point){0, 0}, 45);
-        parts[i].shape = shape_move(turned, x, 16);
-        part_shade(&shaded, &parts[i], TOP_LEFT);
-    }
-    shaded_color(&shaded, palette, image);
-    shaded_free(&shaded);
-}
-
 int main(void)
 {
     ShadedImage wrong;
     check(!shaded_create(&wrong, 0, 8) && !shaded_create(&wrong, 8, IMAGE_MAX_SIZE + 1), "wrong sizes are refused");
     check_box();
     check_shades();
-
-    const int scale = 8;
-    Image small, large;
-    if (!image_create(&small, 128, 32) || !image_create(&large, 128 * scale, 32 * scale)) {
-        return 1;
-    }
-
-    const Sword sword = {{26, 5, 4, 0.1}, {11, 2}, {8, 3}, {5}};
-    const Sword broadsword = {{24, 9, 6, 0.2}, {17, 3}, {8, 3}, {5}};
-    draw_sword(&small, sword, 16, &PALETTE_CLASSIC);
-    draw_sword(&small, sword, 48, &PALETTE_FIRE);
-    draw_sword(&small, broadsword, 80, &PALETTE_CLASSIC);
-    draw_sword(&small, broadsword, 112, &PALETTE_FIRE);
-
-    for (int y = 0; y < large.height; y++) {
-        for (int x = 0; x < large.width; x++) {
-            image_set(&large, x, y, image_get(&small, x / scale, y / scale));
-        }
-    }
-    check(png_save(&large, OUTPUT_DIR "/colored.png"), "saved " OUTPUT_DIR "/colored.png");
-    image_free(&small);
-    image_free(&large);
     return failures == 0 ? 0 : 1;
 }

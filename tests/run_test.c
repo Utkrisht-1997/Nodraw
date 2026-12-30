@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "png.h"
 #include "run.h"
-#include "sword.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -18,6 +17,24 @@ static bool same_image(const Image *a, const Image *b)
 {
     return a->width == b->width && a->height == b->height
         && memcmp(a->pixels, b->pixels, (size_t)a->width * a->height * sizeof(Color)) == 0;
+}
+
+#define SWORD_PARTS 4
+
+// Adds a guard with three parts attached to it, and connects them. Returns the first of the four.
+static int add_sword(Graph *graph, int combine)
+{
+    static const double sizes[SWORD_PARTS][2] = {{11, 2}, {5, 16}, {3, 8}, {5, 5}};
+    static const Attachment places[SWORD_PARTS] = {{0}, {SIDE_ABOVE, 0, 0}, {SIDE_BELOW, 0, 0}, {SIDE_BELOW, 2, 0}};
+    const int first = graph->count;
+    for (int i = 0; i < SWORD_PARTS; i++) {
+        const int part = graph_add(graph, i < 3 ? NODE_RECTANGLE : NODE_ELLIPSE);
+        graph_set(graph, part, 0, sizes[i][0]);
+        graph_set(graph, part, 1, sizes[i][1]);
+        graph_connect(graph, part, combine, i);
+        graph_attach(graph, combine, i, places[i]);
+    }
+    return first;
 }
 
 static int count_pixels(const Image *image)
@@ -46,37 +63,41 @@ static int count_loose(const Image *image)
     return loose;
 }
 
-// Runs a sword with every choice of parts, and prints how many pixels each one has.
-static void check_missing_parts(void)
+// Combines every choice of three shapes next to each other, and prints how many pixels each has.
+static void check_missing_shapes(void)
 {
     Graph graph = {0};
-    const int assemble = graph_add(&graph, NODE_ASSEMBLE), shade = graph_add(&graph, NODE_SHADE);
+    const int combine = graph_add(&graph, NODE_COMBINE), shade = graph_add(&graph, NODE_SHADE);
     const int classic_color = graph_add(&graph, NODE_COLORIZE), output = graph_add(&graph, NODE_OUTPUT);
     graph_set(&graph, classic_color, 0, 0);
-    // An upright sword is taller than the usual canvas.
+    // Three shapes next to each other are wider than the usual canvas.
     graph_set(&graph, output, 0, 64);
-    graph_connect(&graph, assemble, shade, 0);
+    graph_connect(&graph, combine, shade, 0);
     graph_connect(&graph, shade, output, 0);
-    int parts[SWORD_PARTS], pixels[1 << SWORD_PARTS] = {0};
-    for (int i = 0; i < SWORD_PARTS; i++) {
-        parts[i] = graph_add(&graph, (NodeKind)(NODE_BLADE + i));
+    enum { SHAPES = 3 };
+    int moves[SHAPES], pixels[1 << SHAPES] = {0};
+    for (int i = 0; i < SHAPES; i++) {
+        const int shape = graph_add(&graph, (NodeKind)(NODE_RECTANGLE + i));
+        moves[i] = graph_add(&graph, NODE_MOVE);
+        graph_connect(&graph, shape, moves[i], 0);
+        graph_set(&graph, moves[i], 0, 18 * i - 18);
     }
     bool ran = true, smaller = true;
     Image image, classic;
-    for (int choice = 0; choice < 1 << SWORD_PARTS; choice++) {
-        for (int i = 0; i < SWORD_PARTS; i++) {
-            graph.nodes[assemble].inputs[i] = choice >> i & 1 ? parts[i] : NO_NODE;
+    for (int choice = 0; choice < 1 << SHAPES; choice++) {
+        for (int i = 0; i < SHAPES; i++) {
+            graph.nodes[combine].inputs[i] = choice >> i & 1 ? moves[i] : NO_NODE;
         }
         ran = graph_run(&graph, output, &image) && ran;
         pixels[choice] = count_pixels(&image);
         image_free(&image);
         printf("%d ", pixels[choice]);
-        for (int i = 0; i < SWORD_PARTS; i++) {
+        for (int i = 0; i < SHAPES; i++) {
             smaller = smaller && (!(choice >> i & 1) || pixels[choice] > pixels[choice & ~(1 << i)]);
         }
     }
-    check(ran && smaller, "every part can be left out, and is then missing in the picture");
-    check(pixels[0] == 0, "without any parts, the picture is empty");
+    check(ran && smaller, "every shape can be left out, and is then missing in the picture");
+    check(pixels[0] == 0, "without any shapes, the picture is empty");
 
     check(graph_run(&graph, output, &image) && graph_connect(&graph, shade, classic_color, 0)
             && graph_connect(&graph, classic_color, output, 0)
@@ -97,18 +118,18 @@ static Image picture_of(Graph *graph, int source, int output)
 static void check_left_out_nodes(void)
 {
     Graph graph = {0};
-    const int blade = graph_add(&graph, NODE_BLADE), assemble = graph_add(&graph, NODE_ASSEMBLE);
+    const int star = graph_add(&graph, NODE_POLYGON), combine = graph_add(&graph, NODE_COMBINE);
     const int shade = graph_add(&graph, NODE_SHADE), color = graph_add(&graph, NODE_COLORIZE);
     const int short_color = graph_add(&graph, NODE_COLORIZE), output = graph_add(&graph, NODE_OUTPUT);
-    graph_connect(&graph, blade, assemble, 0);
-    graph_connect(&graph, assemble, shade, 0);
+    graph_connect(&graph, star, combine, 0);
+    graph_connect(&graph, combine, shade, 0);
     graph_connect(&graph, shade, color, 0);
     graph_set(&graph, color, 0, 0);
     graph_set(&graph, short_color, 0, 0);
-    check(graph_connect(&graph, assemble, short_color, 0), "Colorize takes an object without Shade");
+    check(graph_connect(&graph, combine, short_color, 0), "Colorize takes an object without Shade");
 
     Image complete = picture_of(&graph, color, output);
-    const int sources[] = {short_color, shade, assemble};
+    const int sources[] = {short_color, shade, combine};
     const char *const names[] = {"without Shade", "without Colorize", "without both"};
     for (int i = 0; i < 3; i++) {
         Image image = picture_of(&graph, sources[i], output);
@@ -119,21 +140,21 @@ static void check_left_out_nodes(void)
     check(!graph_connect(&graph, output, shade, 0), "an image can't become an object again");
 }
 
-// A part connected directly must look the same as one that goes through Assemble.
+// A shape connected directly must look the same as one that goes through Combine.
 static void check_single_parts(void)
 {
     const NodeKind users[] = {NODE_ROTATE, NODE_SHADE, NODE_COLORIZE, NODE_OUTPUT};
     for (int i = 0; i < 4; i++) {
         Graph graph = {0};
-        const int blade = graph_add(&graph, NODE_BLADE), assemble = graph_add(&graph, NODE_ASSEMBLE);
+        const int star = graph_add(&graph, NODE_POLYGON), combine = graph_add(&graph, NODE_COMBINE);
         const int user = graph_add(&graph, users[i]), output = graph_add(&graph, NODE_OUTPUT);
-        graph_connect(&graph, blade, assemble, 0);
-        graph_connect(&graph, assemble, user, 0);
-        Image assembled = picture_of(&graph, user, output);
-        check(graph_connect(&graph, blade, user, 0), node_info(users[i])->name);
+        graph_connect(&graph, star, combine, 0);
+        graph_connect(&graph, combine, user, 0);
+        Image combined = picture_of(&graph, user, output);
+        check(graph_connect(&graph, star, user, 0), node_info(users[i])->name);
         Image single = picture_of(&graph, user, output);
-        check(count_pixels(&single) > 0 && same_image(&single, &assembled), "takes a blade");
-        image_free(&assembled);
+        check(count_pixels(&single) > 0 && same_image(&single, &combined), "takes a single shape");
+        image_free(&combined);
         image_free(&single);
     }
 }
@@ -141,7 +162,7 @@ static void check_single_parts(void)
 static void check_empty_inputs(void)
 {
     Graph graph = {0};
-    const int shade = graph_add(&graph, NODE_SHADE), blade = graph_add(&graph, NODE_BLADE);
+    const int shade = graph_add(&graph, NODE_SHADE), star = graph_add(&graph, NODE_POLYGON);
     const int color = graph_add(&graph, NODE_COLORIZE), outline = graph_add(&graph, NODE_OUTLINE);
     const int unused = graph_add(&graph, NODE_ROTATE);
     int node = NO_NODE, input = NO_NODE;
@@ -150,7 +171,7 @@ static void check_empty_inputs(void)
     check(graph_find_empty(&graph, outline, &node, &input) && node == color && input == 0, "so is one before it");
     graph_connect(&graph, shade, color, 0);
     check(graph_find_empty(&graph, outline, &node, &input) && node == shade && input == 0, "or one further back");
-    check(!graph_find_empty(&graph, blade, &node, &input), "a node without inputs needs nothing");
+    check(!graph_find_empty(&graph, star, &node, &input), "a node without inputs needs nothing");
     check(graph_find_empty(&graph, unused, &node, &input) && node == unused, "an unused node only matters for itself");
     check(!graph_find_empty(&graph, NO_NODE, &node, &input), "a missing node has no inputs");
 }
@@ -212,18 +233,20 @@ static void check_all_layers(void)
 static void check_hidden_parts(void)
 {
     Graph sword = {0};
-    const int assemble = graph_add(&sword, NODE_ASSEMBLE), rotate = graph_add(&sword, NODE_ROTATE);
+    const int combine = graph_add(&sword, NODE_COMBINE), rotate = graph_add(&sword, NODE_ROTATE);
     const int shade = graph_add(&sword, NODE_SHADE), result = graph_add(&sword, NODE_OUTPUT);
-    graph_connect(&sword, assemble, rotate, 0);
+    graph_connect(&sword, combine, rotate, 0);
     graph_connect(&sword, rotate, shade, 0);
     graph_connect(&sword, shade, result, 0);
-    for (int i = 0; i < SWORD_PARTS; i++) {
-        graph_connect(&sword, graph_add(&sword, (NodeKind)(NODE_BLADE + i)), assemble, i);
+    const int first = add_sword(&sword, combine);
+    for (int i = 1; i < SWORD_PARTS; i++) {
+        // Without a gap, turned parts overlap, and hiding one shows what is behind it.
+        sword.nodes[combine].attached[i].distance = 1;
     }
     Layer layers[8];
     bool found = graph_layers(&sword, layers, 8) == SWORD_PARTS && graph_layers(&sword, layers, 3) == 3;
     for (int i = 0; i < 3; i++) {
-        found = found && layers[i].result == result && sword.nodes[layers[i].node].kind == (NodeKind)(NODE_BLADE + i);
+        found = found && layers[i].result == result && layers[i].node == first + i;
     }
     check(found, "a sword has four layers");
 
@@ -270,11 +293,9 @@ static void check_combine(void)
     Graph graph = {0};
     int swords[2];
     for (int i = 0; i < 2; i++) {
-        const int assemble = graph_add(&graph, NODE_ASSEMBLE), rotate = graph_add(&graph, NODE_ROTATE);
-        for (int j = 0; j < SWORD_PARTS; j++) {
-            graph_connect(&graph, graph_add(&graph, (NodeKind)(NODE_BLADE + j)), assemble, j);
-        }
-        graph_connect(&graph, assemble, rotate, 0);
+        const int combine = graph_add(&graph, NODE_COMBINE), rotate = graph_add(&graph, NODE_ROTATE);
+        add_sword(&graph, combine);
+        graph_connect(&graph, combine, rotate, 0);
         swords[i] = rotate;
     }
     const int star = graph_add(&graph, NODE_POLYGON), move = graph_add(&graph, NODE_MOVE);
@@ -318,7 +339,10 @@ static void check_nested_groups(void)
             graph_connect(&graph, ball, move, 0);
             graph_connect(&graph, move, i == 0 ? outer : inner, i == 0 ? first : i - 1);
         }
-        graph_connect(&graph, graph_add(&graph, NODE_GUARD), inner, 2);
+        const int hat = graph_add(&graph, NODE_RECTANGLE);
+        graph_set(&graph, hat, 0, 11);
+        graph_set(&graph, hat, 1, 2);
+        graph_connect(&graph, hat, inner, 2);
         graph_attach(&graph, inner, 2, (Attachment){SIDE_ABOVE, 0, 0});
         graph_connect(&graph, inner, outer, 1 - first);
         images[first] = picture_of(&graph, outer, graph_add(&graph, NODE_OUTPUT));
@@ -1007,7 +1031,7 @@ static void check_layer_node(void)
     for (int place = 0; place < 5; place++) {
         Graph graph = {0};
         int last = graph_add(&graph, NODE_POLYGON);
-        const int guard = graph_add(&graph, NODE_GUARD);
+        const int block = graph_add(&graph, NODE_RECTANGLE);
         for (int i = 0; i < 4; i++) {
             // The last round has no Layer node.
             if (i == place) {
@@ -1016,7 +1040,7 @@ static void check_layer_node(void)
                 last = layer;
             }
             const int next = graph_add(&graph, chain[i]);
-            ran = ran && graph_connect(&graph, last, next, 0) && (i > 0 || graph_connect(&graph, guard, next, 1));
+            ran = ran && graph_connect(&graph, last, next, 0) && (i > 0 || graph_connect(&graph, block, next, 1));
             last = next;
         }
         ran = ran && graph_run(&graph, last, &images[place]) && same_image(&images[0], &images[place]);
@@ -1112,7 +1136,7 @@ static void check_outline(void)
 int main(void)
 {
     check_empty_inputs();
-    check_missing_parts();
+    check_missing_shapes();
     check_left_out_nodes();
     check_single_parts();
     check_all_layers();
@@ -1147,14 +1171,12 @@ int main(void)
     const int fire = graph_add(&graph, NODE_COLORIZE);
     const int shade = graph_add(&graph, NODE_SHADE);
     const int rotate = graph_add(&graph, NODE_ROTATE);
-    const int assemble = graph_add(&graph, NODE_ASSEMBLE);
-    const int blade = graph_add(&graph, NODE_BLADE);
+    const int combine = graph_add(&graph, NODE_COMBINE);
+    const int guard = add_sword(&graph, combine), blade = guard + 1, pommel = guard + 3;
+    graph.nodes[combine].inputs[3] = NO_NODE;
     graph_set(&graph, classic, 0, 0);
     graph_set(&graph, fire, 0, 1);
-    graph_connect(&graph, blade, assemble, 0);
-    graph_connect(&graph, graph_add(&graph, NODE_GUARD), assemble, 1);
-    graph_connect(&graph, graph_add(&graph, NODE_HANDLE), assemble, 2);
-    graph_connect(&graph, assemble, rotate, 0);
+    graph_connect(&graph, combine, rotate, 0);
     graph_connect(&graph, rotate, shade, 0);
     graph_connect(&graph, shade, classic, 0);
     graph_connect(&graph, classic, plain_result, 0);
@@ -1166,7 +1188,7 @@ int main(void)
     Image sword, plain, burning, shorter, none;
     check(graph_run(&graph, outlined_result, &shorter), "a sword without a pommel can be made");
     image_free(&shorter);
-    graph_connect(&graph, graph_add(&graph, NODE_POMMEL), assemble, 3);
+    graph_connect(&graph, pommel, combine, 3);
     graph_add(&graph, NODE_ROTATE);
     check(graph_run(&graph, outlined_result, &sword), "a node that isn't needed may be unconnected");
     check(png_save(&sword, OUTPUT_DIR "/graph.png"), "saved " OUTPUT_DIR "/graph.png");
@@ -1179,10 +1201,10 @@ int main(void)
 
     check(count_loose(&burning) == 0, "a sword without an outline has no loose pixels");
 
-    graph_set(&graph, blade, 0, 14);
+    graph_set(&graph, blade, 1, 11);
     check(graph_run(&graph, outlined_result, &shorter) && !same_image(&shorter, &sword),
         "a setting changes the picture");
-    check(!graph_run(&graph, blade, &none), "a blade alone is not an image");
+    check(!graph_run(&graph, blade, &none), "a shape alone is not an image");
     check(!graph_run(&graph, NO_NODE, &none) && !graph_run(&graph, graph.count, &none), "nor is a missing node");
 
     image_free(&sword);

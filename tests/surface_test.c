@@ -2,7 +2,6 @@
 #include "image.h"
 #include "png.h"
 #include "surface.h"
-#include "sword.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -65,32 +64,17 @@ int main(void)
     Shape joined = box;
     joined.joined[2] = true;
     check(surface_height(RIDGE, &joined, (Point){5, 18}), 5, "a ridge near a joined end");
-    const Shape blade = blade_shape((Blade){.length = 20, .width = 4, .tip_length = 4});
-    check(surface_height(RIDGE, &blade, (Point){0, 19.5}), 2, "a blade next to its guard");
-    const Shape handle = handle_shape((Handle){.length = 8, .width = 3});
-    check(surface_height(RIDGE, &handle, (Point){0, 0.5}), 1.5, "a handle next to its guard");
-    check(surface_height(RIDGE, &handle, (Point){0, 7.5}), 1.5, "a handle next to its pommel");
+    joined.joined[0] = true;
+    check(surface_height(RIDGE, &joined, (Point){4, 1}), 4, "a ridge between two joined ends");
 
     Image image;
-    if (!image_create(&image, 100 * 8, 32 * 8)) {
+    if (!image_create(&image, 68 * 8, 32 * 8)) {
         return 1;
     }
     const Surface kinds[] = {FLAT, RIDGE, ROUND, BEVEL, OWN};
     for (int i = 0; i < 5; i++) {
         const Shape placed = shape_move(box, 4 + 13 * i, 6);
         draw_heights(&image, &placed, kinds[i], 5);
-    }
-
-    const Sword sword = {{26, 5, 4, 0.1}, {11, 2}, {8, 3}, {5}};
-    const Surface surfaces[SWORD_PARTS] = {
-        RIDGE, {SURFACE_BEVEL, 1}, {SURFACE_ROUND, 1.5}, {SURFACE_ROUND, 2.5},
-    };
-    Shape parts[SWORD_PARTS];
-    sword_shapes(sword, parts);
-    for (int i = 0; i < SWORD_PARTS; i++) {
-        const Shape diagonal = shape_rotate(parts[i], (Point){0, 0}, 45);
-        const Shape placed = shape_move(diagonal, 84, 16);
-        draw_heights(&image, &placed, surfaces[i], 2.5);
     }
     const bool saved = png_save(&image, OUTPUT_DIR "/heights.png");
     printf("%s: saved %s\n", saved ? "ok" : "FAILED", OUTPUT_DIR "/heights.png");

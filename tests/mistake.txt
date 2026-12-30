@@ -1,2 +1,2 @@
-blade = Blade
-guard = Gaurd
+blade = Rectangle
+guard = Rectangel
