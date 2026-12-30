@@ -111,7 +111,7 @@ static bool join_inputs(const Value *const *inputs, Object *object, Object secti
     for (int i = 0; i < NODE_MAX_INPUTS; i++) {
         count += inputs[i] != NULL ? inputs[i]->object.count : 0;
     }
-    // Joining the same object again and again makes it four times larger each time.
+    // Joining the same object again and again makes it many times larger each time.
     if (count == 0 || count > MAX_LAYERS) {
         return count == 0;
     }

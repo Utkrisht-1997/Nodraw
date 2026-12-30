@@ -23,7 +23,8 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_HANDLE] = {"Handle", VALUE_PART, 0, {0}, {{"Length", 8, 1, 256}, {"Width", 3, 1, 64}}},
     [NODE_POMMEL] = {"Pommel", VALUE_PART, 0, {0}, {{"Size", 5, 1, 64}}},
     [NODE_ASSEMBLE] = {"Assemble", VALUE_OBJECT, 4, {VALUE_PART, VALUE_PART, VALUE_PART, VALUE_PART}},
-    [NODE_COMBINE] = {"Combine", VALUE_OBJECT, 4, {VALUE_PART, VALUE_PART, VALUE_PART, VALUE_PART}},
+    // All its inputs are parts, because VALUE_PART is 0.
+    [NODE_COMBINE] = {"Combine", VALUE_OBJECT, NODE_MAX_INPUTS, {VALUE_PART}},
     [NODE_MOVE] = {"Move", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Right", 0, -256, 256}, {"Down", 0, -256, 256}}},
     [NODE_ROTATE] = {"Rotate", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Degrees", 45, -360, 360}}},
     [NODE_SCALE] = {"Scale", VALUE_OBJECT, 1, {VALUE_OBJECT},
@@ -56,7 +57,10 @@ int graph_add(Graph *graph, NodeKind kind)
         return NO_NODE;
     }
     Node *node = &graph->nodes[graph->count];
-    *node = (Node){kind, {NO_NODE, NO_NODE, NO_NODE, NO_NODE}};
+    *node = (Node){.kind = kind};
+    for (int i = 0; i < NODE_MAX_INPUTS; i++) {
+        node->inputs[i] = NO_NODE;
+    }
     for (int i = 0; i < NODE_MAX_SETTINGS; i++) {
         node->settings[i] = node_info(kind)->settings[i].start;
     }

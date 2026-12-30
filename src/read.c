@@ -194,7 +194,8 @@ static bool read_node(Graph *graph, Token *names, const Token *name, Reader *rea
     }
     // Not simply kind, because an input may have changed it.
     const NodeInfo *info = node_info(graph->nodes[index].kind);
-    return inputs == info->input_count
+    // Combine takes any number of objects.
+    return info == node_info(NODE_COMBINE) || inputs == info->input_count
         || fail(error, name->line, "%s needs %d node%s, not %d", info->name, info->input_count,
             info->input_count == 1 ? "" : "s", inputs);
 }

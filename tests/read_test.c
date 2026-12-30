@@ -73,6 +73,24 @@ static void check_ranges(void)
     check(different > 30, "two nodes with the same range get their own values");
 }
 
+static void check_combine(void)
+{
+    char text[256] = "a = Blade\nb = Guard\nc = Combine";
+    Graph graph;
+    ReadError error;
+    bool read = graph_read(&graph, text, 0, &error) && graph.nodes[2].inputs[0] == NO_NODE;
+    for (int i = 0; i < NODE_MAX_INPUTS; i++) {
+        strcat(text, i % 2 == 0 ? " a" : " b");
+        read = read && graph_read(&graph, text, 0, &error);
+        for (int j = 0; j < NODE_MAX_INPUTS; j++) {
+            read = read && graph.nodes[2].inputs[j] == (j <= i ? j % 2 : NO_NODE);
+        }
+    }
+    check(read, "Combine takes any number of objects up to 32");
+    strcat(text, " a");
+    check_error(text, 3, "\"a\" is one node too many for Combine");
+}
+
 int main(void)
 {
     check_sword();
@@ -141,5 +159,6 @@ int main(void)
     memset(long_name, 'x', sizeof(long_name) - 1);
     check(!graph_read(&graph, long_name, 0, &error) && strlen(error.message) == sizeof(error.message) - 1,
         "a message that is too long is cut off");
+    check_combine();
     return failures == 0 ? 0 : 1;
 }
