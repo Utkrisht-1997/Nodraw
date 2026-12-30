@@ -6,12 +6,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-// Parts can be left out, and Color has a palette of its own.
-static bool is_optional(ValueType type)
-{
-    return type == VALUE_PART || type == VALUE_PALETTE;
-}
-
 // Marks the node and everything it depends on. If a needed input is empty, it returns
 // false and gives the node and the number of that input.
 static bool find_needed(const Graph *graph, int index, const int *order, bool *needed, int *empty, int *input)
@@ -23,7 +17,7 @@ static bool find_needed(const Graph *graph, int index, const int *order, bool *n
         for (int j = 0; needed[order[i]] && j < node_info(node->kind)->input_count; j++) {
             if (node->inputs[j] != NO_NODE) {
                 needed[node->inputs[j]] = true;
-            } else if (!is_optional(node_info(node->kind)->inputs[j])) {
+            } else if (node_info(node->kind)->inputs[j] != VALUE_PART) {
                 *empty = order[i];
                 *input = j;
                 return false;
@@ -42,30 +36,6 @@ static double canvas_size(const Graph *graph)
         }
     }
     return node_info(NODE_OUTPUT)->settings[0].start;
-}
-
-// Makes the pixels of an object, and also colors them for VALUE_IMAGE. The caller must free
-// the result with free_pixels, even after a failure.
-static bool make_pixels(const Object *object, ValueType to, double canvas, Value *result)
-{
-    if (to == VALUE_SHADED) {
-        return object_shade(object, (int)canvas, &result->shaded);
-    }
-    const Node color = {.kind = NODE_COLOR};
-    Value shaded = {0};
-    const bool ran = object_shade(object, (int)canvas, &shaded.shaded)
-        && node_run(&color, (const Value *[NODE_MAX_INPUTS]){&shaded}, result);
-    shaded_free(&shaded.shaded);
-    return ran;
-}
-
-static void free_pixels(ValueType type, Value *value)
-{
-    if (type == VALUE_SHADED) {
-        shaded_free(&value->shaded);
-    } else {
-        image_free(&value->image);
-    }
 }
 
 // The result keeps its size and place, so that everything else stays where it is.
@@ -94,8 +64,7 @@ static void hide_inputs(const Node *node, const Value *const *inputs, Object *ob
 
 static bool is_shape(const Graph *graph, int index)
 {
-    const NodeInfo *info = node_info(graph->nodes[index].kind);
-    return info->input_count == 0 && info->output != VALUE_PALETTE;
+    return node_info(graph->nodes[index].kind)->input_count == 0;
 }
 
 static void hide_other_layers(Object *object, int layer)
@@ -111,7 +80,7 @@ static bool run_node(const Graph *graph, int index, int layer, Value *values)
     const Node *node = &graph->nodes[index];
     const NodeInfo *info = node_info(node->kind);
     const Value *inputs[NODE_MAX_INPUTS] = {0};
-    Value converted[NODE_MAX_INPUTS] = {0};
+    Value drawn[NODE_MAX_INPUTS] = {0};
     bool ran = true;
     for (int i = 0; ran && i < info->input_count; i++) {
         const int source = node->inputs[i];
@@ -119,15 +88,14 @@ static bool run_node(const Graph *graph, int index, int layer, Value *values)
             continue;
         }
         const ValueType type = node_info(graph->nodes[source].kind)->output;
-        // Until an object is shaded, a Layer node can still change its layers.
+        // Until an object is drawn, a Layer node can still change its layers.
         if (layer != NO_NODE && type <= VALUE_OBJECT && info->output > VALUE_OBJECT) {
             hide_other_layers(&values[source].object, layer);
         }
         inputs[i] = &values[source];
-        // A part is an object too, so it needs no conversion.
-        if (type != info->inputs[i] && info->inputs[i] > VALUE_OBJECT) {
-            ran = make_pixels(&values[source].object, info->inputs[i], canvas_size(graph), &converted[i]);
-            inputs[i] = &converted[i];
+        if (type != VALUE_IMAGE && info->inputs[i] == VALUE_IMAGE) {
+            ran = object_draw(&values[source].object, (int)canvas_size(graph), &drawn[i].image);
+            inputs[i] = &drawn[i];
         }
     }
     ran = ran && node_run(node, inputs, &values[index]);
@@ -139,9 +107,7 @@ static bool run_node(const Graph *graph, int index, int layer, Value *values)
         values[index].object.layers[i].layer = index;
     }
     for (int i = 0; i < info->input_count; i++) {
-        if (inputs[i] == &converted[i]) {
-            free_pixels(info->inputs[i], &converted[i]);
-        }
+        image_free(&drawn[i].image);
     }
     return ran;
 }
@@ -181,12 +147,12 @@ static bool run_result(const Graph *graph, int index, int layer, Image *image)
     }
     const ValueType type = node_info(graph->nodes[index].kind)->output;
     if (ran && type != VALUE_IMAGE) {
-        Value converted = {0};
+        Image drawn;
         if (layer != NO_NODE && type <= VALUE_OBJECT) {
             hide_other_layers(&values[index].object, layer);
         }
-        ran = make_pixels(&values[index].object, VALUE_IMAGE, canvas_size(graph), &converted);
-        *image = converted.image;
+        ran = object_draw(&values[index].object, (int)canvas_size(graph), &drawn);
+        *image = drawn;
     } else if (ran) {
         // The caller owns this image now, so it must not be freed below.
         *image = values[index].image;
@@ -210,8 +176,7 @@ bool graph_run(const Graph *graph, int index, Image *image)
 static bool is_loose(const Graph *graph, int index)
 {
     int node, input;
-    bool loose = node_info(graph->nodes[index].kind)->output != VALUE_PALETTE
-        && !graph_find_empty(graph, index, &node, &input);
+    bool loose = !graph_find_empty(graph, index, &node, &input);
     for (int i = 0; i < graph->count * NODE_MAX_INPUTS; i++) {
         loose = loose && graph->nodes[i / NODE_MAX_INPUTS].inputs[i % NODE_MAX_INPUTS] != index;
     }

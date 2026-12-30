@@ -426,15 +426,6 @@ static void set_color(const double *settings, Object *object)
     }
 }
 
-static bool run_own_color(const double *settings, const Value *const *inputs, Value *output)
-{
-    if (!object_create(&output->object, inputs[0]->object.layers, inputs[0]->object.count)) {
-        return false;
-    }
-    set_color(settings, &output->object);
-    return true;
-}
-
 // Lines up every group with the pixels. Its layers don't have to be next to each other.
 static bool place_groups(Object *object, Point center)
 {
@@ -485,12 +476,25 @@ bool object_shade(const Object *object, int canvas, ShadedImage *shaded)
     return created;
 }
 
+bool object_draw(const Object *object, int canvas, Image *image)
+{
+    *image = (Image){0};
+    ShadedImage shaded;
+    const bool made = object_shade(object, canvas, &shaded) && image_create(image, canvas, canvas);
+    if (made) {
+        shaded_color(&shaded, &PALETTE_CLASSIC, image);
+    }
+    shaded_free(&shaded);
+    // Not in Outline: art without an outline needs this too.
+    return made && loose_pixels_remove(image);
+}
+
 static const Palette *to_palette(double choice)
 {
     return choice < 1 ? &PALETTE_CLASSIC : &PALETTE_FIRE;
 }
 
-static bool run_layer_palette(const double *settings, const Value *const *inputs, Value *output)
+static bool run_colorize(const double *settings, const Value *const *inputs, Value *output)
 {
     if (!object_create(&output->object, inputs[0]->object.layers, inputs[0]->object.count)) {
         return false;
@@ -518,25 +522,6 @@ static bool run_shade(const double *settings, const Value *const *inputs, Value 
         output->object.layers[i].light = (int)settings[0];
     }
     return true;
-}
-
-static bool run_palette(const double *settings, const Value *const *inputs, Value *output)
-{
-    (void)inputs;
-    output->palette = to_palette(settings[0]);
-    return true;
-}
-
-static bool run_color(const double *settings, const Value *const *inputs, Value *output)
-{
-    (void)settings;
-    const ShadedImage *shaded = &inputs[0]->shaded;
-    if (!image_create(&output->image, shaded->width, shaded->height)) {
-        return false;
-    }
-    shaded_color(shaded, inputs[1] != NULL ? inputs[1]->palette : &PALETTE_CLASSIC, &output->image);
-    // Not in Outline: art without an outline needs this too.
-    return loose_pixels_remove(&output->image);
 }
 
 // Gives a copy of its image. Being the end of the graph is all that is special.
@@ -572,11 +557,8 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_MIRROR] = run_mirror,
     [NODE_TAPER] = run_taper,
     [NODE_MATERIAL] = run_material,
-    [NODE_OWN_COLOR] = run_own_color,
     [NODE_SHADE] = run_shade,
-    [NODE_LAYER_PALETTE] = run_layer_palette,
-    [NODE_PALETTE] = run_palette,
-    [NODE_COLOR] = run_color,
+    [NODE_COLORIZE] = run_colorize,
     [NODE_OUTLINE] = run_outline,
     [NODE_OUTPUT] = run_output,
 };

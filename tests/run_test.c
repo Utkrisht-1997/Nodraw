@@ -35,11 +35,12 @@ static void check_missing_parts(void)
 {
     Graph graph = {0};
     const int assemble = graph_add(&graph, NODE_ASSEMBLE), shade = graph_add(&graph, NODE_SHADE);
-    const int color = graph_add(&graph, NODE_COLOR), palette = graph_add(&graph, NODE_PALETTE);
+    const int classic_color = graph_add(&graph, NODE_COLORIZE), output = graph_add(&graph, NODE_OUTPUT);
+    graph_set(&graph, classic_color, 0, 0);
     // An upright sword is taller than the usual canvas.
-    graph_set(&graph, graph_add(&graph, NODE_OUTPUT), 0, 64);
+    graph_set(&graph, output, 0, 64);
     graph_connect(&graph, assemble, shade, 0);
-    graph_connect(&graph, shade, color, 0);
+    graph_connect(&graph, shade, output, 0);
     int parts[SWORD_PARTS], pixels[1 << SWORD_PARTS] = {0};
     for (int i = 0; i < SWORD_PARTS; i++) {
         parts[i] = graph_add(&graph, (NodeKind)(NODE_BLADE + i));
@@ -50,7 +51,7 @@ static void check_missing_parts(void)
         for (int i = 0; i < SWORD_PARTS; i++) {
             graph.nodes[assemble].inputs[i] = choice >> i & 1 ? parts[i] : NO_NODE;
         }
-        ran = graph_run(&graph, color, &image) && ran;
+        ran = graph_run(&graph, output, &image) && ran;
         pixels[choice] = count_pixels(&image);
         image_free(&image);
         printf("%d ", pixels[choice]);
@@ -61,9 +62,10 @@ static void check_missing_parts(void)
     check(ran && smaller, "every part can be left out, and is then missing in the picture");
     check(pixels[0] == 0, "without any parts, the picture is empty");
 
-    check(graph_run(&graph, color, &image) && graph_connect(&graph, palette, color, 1)
-            && graph_run(&graph, color, &classic) && same_image(&image, &classic),
-        "without a palette, the colors are the classic ones");
+    check(graph_run(&graph, output, &image) && graph_connect(&graph, shade, classic_color, 0)
+            && graph_connect(&graph, classic_color, output, 0)
+            && graph_run(&graph, output, &classic) && same_image(&image, &classic),
+        "without Colorize, the colors are the classic ones");
     image_free(&image);
     image_free(&classic);
 }
@@ -80,29 +82,31 @@ static void check_left_out_nodes(void)
 {
     Graph graph = {0};
     const int blade = graph_add(&graph, NODE_BLADE), assemble = graph_add(&graph, NODE_ASSEMBLE);
-    const int shade = graph_add(&graph, NODE_SHADE), color = graph_add(&graph, NODE_COLOR);
-    const int short_color = graph_add(&graph, NODE_COLOR), output = graph_add(&graph, NODE_OUTPUT);
+    const int shade = graph_add(&graph, NODE_SHADE), color = graph_add(&graph, NODE_COLORIZE);
+    const int short_color = graph_add(&graph, NODE_COLORIZE), output = graph_add(&graph, NODE_OUTPUT);
     graph_connect(&graph, blade, assemble, 0);
     graph_connect(&graph, assemble, shade, 0);
     graph_connect(&graph, shade, color, 0);
-    check(graph_connect(&graph, assemble, short_color, 0), "Color takes an object without Shade");
+    graph_set(&graph, color, 0, 0);
+    graph_set(&graph, short_color, 0, 0);
+    check(graph_connect(&graph, assemble, short_color, 0), "Colorize takes an object without Shade");
 
     Image complete = picture_of(&graph, color, output);
     const int sources[] = {short_color, shade, assemble};
-    const char *const names[] = {"without Shade", "without Color", "without both"};
+    const char *const names[] = {"without Shade", "without Colorize", "without both"};
     for (int i = 0; i < 3; i++) {
         Image image = picture_of(&graph, sources[i], output);
         check(count_pixels(&image) > 0 && same_image(&image, &complete), names[i]);
         image_free(&image);
     }
     image_free(&complete);
-    check(!graph_connect(&graph, color, shade, 0), "an image can't become an object again");
+    check(!graph_connect(&graph, output, shade, 0), "an image can't become an object again");
 }
 
 // A part connected directly must look the same as one that goes through Assemble.
 static void check_single_parts(void)
 {
-    const NodeKind users[] = {NODE_ROTATE, NODE_SHADE, NODE_COLOR, NODE_OUTPUT};
+    const NodeKind users[] = {NODE_ROTATE, NODE_SHADE, NODE_COLORIZE, NODE_OUTPUT};
     for (int i = 0; i < 4; i++) {
         Graph graph = {0};
         const int blade = graph_add(&graph, NODE_BLADE), assemble = graph_add(&graph, NODE_ASSEMBLE);
@@ -121,8 +125,8 @@ static void check_single_parts(void)
 static void check_empty_inputs(void)
 {
     Graph graph = {0};
-    const int shade = graph_add(&graph, NODE_SHADE), palette = graph_add(&graph, NODE_PALETTE);
-    const int color = graph_add(&graph, NODE_COLOR), outline = graph_add(&graph, NODE_OUTLINE);
+    const int shade = graph_add(&graph, NODE_SHADE), blade = graph_add(&graph, NODE_BLADE);
+    const int color = graph_add(&graph, NODE_COLORIZE), outline = graph_add(&graph, NODE_OUTLINE);
     const int unused = graph_add(&graph, NODE_ROTATE);
     int node = NO_NODE, input = NO_NODE;
     check(graph_find_empty(&graph, outline, &node, &input) && node == outline && input == 0, "its own input is empty");
@@ -130,7 +134,7 @@ static void check_empty_inputs(void)
     check(graph_find_empty(&graph, outline, &node, &input) && node == color && input == 0, "so is one before it");
     graph_connect(&graph, shade, color, 0);
     check(graph_find_empty(&graph, outline, &node, &input) && node == shade && input == 0, "or one further back");
-    check(!graph_find_empty(&graph, palette, &node, &input), "a node without inputs needs nothing");
+    check(!graph_find_empty(&graph, blade, &node, &input), "a node without inputs needs nothing");
     check(graph_find_empty(&graph, unused, &node, &input) && node == unused, "an unused node only matters for itself");
     check(!graph_find_empty(&graph, NO_NODE, &node, &input), "a missing node has no inputs");
 }
@@ -145,9 +149,8 @@ static void check_all_layers(void)
 
     const int large = graph_add(&graph, NODE_ELLIPSE), output = graph_add(&graph, NODE_OUTPUT);
     alone = picture_of(&graph, large, output);
-    graph_add(&graph, NODE_PALETTE);
     graph_add(&graph, NODE_ROTATE);
-    check(graph_run_all(&graph, &all) && same_image(&all, &alone), "a palette and an unconnected Rotate don't show");
+    check(graph_run_all(&graph, &all) && same_image(&all, &alone), "an unconnected Rotate doesn't show");
     image_free(&all);
 
     const int little = graph_add(&graph, NODE_RECTANGLE);
@@ -194,23 +197,23 @@ static void check_hidden_parts(void)
 {
     Graph sword = {0};
     const int assemble = graph_add(&sword, NODE_ASSEMBLE), rotate = graph_add(&sword, NODE_ROTATE);
-    const int shade = graph_add(&sword, NODE_SHADE), color = graph_add(&sword, NODE_COLOR);
+    const int shade = graph_add(&sword, NODE_SHADE), result = graph_add(&sword, NODE_OUTPUT);
     graph_connect(&sword, assemble, rotate, 0);
     graph_connect(&sword, rotate, shade, 0);
-    graph_connect(&sword, shade, color, 0);
+    graph_connect(&sword, shade, result, 0);
     for (int i = 0; i < SWORD_PARTS; i++) {
         graph_connect(&sword, graph_add(&sword, (NodeKind)(NODE_BLADE + i)), assemble, i);
     }
     Layer layers[8];
     bool found = graph_layers(&sword, layers, 8) == SWORD_PARTS && graph_layers(&sword, layers, 3) == 3;
     for (int i = 0; i < 3; i++) {
-        found = found && layers[i].result == color && sword.nodes[layers[i].node].kind == (NodeKind)(NODE_BLADE + i);
+        found = found && layers[i].result == result && sword.nodes[layers[i].node].kind == (NodeKind)(NODE_BLADE + i);
     }
     check(found, "a sword has four layers");
 
     Image whole, all;
     int missing = 0;
-    bool in_place = graph_run(&sword, color, &whole);
+    bool in_place = graph_run(&sword, result, &whole);
     for (int i = 0; in_place && i < sword.count; i++) {
         sword.nodes[i].hidden = true;
         in_place = graph_run_all(&sword, &all);
@@ -219,16 +222,16 @@ static void check_hidden_parts(void)
             gone += whole.pixels[j].a > 0 && all.pixels[j].a == 0;
             in_place = all.pixels[j].a == 0 || memcmp(&all.pixels[j], &whole.pixels[j], sizeof(Color)) == 0;
         }
-        in_place = in_place && (i <= color ? gone == count_pixels(&whole) : gone > 0);
-        missing += i > color ? gone : 0;
+        in_place = in_place && (i <= result ? gone == count_pixels(&whole) : gone > 0);
+        missing += i > result ? gone : 0;
         Image output = {0};
-        in_place = in_place && graph_run(&sword, color, &output) && same_image(&output, &all);
+        in_place = in_place && graph_run(&sword, result, &output) && same_image(&output, &all);
         image_free(&output);
         // A hidden part and its own layer give the whole sword together.
-        if (in_place && i > color) {
+        if (in_place && i > result) {
             const int left = count_pixels(&all);
             sword.nodes[i].hidden = false;
-            in_place = graph_run_layer(&sword, (Layer){i, color}, &output) && count_pixels(&output) == gone
+            in_place = graph_run_layer(&sword, (Layer){i, result}, &output) && count_pixels(&output) == gone
                 && left + gone == count_pixels(&whole);
             for (int j = 0; in_place && j < 32 * 32; j++) {
                 in_place = output.pixels[j].a == 0 || memcmp(&output.pixels[j], &whole.pixels[j], sizeof(Color)) == 0;
@@ -388,25 +391,26 @@ int main(void)
     // Added back to front, so running them by number would not work.
     Graph graph = {0};
     const int outline = graph_add(&graph, NODE_OUTLINE);
-    const int color = graph_add(&graph, NODE_COLOR);
-    const int fire_color = graph_add(&graph, NODE_COLOR);
-    const int palette = graph_add(&graph, NODE_PALETTE);
-    const int fire = graph_add(&graph, NODE_PALETTE);
+    const int plain_result = graph_add(&graph, NODE_OUTPUT);
+    const int fire_result = graph_add(&graph, NODE_OUTPUT);
+    const int classic = graph_add(&graph, NODE_COLORIZE);
+    const int fire = graph_add(&graph, NODE_COLORIZE);
     const int shade = graph_add(&graph, NODE_SHADE);
     const int rotate = graph_add(&graph, NODE_ROTATE);
     const int assemble = graph_add(&graph, NODE_ASSEMBLE);
     const int blade = graph_add(&graph, NODE_BLADE);
+    graph_set(&graph, classic, 0, 0);
     graph_set(&graph, fire, 0, 1);
     graph_connect(&graph, blade, assemble, 0);
     graph_connect(&graph, graph_add(&graph, NODE_GUARD), assemble, 1);
     graph_connect(&graph, graph_add(&graph, NODE_HANDLE), assemble, 2);
     graph_connect(&graph, assemble, rotate, 0);
     graph_connect(&graph, rotate, shade, 0);
-    graph_connect(&graph, shade, color, 0);
-    graph_connect(&graph, palette, color, 1);
-    graph_connect(&graph, shade, fire_color, 0);
-    graph_connect(&graph, fire, fire_color, 1);
-    graph_connect(&graph, color, outline, 0);
+    graph_connect(&graph, shade, classic, 0);
+    graph_connect(&graph, classic, plain_result, 0);
+    graph_connect(&graph, shade, fire, 0);
+    graph_connect(&graph, fire, fire_result, 0);
+    graph_connect(&graph, classic, outline, 0);
 
     Image sword, plain, burning, shorter, none;
     check(graph_run(&graph, outline, &shorter), "a sword without a pommel can be made");
@@ -416,14 +420,14 @@ int main(void)
     check(graph_run(&graph, outline, &sword), "a node that isn't needed may be unconnected");
     check(png_save(&sword, OUTPUT_DIR "/graph.png"), "saved " OUTPUT_DIR "/graph.png");
 
-    check(graph_run(&graph, color, &plain), "a node in the middle can be asked for");
-    check(plain.width == 32 && !same_image(&plain, &sword), "and has no outline yet");
-    check(graph_run(&graph, fire_color, &burning) && !same_image(&burning, &plain),
-        "one Shade node can feed two Color nodes");
+    check(graph_run(&graph, plain_result, &plain), "another result can be asked for");
+    check(plain.width == 32 && !same_image(&plain, &sword), "and has no outline");
+    check(graph_run(&graph, fire_result, &burning) && !same_image(&burning, &plain),
+        "one Shade node can feed two Colorize nodes");
     check(png_save(&burning, OUTPUT_DIR "/graph_fire.png"), "saved " OUTPUT_DIR "/graph_fire.png");
 
     Image cleaned;
-    check(graph_run(&graph, fire_color, &cleaned) && loose_pixels_remove(&cleaned)
+    check(graph_run(&graph, fire_result, &cleaned) && loose_pixels_remove(&cleaned)
             && same_image(&cleaned, &burning),
         "a sword without an outline has no loose pixels");
     image_free(&cleaned);

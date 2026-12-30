@@ -13,7 +13,7 @@ int setting_count(const Node *node)
 {
     const NodeKind kind = node->kind;
     // The colors are only for the last palette, Custom.
-    if (kind == NODE_LAYER_PALETTE && node->settings[0] < node_info(kind)->settings[0].max) {
+    if (kind == NODE_COLORIZE && node->settings[0] < node_info(kind)->settings[0].max) {
         return 1;
     }
     // Only a round surface and a bevel have a size. The first choice keeps the surface.
