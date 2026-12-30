@@ -178,7 +178,7 @@ bool graph_run(const Graph *graph, int index, Image *image)
 static bool is_loose(const Graph *graph, int index)
 {
     int node, input;
-    bool loose = !graph_find_empty(graph, index, &node, &input);
+    bool loose = graph->nodes[index].kind != NODE_GROUP && !graph_find_empty(graph, index, &node, &input);
     for (int i = 0; i < graph->count * NODE_MAX_INPUTS; i++) {
         loose = loose && graph->nodes[i / NODE_MAX_INPUTS].inputs[i % NODE_MAX_INPUTS] != index;
     }

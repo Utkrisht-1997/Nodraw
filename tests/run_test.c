@@ -466,6 +466,56 @@ static void check_cut_sizes(void)
     }
 }
 
+// Square 0 goes through Move 1 and Material 2 into Combine 3, together with square 4.
+static void check_groups(void)
+{
+    Graph graph = {0};
+    const int square = add_square(&graph, 9), move = graph_add(&graph, NODE_MOVE);
+    const int gold = graph_add(&graph, NODE_MATERIAL), combine = graph_add(&graph, NODE_COMBINE);
+    const int other = add_square(&graph, 5), output = graph_add(&graph, NODE_OUTPUT);
+    graph_set(&graph, move, 0, 6);
+    graph_connect(&graph, square, move, 0);
+    graph_connect(&graph, move, gold, 0);
+    graph_connect(&graph, gold, combine, 0);
+    graph_connect(&graph, other, combine, 1);
+    Image before = picture_of(&graph, combine, output), after;
+    const Graph start = graph;
+    char reason[160];
+
+    check(graph_group(&graph, (bool[GRAPH_MAX_NODES]){[1] = true, [4] = true}, reason, sizeof(reason)) == NO_NODE,
+        reason);
+    check(graph_group(&graph, (bool[GRAPH_MAX_NODES]){[5] = true}, reason, sizeof(reason)) == NO_NODE, reason);
+    check(graph_group(&graph, (bool[GRAPH_MAX_NODES]){0}, reason, sizeof(reason)) == NO_NODE, reason);
+    check(memcmp(&graph, &start, sizeof(graph)) == 0, "what is refused changes nothing");
+
+    const int inner = graph_group(&graph, (bool[GRAPH_MAX_NODES]){[1] = true, [2] = true}, reason, sizeof(reason));
+    bool chosen[GRAPH_MAX_NODES] = {[3] = true, [4] = true};
+    chosen[inner] = true;
+    const int outer = graph_group(&graph, chosen, reason, sizeof(reason));
+    check(inner == 6 && outer == 7 && graph.nodes[move].group == inner && graph.nodes[gold].group == inner
+            && graph.nodes[inner].group == outer && graph.nodes[combine].group == outer
+            && graph.nodes[square].group == NO_NODE && graph.nodes[outer].group == NO_NODE,
+        "a group can be inside another one");
+    check(graph_run(&graph, output, &after) && same_image(&before, &after), "groups don't change the picture");
+    image_free(&after);
+    check(graph_run_all(&graph, &after) && same_image(&before, &after), "also not in the view of all layers");
+    image_free(&after);
+    check(!graph_connect(&graph, outer, output, 0), "a group itself can't be connected");
+
+    // The other square goes first, so both groups get a new number.
+    graph_remove(&graph, other);
+    graph_remove(&graph, inner - 1);
+    check(graph.count == 6 && graph.nodes[move].group == outer - 2 && graph.nodes[gold].group == outer - 2
+            && graph.nodes[outer - 2].kind == NODE_GROUP,
+        "without the inner group, its nodes are in the outer one");
+    const int again = graph_group(&graph, (bool[GRAPH_MAX_NODES]){[1] = true, [2] = true}, reason, sizeof(reason));
+    check(graph.nodes[again].group == outer - 2, "a new group stays inside the outer one");
+    graph_remove(&graph, again);
+    graph_remove(&graph, outer - 2);
+    check(graph.nodes[move].group == NO_NODE && graph.nodes[combine].group == NO_NODE, "then in none");
+    image_free(&before);
+}
+
 static void check_combine_eyes(void)
 {
     Graph graph = {0};
@@ -617,6 +667,7 @@ int main(void)
     check_cut();
     check_cut_sizes();
     check_cut_edges();
+    check_groups();
     check_combine_eyes();
     check_layer_node();
     check_layers();
