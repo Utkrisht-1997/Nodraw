@@ -779,6 +779,8 @@ static void check_line_changed(void)
     Node *nodes = graph.nodes;
     const int box = add_copy(&graph, &originals, 3), plain = add_copy(&graph, &originals, 3) - 3;
     const int own = add_copy(&graph, &originals, 3) - 3, far = add_copy(&graph, &originals, 8) - 4;
+    const int user = graph_add(&graph, NODE_MOVE);
+    graph_connect(&graph, plain + 2, user, 0);
     // In each of these two, one of the squares is deleted, so Combine moves down to 1.
     const int without_1 = add_copy(&graph, &originals, 3) - 3;
     graph_remove(&graph, without_1 + 1);
@@ -803,6 +805,11 @@ static void check_line_changed(void)
     graph_set_line(&graph, NO_NODE, 2, 0);
     graph_line_changed(&graph, &originals, box, 2, 0, reason, sizeof(reason));
     check(nodes[plain + 2].inputs[0] == NO_NODE && nodes[far + 2].inputs[0] == NO_NODE, "a line is taken away");
+
+    graph_use_result(&graph, 1, reason, sizeof(reason));
+    check(graph_line_changed(&graph, &originals, box, box, GRAPH_RESULT, reason, sizeof(reason)), "a new result");
+    check(graph_result(&graph, plain + 3) == plain + 1 && nodes[user].inputs[0] == plain + 1, "with the lines from it");
+    check(graph_result(&graph, far + 4) == far + 1 && originals.nodes[8].result == 5, "through the box around it");
 
     const int added = add_square(&graph, 3);
     nodes[added].group = box;

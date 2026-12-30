@@ -512,7 +512,7 @@ static void take_line(Editor *editor, const Graph *graph, Point mouse)
     }
 }
 
-// With the tick, a new line inside of a box goes to the original too.
+// With the tick, a new line inside of a box, or a new result, goes to the original too.
 static void line_changed(Editor *editor, Graph *graph, int node, int input)
 {
     if (editor->inside != NO_NODE && editor->modifies) {
@@ -901,8 +901,11 @@ static bool change_node(Editor *editor, Graph *graph, Point mouse)
             // It has to be another box than before, or there is nothing to do.
             const bool possible = editor->selected != NO_NODE
                 && graph_result(graph, editor->selected) != graph_result(graph, editor->inside);
-            changed = (ImGui_MenuItemEx("Use as result", NULL, false, possible)
-                && graph_use_result(graph, editor->selected, editor->reason, sizeof(editor->reason))) || changed;
+            if (ImGui_MenuItemEx("Use as result", NULL, false, possible)
+                && graph_use_result(graph, editor->selected, editor->reason, sizeof(editor->reason))) {
+                line_changed(editor, graph, editor->inside, GRAPH_RESULT);
+                changed = true;
+            }
         }
         apart = is_group && ImGui_MenuItem("Take apart");
         chosen = ImGui_MenuItemEx("Delete", "Del", false, true) || pressed;
