@@ -13,6 +13,8 @@ static const char *const surfaces[] = {"Same surface", "Flat", "Ridge", "Round",
 static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_RECTANGLE] = {"Rectangle", VALUE_PART, 0, {0}, {{"Width", 16, 1, 64}, {"Height", 10, 1, 64}}},
     [NODE_ELLIPSE] = {"Ellipse", VALUE_PART, 0, {0}, {{"Width", 16, 1, 64}, {"Height", 16, 1, 64}}},
+    [NODE_POLYGON] = {"Polygon", VALUE_PART, 0, {0},
+        {{"Width", 16, 1, 64}, {"Height", 16, 1, 64}, {"Corners", 6, 3, 12}, {"Star", 0, 0, 0.9}}},
     [NODE_BLADE] = {"Blade", VALUE_PART, 0, {0},
         {{"Length", 26, 1, 256}, {"Width", 5, 1, 64}, {"Tip length", 4, 0, 256}, {"Taper", 0.1, 0, 1}}},
     [NODE_GUARD] = {"Guard", VALUE_PART, 0, {0}, {{"Width", 11, 1, 256}, {"Thickness", 2, 1, 64}}},

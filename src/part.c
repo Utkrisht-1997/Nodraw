@@ -49,39 +49,31 @@ void color_shades(Color color, Color shades[PALETTE_SHADES])
     shades[3] = (Color){to_bright(r, 255), to_bright(g, 250), to_bright(b, 200), 255};
 }
 
-static Point middle_of(const Shape *shape)
-{
-    Point middle = {0, 0};
-    for (int i = 0; i < shape->count; i++) {
-        middle.x += shape->points[i].x / shape->count;
-        middle.y += shape->points[i].y / shape->count;
-    }
-    return middle;
-}
-
 // How far to move to reach the nearest middle or edge of a pixel.
-static double to_pixel(double place, bool edge)
+static double to_pixel(double place, bool edge, double nudge)
 {
     const double half = edge ? 0 : 0.5;
-    // Slightly off, so no edge runs exactly through the middle of other pixels.
-    const double nudge = 0.0001;
-    // Without the second nudge, 15.9999999 would land a whole pixel before 16.
+    // The nudge puts it slightly off, so no edge runs exactly through the middle of other pixels.
+    // Without the first one, 15.9999999 would land a whole pixel before 16.
     return floor(place + nudge + 0.5 - half) + half + nudge - place;
 }
 
 static Point pixel_move(const Part *part)
 {
-    const Point middle = middle_of(&part->shape);
-    double right = 0, down = 0;
+    double left = INFINITY, right = -INFINITY, top = INFINITY, bottom = -INFINITY;
     for (int i = 0; i < part->shape.count; i++) {
-        right = fmax(right, fabs(part->shape.points[i].x - middle.x));
-        down = fmax(down, fabs(part->shape.points[i].y - middle.y));
+        left = fmin(left, part->shape.points[i].x);
+        right = fmax(right, part->shape.points[i].x);
+        top = fmin(top, part->shape.points[i].y);
+        bottom = fmax(bottom, part->shape.points[i].y);
     }
     // A shape 6 pixels wide has its middle between two pixels, not on one.
     const bool alone = part->snap == SNAP_ROUND;
+    // Even this little can make the two halves of a shape different, so it is less for these.
+    const double nudge = alone ? 0.0000001 : 0.0001;
     return (Point){
-        to_pixel(middle.x, alone && lround(right * 2) % 2 == 0),
-        to_pixel(middle.y, alone && lround(down * 2) % 2 == 0),
+        to_pixel((left + right) / 2, alone && lround(right - left) % 2 == 0, nudge),
+        to_pixel((top + bottom) / 2, alone && lround(bottom - top) % 2 == 0, nudge),
     };
 }
 

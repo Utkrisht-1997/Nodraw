@@ -52,6 +52,33 @@ static bool run_ellipse(const double *settings, const Value *const *inputs, Valu
     return give_part(steel_part(shape, settings[0], settings[1]), output);
 }
 
+static bool run_polygon(const double *settings, const Value *const *inputs, Value *output)
+{
+    (void)inputs;
+    const int corners = (int)lround(settings[2]);
+    // Slightly larger, so that pixels exactly on an edge belong to it on every side.
+    const double width = settings[0] + 0.01, height = settings[1] + 0.01;
+    Point points[SHAPE_MAX_POINTS];
+    double right = 0, bottom = 0;
+    for (int i = 0; i < corners; i++) {
+        points[i] = point_rotate((Point){0, 0}, (Point){0, 0.5}, 360.0 * i / corners);
+        right = fmax(right, points[i].x);
+        bottom = fmax(bottom, points[i].y);
+    }
+    Shape shape = {0};
+    for (int i = 0; i < corners; i++) {
+        // Stretched, because most polygons don't fill the circle around them.
+        const Point a = {points[i].x / right / 2 * width, points[i].y / bottom * height};
+        const Point next = points[(i + 1) % corners];
+        const Point b = {next.x / right / 2 * width, next.y / bottom * height};
+        shape_add(&shape, a);
+        // Between two corners, a star has another one, closer to the middle.
+        const double middle = 0.5 / bottom * height, stay = 1 - settings[3];
+        shape_add(&shape, (Point){(a.x + b.x) / 2 * stay, middle + ((a.y + b.y) / 2 - middle) * stay});
+    }
+    return give_part(steel_part(shape, width, height), output);
+}
+
 static bool run_blade(const double *settings, const Value *const *inputs, Value *output)
 {
     (void)inputs;
@@ -221,6 +248,7 @@ static bool run_outline(const double *settings, const Value *const *inputs, Valu
 static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_RECTANGLE] = run_rectangle,
     [NODE_ELLIPSE] = run_ellipse,
+    [NODE_POLYGON] = run_polygon,
     [NODE_BLADE] = run_blade,
     [NODE_GUARD] = run_guard,
     [NODE_HANDLE] = run_handle,
