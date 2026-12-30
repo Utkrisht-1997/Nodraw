@@ -43,6 +43,10 @@ typedef struct {
 
 #define SWORD_PARTS 4
 
+// How far the lower object must move down to meet the upper one. Round objects sink in a
+// little, so that they don't touch at a single point only.
+double object_drop(const Object *upper, const Object *lower);
+
 // Moves four objects below each other without gaps, with (0, 0) in the middle.
 // It changes their layers. An object without layers is skipped.
 void sword_stack(Object objects[SWORD_PARTS]);

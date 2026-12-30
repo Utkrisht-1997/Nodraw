@@ -128,6 +128,29 @@ static double find_drop(const Object *upper, const Object *lower)
     return fmax(drop, touching - fmax(above.bottom - above.top, below.bottom - below.top) / 2);
 }
 
+double object_drop(const Object *upper, const Object *lower)
+{
+    const Box above = box_of(upper), below = box_of(lower);
+    // How much wider the upper one is. If they are about equal, both count as the narrow one.
+    const double wider = above.right - above.left - (below.right - below.left);
+    const double touching = above.bottom - below.top;
+    const double left = fmax(above.left, below.left), right = fmin(above.right, below.right);
+    const int steps = 64;
+    double drop = touching;
+    for (int i = 0; i < steps && left < right; i++) {
+        double top = INFINITY, bottom = -INFINITY, unused;
+        const double x = left + (right - left) * (i + 0.5) / steps;
+        ends_at(upper, x, &unused, &bottom);
+        ends_at(lower, x, &top, &unused);
+        // The narrow one meets the other with its last row of pixels, so only that row counts.
+        const bool last_row = (wider < 0.5 && above.bottom - bottom < 1) || (wider > -0.5 && top - below.top < 1);
+        if (last_row && top < INFINITY && bottom > -INFINITY) {
+            drop = fmin(drop, bottom - top);
+        }
+    }
+    return drop;
+}
+
 static void move_down(Object *object, double distance)
 {
     for (int i = 0; i < object->count; i++) {

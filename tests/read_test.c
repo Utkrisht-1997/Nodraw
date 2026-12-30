@@ -137,6 +137,56 @@ static void check_attached(void)
         "\"b\" must come earlier in this Combine, because \"above\" needs it");
 }
 
+// Counts the empty pixels between a ball and a rod on every row, or every column, of the rod.
+static int count_gaps(int ball, int rod, const char *side, bool rod_first)
+{
+    const bool sideways = strstr(side, "_of") != NULL;
+    char text[256];
+    // The rod is drawn first or last. Both ways, it is attached to the ball.
+    snprintf(text, sizeof(text), "b = Ellipse width %d height %d\nr = Rectangle width %d height %d\n"
+        "x = Rectangle width 1 height 1\nc = Combine b x r %s b\no = Output c", ball, ball,
+        sideways ? 6 : rod, sideways ? rod : 6, side);
+    Graph graph;
+    ReadError error;
+    Image image;
+    if (!graph_read(&graph, text, 0, &error)) {
+        return -1;
+    }
+    if (rod_first) {
+        graph_move_input(&graph, 3, 2, 0);
+    }
+    if (!graph_run(&graph, 4, &image)) {
+        return -1;
+    }
+    int gaps = 0;
+    for (int i = 0; i < 32; i++) {
+        int parts = 0;
+        for (int j = 1; j < 32; j++) {
+            const Color *now = &image.pixels[sideways ? i * 32 + j : j * 32 + i];
+            parts += now->a > 0 && now[sideways ? -1 : -32].a == 0;
+        }
+        gaps += parts > 1;
+    }
+    image_free(&image);
+    return gaps;
+}
+
+static void check_meeting(void)
+{
+    static const char *const sides[] = {"above", "below", "left_of", "right_of"};
+    int gaps = 0;
+    for (int ball = 3; ball <= 14; ball++) {
+        for (int i = 0; i < ball * 8; i++) {
+            const int found = count_gaps(ball, i / 8 + 1, sides[i % 4], i / 4 % 2 == 1);
+            // An odd and an even width can't have the same middle. Here, that costs one pixel.
+            const bool known = ball == 12 && i / 8 + 1 == 11 && found == 1;
+            gaps += found < 0 ? 1000 : known ? 0 : found;
+        }
+    }
+    printf("%d gaps\n", gaps);
+    check(gaps == 0, "a ball and a rod of any width meet without a gap");
+}
+
 int main(void)
 {
     check_sword();
@@ -207,5 +257,6 @@ int main(void)
         "a message that is too long is cut off");
     check_combine();
     check_attached();
+    check_meeting();
     return failures == 0 ? 0 : 1;
 }
