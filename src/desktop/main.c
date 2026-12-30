@@ -86,7 +86,7 @@ static bool update_layers(App *app)
             return false;
         }
         app->layers[i] = make_texture(app->renderer, &image);
-        app->names[i] = app->graph.nodes[layers[i].shape].name;
+        app->names[i] = app->graph.nodes[layers[i].node].name;
         image_free(&image);
         if (app->layers[i] == NULL) {
             return false;

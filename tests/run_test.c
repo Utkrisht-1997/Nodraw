@@ -201,7 +201,7 @@ static void check_hidden_parts(void)
     Layer layers[8];
     bool found = graph_layers(&sword, layers, 8) == SWORD_PARTS && graph_layers(&sword, layers, 3) == 3;
     for (int i = 0; i < 3; i++) {
-        found = found && layers[i].result == color && sword.nodes[layers[i].shape].kind == (NodeKind)(NODE_BLADE + i);
+        found = found && layers[i].result == color && sword.nodes[layers[i].node].kind == (NodeKind)(NODE_BLADE + i);
     }
     check(found, "a sword has four layers");
 
@@ -303,7 +303,7 @@ static void check_combine_eyes(void)
     check(graph_layers(&graph, layers, 4) == 2, "both shapes are still layers");
     graph_move_input(&graph, combine, 0, 2);
     graph.nodes[combine].hidden_inputs[0] = true;
-    check(graph.nodes[combine].hidden_inputs[2] && graph_layers(&graph, layers, 4) == 1 && layers[0].shape == ball,
+    check(graph.nodes[combine].hidden_inputs[2] && graph_layers(&graph, layers, 4) == 1 && layers[0].node == ball,
         "a shape that is hidden everywhere is not a layer");
 }
 
@@ -336,6 +336,39 @@ static void check_layer_node(void)
     }
 }
 
+// One ball is used in two Layer nodes and once without.
+static void check_layers(void)
+{
+    Graph graph = {0};
+    const int ball = graph_add(&graph, NODE_ELLIPSE), combine = graph_add(&graph, NODE_COMBINE);
+    bool ran = graph_set(&graph, ball, 0, 6) && graph_set(&graph, ball, 1, 6)
+        && graph_connect(&graph, ball, combine, 0);
+    for (int i = 1; i < 3; i++) {
+        const int move = graph_add(&graph, NODE_MOVE), layer = graph_add(&graph, NODE_LAYER);
+        ran = ran && graph_set(&graph, move, 0, i == 1 ? -10 : 10) && graph_connect(&graph, ball, move, 0)
+            && graph_connect(&graph, move, layer, 0) && graph_connect(&graph, layer, combine, i);
+    }
+    Layer layers[4];
+    Image all, one;
+    ran = ran && graph_layers(&graph, layers, 4) == 3 && graph_run_all(&graph, &all);
+    for (int i = 0; ran && i < 3; i++) {
+        ran = graph_run_layer(&graph, layers[i], &one) && count_pixels(&one) * 3 == count_pixels(&all)
+            && image_get(&one, i == 0 ? 16 : i == 1 ? 6 : 26, 16).a > 0;
+        image_free(&one);
+    }
+    check(ran && layers[0].node == ball, "one shape can be several layers");
+
+    const int outer = graph_add(&graph, NODE_LAYER);
+    ran = graph_connect(&graph, combine, outer, 0) && graph_layers(&graph, layers, 4) == 1 && layers[0].node == outer
+        && graph_run_layer(&graph, layers[0], &one);
+    check(ran && same_image(&all, &one), "the last Layer node makes one layer of everything");
+    image_free(&one);
+    image_free(&all);
+
+    graph.nodes[ball].hidden = true;
+    check(graph_layers(&graph, layers, 4) == 0, "a Layer node without a visible shape is left out");
+}
+
 int main(void)
 {
     check_empty_inputs();
@@ -347,6 +380,7 @@ int main(void)
     check_combine();
     check_combine_eyes();
     check_layer_node();
+    check_layers();
 
     // Added back to front, so running them by number would not work.
     Graph graph = {0};

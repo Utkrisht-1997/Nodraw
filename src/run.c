@@ -78,7 +78,21 @@ static void hide_inputs(const Node *node, const Value *const *inputs, Object *ob
     }
 }
 
-static bool run_node(const Graph *graph, int index, Value *values)
+static bool is_shape(const Graph *graph, int index)
+{
+    const NodeInfo *info = node_info(graph->nodes[index].kind);
+    return info->input_count == 0 && info->output != VALUE_PALETTE;
+}
+
+static void hide_other_layers(Object *object, int layer)
+{
+    for (int i = 0; i < object->count; i++) {
+        object->layers[i].hidden = object->layers[i].hidden || object->layers[i].layer != layer;
+    }
+}
+
+// Shows only this layer, or all of them for NO_NODE.
+static bool run_node(const Graph *graph, int index, int layer, Value *values)
 {
     const Node *node = &graph->nodes[index];
     const NodeInfo *info = node_info(node->kind);
@@ -91,6 +105,10 @@ static bool run_node(const Graph *graph, int index, Value *values)
             continue;
         }
         const ValueType type = node_info(graph->nodes[source].kind)->output;
+        // Until an object is shaded, a Layer node can still change its layers.
+        if (layer != NO_NODE && type <= VALUE_OBJECT && info->output > VALUE_OBJECT) {
+            hide_other_layers(&values[source].object, layer);
+        }
         inputs[i] = &values[source];
         // A part is an object too, so it needs no conversion.
         if (type != info->inputs[i] && info->inputs[i] > VALUE_OBJECT) {
@@ -102,6 +120,10 @@ static bool run_node(const Graph *graph, int index, Value *values)
     ran = ran && node_run(node, inputs, &values[index]);
     if (ran && node->kind == NODE_COMBINE) {
         hide_inputs(node, inputs, &values[index].object);
+    }
+    const bool starts_layer = node->kind == NODE_LAYER || is_shape(graph, index);
+    for (int i = 0; ran && starts_layer && i < values[index].object.count; i++) {
+        values[index].object.layers[i].layer = index;
     }
     for (int i = 0; i < info->input_count; i++) {
         if (inputs[i] == &converted[i]) {
@@ -119,8 +141,9 @@ bool graph_find_empty(const Graph *graph, int index, int *node, int *input)
         && !find_needed(graph, index, order, needed, node, input);
 }
 
-// Like graph_run, but also makes an image of an object, with this canvas size.
-static bool run_result(const Graph *graph, int index, double canvas, Image *image)
+// Like graph_run, but also makes an image of an object, with this canvas size. Shows only
+// this layer, or all of them for NO_NODE.
+static bool run_result(const Graph *graph, int index, int layer, double canvas, Image *image)
 {
     *image = (Image){0};
     int order[GRAPH_MAX_NODES], empty, input;
@@ -137,7 +160,7 @@ static bool run_result(const Graph *graph, int index, double canvas, Image *imag
     bool ran = true;
     for (int i = 0; ran && i < graph->count; i++) {
         if (needed[order[i]]) {
-            ran = run_node(graph, order[i], values);
+            ran = run_node(graph, order[i], layer, values);
             if (ran && graph->nodes[order[i]].hidden) {
                 hide_value(graph->nodes[order[i]].kind, &values[order[i]]);
             }
@@ -146,6 +169,9 @@ static bool run_result(const Graph *graph, int index, double canvas, Image *imag
     const ValueType type = node_info(graph->nodes[index].kind)->output;
     if (ran && type != VALUE_IMAGE) {
         Value converted = {0};
+        if (layer != NO_NODE && type <= VALUE_OBJECT) {
+            hide_other_layers(&values[index].object, layer);
+        }
         ran = convert(&values[index], type, VALUE_IMAGE, canvas, &converted);
         *image = converted.image;
     } else if (ran) {
@@ -164,7 +190,7 @@ bool graph_run(const Graph *graph, int index, Image *image)
 {
     *image = (Image){0};
     return index >= 0 && index < graph->count && node_info(graph->nodes[index].kind)->output == VALUE_IMAGE
-        && run_result(graph, index, 0, image);
+        && run_result(graph, index, NO_NODE, 0, image);
 }
 
 // Tells whether this node has a result that can be shown and that no other node uses.
@@ -201,22 +227,30 @@ static double largest_canvas(const Graph *graph)
     return canvas;
 }
 
-static bool is_shape(const Graph *graph, int index)
+// Marks the layers that the result shows, so not those that are only behind closed eyes.
+static void find_layers(const Graph *graph, int result, const int *order, bool *layers)
 {
-    const NodeInfo *info = node_info(graph->nodes[index].kind);
-    return info->input_count == 0 && info->output != VALUE_PALETTE;
-}
-
-// Marks every node that the result shows, so not those that are only behind closed eyes.
-static void find_shown(const Graph *graph, int result, const int *order, bool *shown)
-{
-    shown[result] = true;
-    for (int i = graph->count - 1; i >= 0; i--) {
+    // Without a visible shape, a Layer node has nothing to show.
+    bool visible[GRAPH_MAX_NODES] = {false}, reached[GRAPH_MAX_NODES] = {false};
+    for (int i = 0; i < graph->count; i++) {
         const Node *node = &graph->nodes[order[i]];
-        shown[order[i]] = shown[order[i]] && !node->hidden;
-        for (int j = 0; shown[order[i]] && j < NODE_MAX_INPUTS; j++) {
+        bool has_shape = is_shape(graph, order[i]);
+        for (int j = 0; j < NODE_MAX_INPUTS; j++) {
+            const int input = node->inputs[j];
+            has_shape = has_shape || (input != NO_NODE && !node->hidden_inputs[j] && visible[input]);
+        }
+        visible[order[i]] = has_shape && !node->hidden;
+    }
+    reached[result] = true;
+    for (int i = graph->count - 1; i >= 0; i--) {
+        const int index = order[i];
+        const Node *node = &graph->nodes[index];
+        const bool shown = reached[index] && visible[index];
+        layers[index] = shown && (node->kind == NODE_LAYER || is_shape(graph, index));
+        // What is inside a layer is not a layer of its own.
+        for (int j = 0; shown && !layers[index] && j < NODE_MAX_INPUTS; j++) {
             if (node->inputs[j] != NO_NODE && !node->hidden_inputs[j]) {
-                shown[node->inputs[j]] = true;
+                reached[node->inputs[j]] = true;
             }
         }
     }
@@ -229,12 +263,12 @@ int graph_layers(const Graph *graph, Layer *layers, int max)
         return 0;
     }
     for (int i = 0; i < graph->count; i++) {
-        bool needed[GRAPH_MAX_NODES] = {false}, shown[GRAPH_MAX_NODES] = {false};
+        bool needed[GRAPH_MAX_NODES] = {false}, found[GRAPH_MAX_NODES] = {false};
         if (is_loose(graph, i) && find_needed(graph, i, order, needed, &empty, &input)) {
-            find_shown(graph, i, order, shown);
+            find_layers(graph, i, order, found);
         }
         for (int j = 0; j < graph->count && count < max; j++) {
-            if (shown[j] && is_shape(graph, j)) {
+            if (found[j]) {
                 layers[count] = (Layer){j, i};
                 count++;
             }
@@ -245,12 +279,7 @@ int graph_layers(const Graph *graph, Layer *layers, int max)
 
 bool graph_run_layer(const Graph *graph, Layer layer, Image *image)
 {
-    // Hiding all other shapes leaves this one where it is.
-    Graph copy = *graph;
-    for (int i = 0; i < copy.count; i++) {
-        copy.nodes[i].hidden = copy.nodes[i].hidden || (i != layer.shape && is_shape(graph, i));
-    }
-    return run_result(&copy, layer.result, largest_canvas(graph), image);
+    return run_result(graph, layer.result, layer.node, largest_canvas(graph), image);
 }
 
 bool graph_run_all(const Graph *graph, Image *image)
@@ -260,7 +289,7 @@ bool graph_run_all(const Graph *graph, Image *image)
     for (int i = 0; made && i < graph->count; i++) {
         if (is_loose(graph, i)) {
             Image one;
-            made = run_result(graph, i, canvas, &one);
+            made = run_result(graph, i, NO_NODE, canvas, &one);
             if (made) {
                 put_image(image, &one);
             }
