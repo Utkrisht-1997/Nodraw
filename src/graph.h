@@ -164,6 +164,17 @@ int graph_first_original(const Graph *originals, int original);
 // was. If modify is true, its original and all copies change too, but not what is their own.
 void graph_changed(Graph *graph, Graph *originals, int box, int index, const Node *before, bool modify);
 
+// A node with its contents, which are all next to each other.
+typedef struct {
+    int first;
+    int size;
+    int root;
+} Added;
+
+// After a node was added inside of a box, puts it into its original and all copies too. Returns false,
+// changing nothing, if there is no room or a box would be inside of itself. Reason says why.
+bool graph_add_to_original(Graph *graph, Graph *originals, Added added, char *reason, size_t size);
+
 // Removes a node. What was connected to its first input takes its place, if that
 // fits. What is inside a Group comes out of it. All later nodes move down by one, so their index changes.
 void graph_remove(Graph *graph, int index);
