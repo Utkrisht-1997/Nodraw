@@ -21,6 +21,8 @@ typedef enum {
 } ValueType;
 
 typedef enum {
+    NODE_RECTANGLE,
+    NODE_ELLIPSE,
     NODE_BLADE,
     NODE_GUARD,
     NODE_HANDLE,

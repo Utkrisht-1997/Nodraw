@@ -3,6 +3,7 @@
 
 #include "outline.h"
 
+#include <math.h>
 #include <string.h>
 
 // These become settings later.
@@ -11,6 +12,35 @@ static const Color DARK = {24, 20, 37, 255};
 
 // Every kind of node has a function like this one.
 typedef bool (*NodeFunction)(const double *settings, const Value *const *inputs, Value *output);
+
+// Until there is a Material node, every basic shape is made of steel.
+static Part steel_part(Shape shape, double width, double height)
+{
+    return (Part){shape, {SURFACE_ROUND, fmin(width, height) / 2}, MATERIAL_STEEL, SNAP_ROUND};
+}
+
+// Like the parts of a sword, both shapes hang down from (0, 0), so Assemble can join them.
+static bool run_rectangle(const double *settings, const Value *const *inputs, Value *output)
+{
+    (void)inputs;
+    const double half = settings[0] / 2, height = settings[1];
+    const Shape shape = {{{-half, 0}, {half, 0}, {half, height}, {-half, height}}, 4};
+    output->part = steel_part(shape, settings[0], height);
+    return true;
+}
+
+static bool run_ellipse(const double *settings, const Value *const *inputs, Value *output)
+{
+    (void)inputs;
+    Shape shape = {0};
+    // A circle that is one wide and one high, stretched to its size.
+    for (int i = 0; i < SHAPE_MAX_POINTS; i++) {
+        const Point corner = point_rotate((Point){0, 0}, (Point){0, 0.5}, 360.0 * i / SHAPE_MAX_POINTS);
+        shape_add(&shape, (Point){corner.x * settings[0], corner.y * settings[1]});
+    }
+    output->part = steel_part(shape, settings[0], settings[1]);
+    return true;
+}
 
 static bool run_blade(const double *settings, const Value *const *inputs, Value *output)
 {
@@ -118,6 +148,8 @@ static bool run_outline(const double *settings, const Value *const *inputs, Valu
 }
 
 static const NodeFunction functions[NODE_KIND_COUNT] = {
+    [NODE_RECTANGLE] = run_rectangle,
+    [NODE_ELLIPSE] = run_ellipse,
     [NODE_BLADE] = run_blade,
     [NODE_GUARD] = run_guard,
     [NODE_HANDLE] = run_handle,
