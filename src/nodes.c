@@ -162,11 +162,12 @@ typedef struct {
     double left, right, top, bottom;
 } Box;
 
+// Cutters don't count, because they are never visible.
 static Box box_around(const Part *layers, int count)
 {
     Box box = {INFINITY, -INFINITY, INFINITY, -INFINITY};
     for (int i = 0; i < count; i++) {
-        for (int j = 0; j < layers[i].shape.count; j++) {
+        for (int j = 0; !layers[i].cutter && j < layers[i].shape.count; j++) {
             const Point corner = layers[i].shape.points[j];
             box.left = fmin(box.left, corner.x);
             box.right = fmax(box.right, corner.x);

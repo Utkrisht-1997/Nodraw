@@ -389,6 +389,40 @@ static void check_cut(void)
     check_pixels(&graph, cut, output, 400 - 64 + 16, "something with a hole can cut too");
 }
 
+// A hidden cutter changes no pixels, so it may not move or bend anything either.
+static void check_cut_sizes(void)
+{
+    Graph graph = {0};
+    const int block = add_square(&graph, 12), hole = add_square(&graph, 8), stick = add_square(&graph, 5);
+    const int move = graph_add(&graph, NODE_MOVE), cut = graph_add(&graph, NODE_CUT);
+    const int combine = graph_add(&graph, NODE_COMBINE), taper = graph_add(&graph, NODE_TAPER);
+    const int output = graph_add(&graph, NODE_OUTPUT);
+    graph_connect(&graph, hole, move, 0);
+    graph_connect(&graph, block, cut, 0);
+    graph_connect(&graph, cut, taper, 0);
+    graph_connect(&graph, cut, combine, 0);
+    graph_connect(&graph, stick, combine, 1);
+    graph.nodes[hole].hidden = true;
+    for (int i = 0; i < 12; i++) {
+        const Side side = (Side)(SIDE_ABOVE + i % 4);
+        const int source = i < 8 ? combine : taper;
+        const bool sideways = side == SIDE_LEFT || side == SIDE_RIGHT;
+        // First right behind the stick, and then to one side of it.
+        const double aside = i < 4 ? 1 : 5;
+        graph_attach(&graph, combine, 1, (Attachment){side, 0, 0});
+        graph_set(&graph, taper, 2, i % 4);
+        graph_set(&graph, move, 0, side == SIDE_LEFT ? -5 : sideways ? 5 : aside);
+        graph_set(&graph, move, 1, side == SIDE_ABOVE ? -5 : sideways ? aside : 5);
+        graph_connect(&graph, move, cut, 1);
+        Image with = picture_of(&graph, source, output);
+        graph.nodes[cut].inputs[1] = NO_NODE;
+        Image without = picture_of(&graph, source, output);
+        check(same_image(&with, &without), i < 8 ? "attaching ignores the cutter" : "Taper ignores the cutter");
+        image_free(&with);
+        image_free(&without);
+    }
+}
+
 static void check_combine_eyes(void)
 {
     Graph graph = {0};
@@ -538,6 +572,7 @@ int main(void)
     check_combine();
     check_nested_groups();
     check_cut();
+    check_cut_sizes();
     check_combine_eyes();
     check_layer_node();
     check_layers();

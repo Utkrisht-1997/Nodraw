@@ -78,7 +78,7 @@ static Box box_of(const Object *object)
     Box box = {INFINITY, -INFINITY, INFINITY, -INFINITY};
     for (int i = 0; i < object->count; i++) {
         const Shape *shape = &object->layers[i].shape;
-        for (int j = 0; j < shape->count; j++) {
+        for (int j = 0; !object->layers[i].cutter && j < shape->count; j++) {
             box.left = fmin(box.left, shape->points[j].x);
             box.right = fmax(box.right, shape->points[j].x);
             box.top = fmin(box.top, shape->points[j].y);
@@ -94,7 +94,7 @@ static void ends_at(const Object *object, double x, double *top, double *bottom)
     double highest = INFINITY, lowest = -INFINITY;
     for (int i = 0; i < object->count; i++) {
         const Shape *shape = &object->layers[i].shape;
-        for (int j = 0; j < shape->count; j++) {
+        for (int j = 0; !object->layers[i].cutter && j < shape->count; j++) {
             const Point a = shape->points[j], b = shape->points[(j + 1) % shape->count];
             if ((a.x <= x) != (b.x <= x)) {
                 const double y = a.y + (x - a.x) * (b.y - a.y) / (b.x - a.x);
