@@ -78,6 +78,14 @@ static void show_lines(ImDrawList *list, const Editor *editor, const Graph *grap
     }
 }
 
+// Shows text that ends before the eye, or before the triangle in a Combine box.
+static void show_name(ImDrawList *list, ImVec2 corner, ImVec2 place, float width, ImU32 color, const char *text)
+{
+    ImDrawList_PushClipRect(list, corner, (ImVec2){corner.x + width, corner.y + 10000}, true);
+    ImDrawList_AddText(list, place, color, text);
+    ImDrawList_PopClipRect(list);
+}
+
 static void show_box(ImDrawList *list, const Graph *graph, const Node *node, ImVec2 corner, float u, ImU32 border)
 {
     const NodeKind kind = node->kind;
@@ -90,7 +98,13 @@ static void show_box(ImDrawList *list, const Graph *graph, const Node *node, ImV
     ImDrawList_AddRectFilledEx(list, corner, (ImVec2){right, title_bottom}, RGB(58, 74, 110), round,
         ImDrawFlags_RoundCornersTop);
     ImDrawList_AddRectEx(list, corner, (ImVec2){right, bottom}, border, round, 1, 0);
-    ImDrawList_AddText(list, (ImVec2){x + 10 * u, y + text_top}, RGB(240, 240, 245), info->name);
+    show_name(list, corner, (ImVec2){x + 10 * u, y + text_top}, (EYE_LEFT - 12) * u, RGB(240, 240, 245), node->name);
+    // The kind of node follows, unless its name already says it, such as "Blade 2".
+    const size_t length = SDL_strlen(info->name);
+    if (SDL_strncmp(node->name, info->name, length) != 0 || (node->name[length] != '\0' && node->name[length] != ' ')) {
+        const float end = x + 17 * u + ImGui_CalcTextSize(node->name).x;
+        show_name(list, corner, (ImVec2){end, y + text_top}, (EYE_LEFT - 12) * u, RGB(140, 155, 190), info->name);
+    }
     if (kind != NODE_OUTPUT) {
         show_dot(list, output_dot(corner, u), u, info->output);
     }
@@ -99,8 +113,9 @@ static void show_box(ImDrawList *list, const Graph *graph, const Node *node, ImV
         const float top = title_bottom + (i * ROW_HEIGHT + 5) * u;
         // Many objects can be connected here, so their names say more.
         const bool named = kind == NODE_COMBINE && node->inputs[i] != NO_NODE;
-        const char *name = named ? node_info(graph->nodes[node->inputs[i]].kind)->name : input_name(kind, i);
-        ImDrawList_AddText(list, (ImVec2){x + 12 * u, top + 4 * u}, RGB(200, 200, 210), name);
+        const char *name = named ? graph->nodes[node->inputs[i]].name : input_name(kind, i);
+        show_name(list, corner, (ImVec2){x + 12 * u, top + 4 * u}, (named ? EYE_LEFT - 24 : BOX_WIDTH) * u,
+            RGB(200, 200, 210), name);
         show_dot(list, input_dot(corner, i, u), u, info->inputs[i]);
     }
 }
@@ -419,7 +434,7 @@ static void show_message(ImDrawList *list, const Editor *editor, Graph *graph, I
         if (editor->reason[0] == '\0') {
             const NodeKind kind = graph->nodes[node].kind;
             SDL_snprintf(text, sizeof(text), "%s of %s isn't connected, so the picture is empty.",
-                input_name(kind, input), node_info(kind)->name);
+                input_name(kind, input), graph->nodes[node].name);
         }
     }
     ImDrawList_AddText(list, place, color, text);
@@ -640,7 +655,7 @@ static bool show_attach_menu(Editor *editor, Graph *graph, ImDrawList *list, flo
         }
         ImGui_PushIDInt(i);
         ImGui_BeginDisabled(!can_attach(graph, index, row, i));
-        if (ImGui_RadioButton(node_info(graph->nodes[node->inputs[i]].kind)->name, attached.to == i)) {
+        if (ImGui_RadioButton(graph->nodes[node->inputs[i]].name, attached.to == i)) {
             attached.to = i;
             changed = true;
         }

@@ -9,6 +9,7 @@
 #define NODE_MAX_INPUTS 32
 #define NODE_MAX_SETTINGS 4
 #define NO_NODE (-1)
+#define NODE_NAME_SIZE 32
 
 // What travels along a connection. A type also fits where a later one is needed,
 // because the missing steps happen by themselves. Only palettes stand alone.
@@ -88,6 +89,7 @@ typedef struct {
     bool hidden; // Its eye is closed, so it is not drawn but keeps its place.
     bool hidden_inputs[NODE_MAX_INPUTS]; // The same for each object of Combine, but only there.
     Attachment attached[NODE_MAX_INPUTS]; // Only used by Combine.
+    char name[NODE_NAME_SIZE];            // No other node in the graph has the same.
 } Node;
 
 typedef struct {
@@ -97,8 +99,13 @@ typedef struct {
 
 const NodeInfo *node_info(NodeKind kind);
 
-// Returns the new node's index, or NO_NODE if the graph is full.
+// Returns the new node's index, or NO_NODE if the graph is full. It is named after its kind,
+// with a number if there is already such a name.
 int graph_add(Graph *graph, NodeKind kind);
+
+// Returns false, changing nothing, if another node has this name or a graph file couldn't have
+// it. It needs a letter first and then letters, digits, spaces or _. Capitals don't matter.
+bool graph_rename(Graph *graph, int index, const char *name);
 
 // Returns false, changing nothing, if there is no such setting or the value is
 // outside its limits.

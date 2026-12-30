@@ -21,6 +21,8 @@ simpler nodes. Until now the sword parts were fixed in the code.
 | Can layers be saved separately? | Yes, each one as its own picture |
 | Can a game engine light the art itself? | Yes. Saving can add pictures with the surface, the height and the material, so that light and shadow follow the lamp |
 | What are layers for? | Order and complex shapes now, animating each layer later |
+| What is a layer? | Every shape is one. A Layer node turns everything that flows into it into one layer instead |
+| How are nodes told apart? | Every node has its own name, which can be changed. A Layer node names its layer |
 
 ## Objects and layers
 
@@ -29,6 +31,11 @@ of, how it bulges, its palette and its outline.
 
 - A Rectangle node makes an object with one layer.
 - Combine puts objects on top of each other. Each one becomes a layer.
+- **A Layer node makes one layer out of everything that flows into it**, such as a hat out
+  of a brim and a top. It doesn't change the picture. If a shape goes through more than one
+  Layer node, the last one counts. A shape that goes through none is its own layer.
+- A shape can also become several layers: one Ellipse with five Layer nodes after it gives
+  five petals that can move on their own.
 - A layer can be a stack itself, like a folder in a drawing program. So a sword with four
   layers can be one layer of a picture with a shield.
 
@@ -65,7 +72,7 @@ Saving gives a choice: the finished picture, or one PNG for every layer.
 
 - All of them have the size of the canvas, and each layer stays in its place. Put on top
   of each other in a game engine, they give the finished picture again.
-- The files are numbered from back to front and named after the node, such as
+- The files are numbered from back to front and named after the layer, such as
   `sword_1_blade.png`.
 - A layer that is a stack itself is saved as one picture.
 - What is hidden by a closed eye is missing in every saved picture, so you save what you see.
@@ -164,6 +171,7 @@ one attached part into the next, as in today's sword.
 | 35 | Viewing all layers | **See all your shapes before you combine them**, together or side by side, and hide some |
 | 36 | Combine | Put any number of shapes together, change their order and hide one |
 | 37 | Attaching | Make a part longer, and the others follow |
+| 37b | Names and layers | Give every node its own name, and choose with a Layer node what one layer is |
 | 38 | A look for each layer | Give one layer its own palette or outline, a surface with your own curve, or light from another side |
 | 39 | Cut | **Make an axe:** cut a bite out of a round head |
 | 40 | Make a node | Select boxes, turn them into one, choose its settings, and open it again |

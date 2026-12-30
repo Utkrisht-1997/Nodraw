@@ -248,6 +248,26 @@ static void check_attach(void)
         "a free object can be attached again the other way round");
 }
 
+static void check_names(void)
+{
+    Graph graph = {0};
+    for (int i = 0; i < 3; i++) {
+        graph_add(&graph, NODE_BLADE);
+    }
+    const Node *nodes = graph.nodes;
+    check(strcmp(nodes[0].name, "Blade") == 0 && strcmp(nodes[2].name, "Blade 3") == 0, "every node has its own name");
+    check(graph_rename(&graph, 0, "Small hat") && graph_rename(&graph, 0, nodes[0].name)
+            && strcmp(nodes[graph_add(&graph, NODE_BLADE)].name, "Blade") == 0,
+        "a node can be renamed, and its old name is free again");
+    static const char *const wrong[] = {"", "small HAT", "Small_hat", "2 hats", " hat", "hat ", "hat=2", "h\xC3\xBCt",
+        "a name with more than thirty one"};
+    bool refused = true;
+    for (int i = 0; i < 9; i++) {
+        refused = refused && !graph_rename(&graph, 1, wrong[i]) && strcmp(nodes[1].name, "Blade 2") == 0;
+    }
+    check(refused, "taken names and those that a file can't have are refused");
+}
+
 static void check_remove(void)
 {
     Graph graph = {0};
@@ -284,6 +304,7 @@ int main(void)
     check_output();
     check_move_input();
     check_attach();
+    check_names();
     check_remove();
 
     const char *types[] = {"part", "object", "shaded object", "palette", "image"};
