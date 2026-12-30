@@ -18,8 +18,13 @@ typedef struct {
     Point grip;
     // The last dragged node is drawn above the others.
     int front;
-    // The last clicked node, which can be deleted, or NO_NODE.
+    // The only selected node, which can be renamed or deleted. NO_NODE if there are several or none.
     int selected;
+    // All selected nodes. They have a white border and move together.
+    bool chosen[GRAPH_MAX_NODES];
+    // While a frame is drawn around nodes, and where it began.
+    bool framing;
+    Point frame_start;
     // While a new line is drawn: the node it starts from, and the input under the
     // mouse. Both nodes can be NO_NODE.
     int source, target, target_input;
@@ -47,7 +52,7 @@ void editor_arrange(Editor *editor, const Graph *graph);
 
 // Shows every node as a box, in the left part of the window. The mouse can drag
 // and connect them, move the view and zoom. A right
-// click adds or deletes a node. Returns true if the graph changed.
+// click adds or deletes a node. A frame selects several. Returns true if the graph changed.
 bool show_nodes(Editor *editor, Graph *graph, float width);
 
 #endif

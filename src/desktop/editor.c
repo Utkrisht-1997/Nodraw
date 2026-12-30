@@ -35,14 +35,18 @@ static void show_dot(ImDrawList *list, ImVec2 place, float u, ValueType type)
     ImDrawList_AddCircleFilled(list, place, 5 * u, type_colors[type], 0);
 }
 
-// Where the box of a node is on the screen. Whole pixels keep the borders sharp.
-static ImVec2 box_corner(const Editor *editor, int index, float u)
+// Whole pixels keep the borders of boxes sharp.
+static ImVec2 on_screen(const Editor *editor, Point place, float u)
 {
-    const Point place = editor->places[index];
     return (ImVec2){
         SDL_roundf((float)(place.x - editor->camera.left) * u),
         SDL_roundf((float)(place.y - editor->camera.top) * u),
     };
+}
+
+static ImVec2 box_corner(const Editor *editor, int index, float u)
+{
+    return on_screen(editor, editor->places[index], u);
 }
 
 static ImVec2 output_dot(ImVec2 corner, float u)
@@ -502,6 +506,41 @@ static void fit_camera(Editor *editor, const Graph *graph, float width, float he
         high.y - low.y + 2 * margin, width, height);
 }
 
+// Selects this node and no other. NO_NODE selects nothing.
+static void select_only(Editor *editor, int node)
+{
+    SDL_zeroa(editor->chosen);
+    editor->selected = node;
+    if (node != NO_NODE) {
+        editor->chosen[node] = true;
+    }
+}
+
+// Selects every box that the frame touches.
+static void select_framed(Editor *editor, const Graph *graph, Point end)
+{
+    const Point start = editor->frame_start;
+    int count = 0, last = NO_NODE;
+    for (int i = 0; i < graph->count; i++) {
+        const Point place = editor->places[i];
+        editor->chosen[i] = SDL_max(start.x, end.x) > place.x && SDL_min(start.x, end.x) < place.x + BOX_WIDTH
+            && SDL_max(start.y, end.y) > place.y && SDL_min(start.y, end.y) < place.y + box_height(&graph->nodes[i]);
+        count += editor->chosen[i];
+        last = editor->chosen[i] ? i : last;
+    }
+    editor->selected = count == 1 ? last : NO_NODE;
+}
+
+static void move_chosen(Editor *editor, const Graph *graph, Point to)
+{
+    const Point from = editor->places[editor->dragged];
+    for (int i = 0; i < graph->count; i++) {
+        if (editor->chosen[i]) {
+            editor->places[i] = point_move(editor->places[i], to.x - from.x, to.y - from.y);
+        }
+    }
+}
+
 // Returns the node to highlight, or NO_NODE.
 static int handle_mouse(Editor *editor, const Graph *graph, ImVec2 mouse)
 {
@@ -519,8 +558,13 @@ static int handle_mouse(Editor *editor, const Graph *graph, ImVec2 mouse)
     }
     const Point point = under_mouse(editor, mouse);
     if (editor->dragged != NO_NODE) {
-        editor->places[editor->dragged] = (Point){point.x - editor->grip.x, point.y - editor->grip.y};
+        move_chosen(editor, graph, (Point){point.x - editor->grip.x, point.y - editor->grip.y});
         return editor->dragged;
+    }
+    if (editor->framing) {
+        select_framed(editor, graph, point);
+        editor->framing = ImGui_IsMouseDown(ImGuiMouseButton_Left);
+        return NO_NODE;
     }
     if (editor->panning) {
         // A click without moving changes nothing.
@@ -538,7 +582,9 @@ static int handle_mouse(Editor *editor, const Graph *graph, ImVec2 mouse)
         return node;
     }
     if (hovered && ImGui_IsMouseClicked(ImGuiMouseButton_Left)) {
-        editor->selected = node;
+        if (node == NO_NODE || !editor->chosen[node]) {
+            select_only(editor, node);
+        }
     }
     if (hovered && ImGui_IsMouseClicked(ImGuiMouseButton_Middle)) {
         editor->panning = true;
@@ -552,6 +598,9 @@ static int handle_mouse(Editor *editor, const Graph *graph, ImVec2 mouse)
         editor->grip = (Point){point.x - editor->places[node].x, point.y - editor->places[node].y};
     } else if (hovered && node == NO_NODE && ImGui_IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
         editor->fitted = true;
+    } else if (hovered && node == NO_NODE && ImGui_IsMouseClicked(ImGuiMouseButton_Left)) {
+        editor->framing = true;
+        editor->frame_start = point;
     }
     return node;
 }
@@ -563,7 +612,8 @@ void editor_arrange(Editor *editor, const Graph *graph)
     editor->panning = false;
     editor->dragged = NO_NODE;
     editor->front = NO_NODE;
-    editor->selected = NO_NODE;
+    editor->framing = false;
+    select_only(editor, NO_NODE);
     editor->renamed = NO_NODE;
     editor->source = NO_NODE;
     editor->target = NO_NODE;
@@ -587,9 +637,9 @@ static bool begin_menu(const char *name)
 // Returns true if it is gone.
 static bool change_node(Editor *editor, Graph *graph, Point mouse)
 {
-    const bool busy = editor->source != NO_NODE || editor->dragged != NO_NODE;
+    const bool busy = editor->source != NO_NODE || editor->dragged != NO_NODE || editor->framing;
     if (ImGui_IsWindowHovered(0) && ImGui_IsMouseClicked(ImGuiMouseButton_Right) && !busy) {
-        editor->selected = find_node(editor, graph, mouse);
+        select_only(editor, find_node(editor, graph, mouse));
         if (editor->selected != NO_NODE) {
             ImGui_OpenPopup("Node", 0);
         }
@@ -624,7 +674,8 @@ static bool change_node(Editor *editor, Graph *graph, Point mouse)
     editor->message = "";
     graph_remove(graph, index);
     SDL_memmove(&editor->places[index], &editor->places[index + 1], (size_t)(graph->count - index) * sizeof(Point));
-    editor->front = editor->selected = NO_NODE;
+    editor->front = NO_NODE;
+    select_only(editor, NO_NODE);
     editor->fitted = false;
     return true;
 }
@@ -665,7 +716,8 @@ static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
         return false;
     }
     editor->places[added] = editor->menu;
-    editor->front = editor->selected = added;
+    editor->front = added;
+    select_only(editor, added);
     editor->fitted = false;
     return true;
 }
@@ -781,24 +833,32 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
         if (index != NO_NODE && (i == graph->count || i != editor->front)) {
             const ImU32 normal_border = index == highlighted ? RGB(150, 170, 220) : RGB(72, 72, 86);
             show_box(list, graph, &graph->nodes[index], box_corner(editor, index, u), u,
-                index == editor->selected ? RGB(255, 255, 255) : normal_border);
+                editor->chosen[index] ? RGB(255, 255, 255) : normal_border);
             // A slider keeps the mouse until it is let go, and an open list reaches out of its box.
             const bool usable = ImGui_IsAnyItemActive() || ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup)
-                || (index == top && editor->source == NO_NODE && editor->dragged == NO_NODE);
+                || (index == top && editor->source == NO_NODE && editor->dragged == NO_NODE && !editor->framing);
             changed = show_box_settings(editor, graph, index, box_corner(editor, index, u), u, usable) || changed;
         }
     }
     ImGui_PopFont();
+    if (editor->framing) {
+        const Point start = editor->frame_start, end = under_mouse(editor, inside);
+        const ImVec2 low = on_screen(editor, (Point){SDL_min(start.x, end.x), SDL_min(start.y, end.y)}, u);
+        const ImVec2 high = on_screen(editor, (Point){SDL_max(start.x, end.x), SDL_max(start.y, end.y)}, u);
+        ImDrawList_AddRectFilled(list, low, high, IM_COL32(110, 160, 235, 40));
+        ImDrawList_AddRect(list, low, high, IM_COL32(110, 160, 235, 255));
+    }
     changed = show_attach_menu(editor, graph, list, u) || changed;
     if (editor->source != NO_NODE) {
         show_fitting_inputs(list, editor, graph, u);
         show_new_line(list, editor, graph, (ImVec2){inside.x * normal, inside.y * normal}, u);
-    } else if (ImGui_IsWindowHovered(0) && editor->dragged == NO_NODE) {
+    } else if (ImGui_IsWindowHovered(0) && editor->dragged == NO_NODE && !editor->framing) {
         show_usable_dot(list, editor, graph, under_mouse(editor, inside), u);
     }
     show_message(list, editor, graph, (ImVec2){12 * normal, height - 54 * normal}, u);
     ImDrawList_AddText(list, (ImVec2){12 * normal, height - 28 * normal}, RGB(120, 120, 135),
-        "Right-click: add, rename or delete    Wheel: zoom    Hold the wheel and drag: move    Double-click: show all");
+        "Right-click: add, rename or delete    Drag: select    Wheel: zoom    Hold the wheel and drag: move    "
+        "Double-click: show all");
     ImGui_End();
     return changed;
 }

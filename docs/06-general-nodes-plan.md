@@ -163,6 +163,23 @@ Combine always has one free dot at the end. Connecting something adds the next o
 or on its middle. If the blade gets longer, the guard moves along. Shading continues from
 one attached part into the next, as in today's sword.
 
+## Make a node
+
+Several boxes become one. It can be used again and again, and each use can be different.
+
+- Drag a frame around the boxes, right-click, and choose **Make a node**. Inputs that are
+  used by the boxes but come from outside become the dots of the new one.
+- Any setting inside can be shown on the box.
+- The box can be opened, to see and change what is inside.
+- **A change inside stays on that one box.** While it is open, there is a checkbox,
+  **Modify the original**, which starts unticked. If it is ticked, a change goes to every
+  box that was made from the same original.
+- The checkbox says how many boxes use the original, so that nobody changes them by accident.
+- A new one from the menu starts like the original.
+
+Still open: what happens to a box with its own changes when the original changes later.
+Proposal: its own values stay, and it gets everything else that is new.
+
 ## Order of work
 
 | # | Piece | What you can do |
