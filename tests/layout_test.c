@@ -69,9 +69,14 @@ static void check_groups(void)
     // Next to Move 5 there is group 6, which nothing uses. It has no dots.
     check(places[0].x == places[6].x && places[6].y == places[0].y + box_height(&graph.nodes[0]) + 32,
         "a group is below what is above it");
-    graph_read(&graph, "c = Ellipse\na = Group\nb = Combine c c c\nend\nd = Ellipse\ne = Combine a d", 0, &error);
+    graph_read(&graph, "c = Ellipse\na = Group\nb = Combine c c c\n"
+        "m = Material b surface Custom\nshow m size near_edge\nend\nd = Ellipse\ne = Combine a d", 0, &error);
     layout_nodes(&graph, places);
-    check(places[3].y == places[1].y + box_height(&graph.nodes[1]) + 3 * ROW_HEIGHT + 32, "its dots need room");
+    int node, setting;
+    check(find_shown(&graph, 1, 0, &node, &setting) && node == 3 && setting == 2
+            && !find_shown(&graph, 1, 1, &node, &setting),
+        "a group shows a setting, but not the curve");
+    check(places[4].y == places[1].y + box_height(&graph.nodes[1]) + 4 * ROW_HEIGHT + 32, "both need room");
 }
 
 int main(void)

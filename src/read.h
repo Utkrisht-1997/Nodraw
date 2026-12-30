@@ -14,7 +14,7 @@ typedef struct {
 // Builds a graph from a text with one node on each line, such as
 // "turned = Rotate sword degrees 45". A node can only use nodes above it.
 // The nodes between "blade = Group" and a line with only "end" are inside of that group. They can
-// also use nodes outside of it.
+// also use nodes outside of it. In there, "show bar width" puts that setting on the box of the group.
 // The seed picks a value for every range, such as "degrees 30 to 60".
 // Returns false and fills in the error if something in the text is wrong.
 bool graph_read(Graph *graph, const char *text, uint32_t seed, ReadError *error);
