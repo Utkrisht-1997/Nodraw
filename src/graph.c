@@ -104,13 +104,31 @@ bool graph_rename(Graph *graph, int index, const char *name)
     return true;
 }
 
+// If another node has the same name, this one gets a number, or a higher one.
+static void make_unique(Graph *graph, int index)
+{
+    char base[NODE_NAME_SIZE], name[NODE_NAME_SIZE + 12];
+    snprintf(base, sizeof(base), "%s", graph->nodes[index].name);
+    size_t length = strlen(base);
+    while (length > 1 && base[length - 1] >= '0' && base[length - 1] <= '9') {
+        length--;
+    }
+    // Only a number after a space was added here. Also leaves room for a new one.
+    length = base[length - 1] == ' ' ? length - 1 : strlen(base);
+    base[length < NODE_NAME_SIZE - 5 ? length : NODE_NAME_SIZE - 5] = '\0';
+    snprintf(name, sizeof(name), "%s", graph->nodes[index].name);
+    for (int number = 2; !graph_rename(graph, index, name); number++) {
+        snprintf(name, sizeof(name), "%s %d", base, number);
+    }
+}
+
 int graph_add(Graph *graph, NodeKind kind)
 {
     if (graph->count >= GRAPH_MAX_NODES) {
         return NO_NODE;
     }
     Node *node = &graph->nodes[graph->count];
-    *node = (Node){.kind = kind, .group = NO_NODE, .result = NO_NODE};
+    *node = (Node){.kind = kind, .group = NO_NODE, .result = NO_NODE, .original = NO_NODE};
     for (int i = 0; i < NODE_MAX_INPUTS; i++) {
         node->inputs[i] = NO_NODE;
     }
@@ -118,11 +136,8 @@ int graph_add(Graph *graph, NodeKind kind)
         node->settings[i] = node_info(kind)->settings[i].start;
     }
     graph->count++;
-    char name[NODE_NAME_SIZE];
-    snprintf(name, sizeof(name), "%s", node_info(kind)->name);
-    for (int number = 2; !graph_rename(graph, graph->count - 1, name); number++) {
-        snprintf(name, sizeof(name), "%s %d", node_info(kind)->name, number);
-    }
+    snprintf(node->name, sizeof(node->name), "%s", node_info(kind)->name);
+    make_unique(graph, graph->count - 1);
     return graph->count - 1;
 }
 
@@ -361,6 +376,36 @@ bool graph_use_result(Graph *graph, int index, char *reason, size_t size)
     }
     graph->nodes[group].result = result;
     return true;
+}
+
+int graph_copy(Graph *to, const Graph *from, int index, bool new_names)
+{
+    bool marked[GRAPH_MAX_NODES] = {false};
+    int copies[GRAPH_MAX_NODES], count = to->count;
+    marked[index] = true;
+    for (int i = 0; i < from->count; i++) {
+        copies[i] = graph_is_marked(from, i, marked) ? count++ : NO_NODE;
+    }
+    if (count > GRAPH_MAX_NODES) {
+        return NO_NODE;
+    }
+    for (int i = 0; i < from->count; i++) {
+        if (copies[i] == NO_NODE) {
+            continue;
+        }
+        Node *node = &to->nodes[copies[i]];
+        *node = from->nodes[i];
+        for (int j = 0; j < NODE_MAX_INPUTS; j++) {
+            node->inputs[j] = node->inputs[j] == NO_NODE ? NO_NODE : copies[node->inputs[j]];
+        }
+        node->group = i == index ? NO_NODE : copies[node->group];
+        node->result = node->result == NO_NODE ? NO_NODE : copies[node->result];
+        to->count++;
+        if (new_names) {
+            make_unique(to, copies[i]);
+        }
+    }
+    return copies[index];
 }
 
 void graph_remove(Graph *graph, int index)
