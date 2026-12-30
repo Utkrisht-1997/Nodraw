@@ -11,7 +11,8 @@
 bool graph_run(const Graph *graph, int index, Image *image);
 
 // Puts every result that no other node uses into one picture, the last one in front.
-// Hidden nodes count as missing, and nodes that miss a needed input are left out. Returns false if memory runs out.
+// Hidden nodes keep their place, but are not drawn. Nodes that miss a needed input are
+// left out. Returns false if memory runs out.
 // The caller must free the image with image_free.
 bool graph_run_all(const Graph *graph, Image *image);
 

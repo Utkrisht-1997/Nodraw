@@ -4,6 +4,7 @@
 #include "nodes.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 // Parts can be left out, and Color has a palette of its own.
 static bool is_optional(ValueType type)
@@ -51,6 +52,20 @@ static bool convert(const Value *value, ValueType from, ValueType to, double can
     return ran;
 }
 
+// The result keeps its size and place, so that everything else stays where it is.
+static void hide_value(NodeKind kind, Value *value)
+{
+    const ValueType type = node_info(kind)->output;
+    if (type == VALUE_IMAGE) {
+        memset(value->image.pixels, 0, (size_t)value->image.width * value->image.height * sizeof(Color));
+    } else if (type == VALUE_SHADED) {
+        memset(value->shaded.pixels, 0, (size_t)value->shaded.width * value->shaded.height * sizeof(ShadedPixel));
+    }
+    for (int i = 0; type <= VALUE_OBJECT && i < value->object.count; i++) {
+        value->object.layers[i].hidden = true;
+    }
+}
+
 static bool run_node(const Graph *graph, int index, Value *values)
 {
     const Node *node = &graph->nodes[index];
@@ -89,8 +104,8 @@ bool graph_find_empty(const Graph *graph, int index, int *node, int *input)
         && !find_needed(graph, index, order, needed, node, input);
 }
 
-// Like graph_run, but also makes an image of an object, with this canvas size.
-static bool run_result(const Graph *graph, int index, double canvas, Image *image)
+// Like graph_run, but it can hide nodes, and make an image of an object with this canvas size.
+static bool run_result(const Graph *graph, int index, bool hide, double canvas, Image *image)
 {
     *image = (Image){0};
     int order[GRAPH_MAX_NODES], empty, input;
@@ -108,6 +123,9 @@ static bool run_result(const Graph *graph, int index, double canvas, Image *imag
     for (int i = 0; ran && i < graph->count; i++) {
         if (needed[order[i]]) {
             ran = run_node(graph, order[i], values);
+            if (ran && hide && graph->nodes[order[i]].hidden) {
+                hide_value(graph->nodes[order[i]].kind, &values[order[i]]);
+            }
         }
     }
     const ValueType type = node_info(graph->nodes[index].kind)->output;
@@ -131,14 +149,14 @@ bool graph_run(const Graph *graph, int index, Image *image)
 {
     *image = (Image){0};
     return index >= 0 && index < graph->count && node_info(graph->nodes[index].kind)->output == VALUE_IMAGE
-        && run_result(graph, index, 0, image);
+        && run_result(graph, index, false, 0, image);
 }
 
 // Tells whether this node has a result that can be shown and that no other node uses.
 static bool is_loose(const Graph *graph, int index)
 {
     int node, input;
-    bool loose = node_info(graph->nodes[index].kind)->output != VALUE_PALETTE && !graph->nodes[index].hidden
+    bool loose = node_info(graph->nodes[index].kind)->output != VALUE_PALETTE
         && !graph_find_empty(graph, index, &node, &input);
     for (int i = 0; i < graph->count * NODE_MAX_INPUTS; i++) {
         loose = loose && graph->nodes[i / NODE_MAX_INPUTS].inputs[i % NODE_MAX_INPUTS] != index;
@@ -157,15 +175,8 @@ static void put_image(Image *image, const Image *top)
     }
 }
 
-bool graph_run_all(const Graph *original, Image *image)
+bool graph_run_all(const Graph *graph, Image *image)
 {
-    // Without the lines that leave a hidden node, everything after it does without it.
-    Graph visible = *original;
-    for (int i = 0; i < visible.count * NODE_MAX_INPUTS; i++) {
-        int *source = &visible.nodes[i / NODE_MAX_INPUTS].inputs[i % NODE_MAX_INPUTS];
-        *source = *source != NO_NODE && visible.nodes[*source].hidden ? NO_NODE : *source;
-    }
-    const Graph *graph = &visible;
     // Objects have no size of their own, so they get the largest canvas of all Shade nodes.
     double canvas = node_info(NODE_SHADE)->settings[0].start;
     for (int i = 0; i < graph->count; i++) {
@@ -176,7 +187,7 @@ bool graph_run_all(const Graph *original, Image *image)
     for (int i = 0; made && i < graph->count; i++) {
         if (is_loose(graph, i)) {
             Image one;
-            made = run_result(graph, i, canvas, &one);
+            made = run_result(graph, i, true, canvas, &one);
             if (made) {
                 put_image(image, &one);
             }
