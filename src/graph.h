@@ -68,6 +68,7 @@ typedef struct {
     NodeKind kind;
     int inputs[NODE_MAX_INPUTS];
     double settings[NODE_MAX_SETTINGS];
+    bool hidden; // Its eye is closed, so it is missing in the view of all layers.
 } Node;
 
 typedef struct {

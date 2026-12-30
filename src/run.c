@@ -138,7 +138,7 @@ bool graph_run(const Graph *graph, int index, Image *image)
 static bool is_loose(const Graph *graph, int index)
 {
     int node, input;
-    bool loose = node_info(graph->nodes[index].kind)->output != VALUE_PALETTE
+    bool loose = node_info(graph->nodes[index].kind)->output != VALUE_PALETTE && !graph->nodes[index].hidden
         && !graph_find_empty(graph, index, &node, &input);
     for (int i = 0; i < graph->count * NODE_MAX_INPUTS; i++) {
         loose = loose && graph->nodes[i / NODE_MAX_INPUTS].inputs[i % NODE_MAX_INPUTS] != index;
@@ -157,8 +157,15 @@ static void put_image(Image *image, const Image *top)
     }
 }
 
-bool graph_run_all(const Graph *graph, Image *image)
+bool graph_run_all(const Graph *original, Image *image)
 {
+    // Without the lines that leave a hidden node, everything after it does without it.
+    Graph visible = *original;
+    for (int i = 0; i < visible.count * NODE_MAX_INPUTS; i++) {
+        int *source = &visible.nodes[i / NODE_MAX_INPUTS].inputs[i % NODE_MAX_INPUTS];
+        *source = *source != NO_NODE && visible.nodes[*source].hidden ? NO_NODE : *source;
+    }
+    const Graph *graph = &visible;
     // Objects have no size of their own, so they get the largest canvas of all Shade nodes.
     double canvas = node_info(NODE_SHADE)->settings[0].start;
     for (int i = 0; i < graph->count; i++) {
