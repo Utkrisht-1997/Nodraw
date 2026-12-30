@@ -53,8 +53,8 @@ typedef struct {
     const char *message;
 } Editor;
 
-// Puts all nodes back in their columns. Needed whenever the graph is replaced.
-void editor_arrange(Editor *editor, const Graph *graph);
+// Puts all nodes back in their columns, and every group into the menu. Needed whenever the graph is replaced.
+void editor_arrange(Editor *editor, Graph *graph);
 
 // Shows every node as a box, in the left part of the window. The mouse can drag
 // and connect them, move the view and zoom. A right
