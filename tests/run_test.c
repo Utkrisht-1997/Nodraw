@@ -819,6 +819,61 @@ static void check_line_changed(void)
         "a node of only one box can't be connected in the others");
 }
 
+// Original box 4 has the squares 0 to 2, in this order in Combine 3. Box 9, a copy of it, is in box 10.
+static void check_row_changed(void)
+{
+    static Graph graph, originals;
+    char reason[160] = "";
+    for (int i = 0; i < 3; i++) {
+        add_square(&originals, 9);
+    }
+    graph_add(&originals, NODE_COMBINE);
+    for (int i = 0; i < 3; i++) {
+        graph_connect(&originals, i, 3, i);
+    }
+    const bool all[GRAPH_MAX_NODES] = {true, true, true, true};
+    graph_group(&originals, all, reason, sizeof(reason));
+    add_copy(&originals, &originals, 4);
+    graph_group(&originals, (bool[GRAPH_MAX_NODES]){[9] = true}, reason, sizeof(reason));
+    Node *nodes = graph.nodes;
+    const int box = add_copy(&graph, &originals, 4), plain = add_copy(&graph, &originals, 4) - 4;
+    const int own = add_copy(&graph, &originals, 4) - 4, far = add_copy(&graph, &originals, 10) - 5;
+    const Node *mine = &nodes[own + 3], *other = &nodes[plain + 3], *inner = &nodes[far + 3];
+
+    // The own order here is 1, 0, 2, so the object of row 0 is in row 1.
+    graph_move_input(&graph, own + 3, 0, 1);
+    nodes[3].hidden_inputs[0] = true;
+    const RowChange eye = {ROW_EYE, 0, 0};
+    check(graph_row_changed(&graph, &originals, box, 3, eye, reason, sizeof(reason)), "an eye goes to the original");
+    check(other->hidden_inputs[0] && inner->hidden_inputs[0], "and to all copies");
+    check(mine->hidden_inputs[1] && !mine->hidden_inputs[0], "to the same object, wherever it is");
+    nodes[plain + 3].hidden_inputs[1] = true;
+    graph_row_changed(&graph, &originals, box, 3, (RowChange){ROW_EYE, 1, 1}, reason, sizeof(reason));
+    check(other->hidden_inputs[1], "but an own eye stays, if the original is the same as before");
+
+    graph_move_input(&graph, 3, 0, 2);
+    const RowChange moved = {ROW_MOVED, 2, 0};
+    check(graph_row_changed(&graph, &originals, box, 3, moved, reason, sizeof(reason)), "the order changes");
+    check(other->inputs[0] == plain + 1 && other->inputs[1] == plain + 2 && other->inputs[2] == plain, "in a copy");
+    check(inner->inputs[2] == far && originals.nodes[8].inputs[2] == 5, "and in a copy of a copy");
+    check(nodes[3].inputs[2] == 0 && mine->inputs[2] == own + 2, "not again here, and not in another order");
+
+    const int added = add_square(&graph, 3);
+    nodes[added].group = box;
+    graph_set_line(&graph, added, 3, 3);
+    nodes[3].hidden_inputs[3] = true;
+    check(!graph_row_changed(&graph, &originals, box, 3, (RowChange){ROW_EYE, 3, 3}, reason, sizeof(reason))
+            && strstr(reason, "other objects") != NULL, "an object that only this box has");
+
+    // With one object in two rows, a second move would fit too.
+    graph_set_line(&graph, 1, 3, 1);
+    graph_set_line(&originals, 1, 3, 1);
+    nodes[3].hidden_inputs[0] = true;
+    graph_move_input(&graph, 3, 0, 1);
+    graph_row_changed(&graph, &originals, box, 3, (RowChange){ROW_MOVED, 1, 0}, reason, sizeof(reason));
+    check(nodes[3].hidden_inputs[1] && !nodes[3].hidden_inputs[0], "the box itself is not changed again");
+}
+
 static void check_combine_eyes(void)
 {
     Graph graph = {0};
@@ -977,6 +1032,7 @@ int main(void)
     check_modify_inside();
     check_add_to_original();
     check_line_changed();
+    check_row_changed();
     check_combine_eyes();
     check_layer_node();
     check_layers();

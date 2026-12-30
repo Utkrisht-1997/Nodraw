@@ -251,6 +251,15 @@ static void show_row(ImDrawList *list, ImVec2 corner, int row, float u, ImU32 co
         (ImVec2){corner.x + (BOX_WIDTH - 6) * u, top + ROW_HEIGHT * u}, color, 4 * u, 0);
 }
 
+// With the tick, what was done to a row of Combine goes to the original too.
+static void row_changed(Editor *editor, Graph *graph, int node, RowChange change)
+{
+    if (editor->inside != NO_NODE && editor->modifies) {
+        graph_row_changed(graph, &originals.graph, editor->inside, node, change, editor->reason,
+            sizeof(editor->reason));
+    }
+}
+
 // Shows the eyes in a Combine box, and lets the user drag its names up and down.
 // Returns true if anything changed.
 static bool show_objects(Editor *editor, Graph *graph, int index, ImVec2 corner, float u)
@@ -268,7 +277,10 @@ static bool show_objects(Editor *editor, Graph *graph, int index, ImVec2 corner,
         }
         ImGui_PushIDInt(i);
         const ImVec2 eye = {corner.x + EYE_LEFT * u, top + ((float)i + 0.5f) * height};
-        changed = show_eye(&node->hidden_inputs[i], eye, u) || changed;
+        if (show_eye(&node->hidden_inputs[i], eye, u)) {
+            row_changed(editor, graph, index, (RowChange){ROW_EYE, i, i});
+            changed = true;
+        }
         ImDrawList *list = ImGui_GetWindowDrawList();
         const Attachment attached = node->attached[i];
         const bool is_attached = attached.side != SIDE_NONE && node->inputs[attached.to] != NO_NODE;
@@ -286,7 +298,11 @@ static bool show_objects(Editor *editor, Graph *graph, int index, ImVec2 corner,
         }
         int row = i;
         if (ImGui_IsItemActivated()) {
-            editor->held_row = i;
+            editor->held_row = editor->first_row = i;
+        }
+        // Other boxes follow only now, or they would lose an order of their own that it passes.
+        if (ImGui_IsItemDeactivated() && editor->held_row != editor->first_row) {
+            row_changed(editor, graph, index, (RowChange){ROW_MOVED, editor->held_row, editor->first_row});
         }
         if (ImGui_IsItemActive()) {
             // The button stays the one that was clicked, while its object moves away from it.
