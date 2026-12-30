@@ -60,7 +60,10 @@ static int count_dots(const Graph *graph, int box)
 
 static double find_height(const Graph *graph, int box)
 {
-    return box_height(&graph->nodes[box]) + (count_dots(graph, box) - dot_count(&graph->nodes[box])) * ROW_HEIGHT;
+    const Node *node = &graph->nodes[box];
+    // A group without dots still needs a body to double-click on.
+    const int rows = SDL_max(count_dots(graph, box), node->kind == NODE_GROUP ? 1 : 0);
+    return box_height(node) + (rows - dot_count(node)) * ROW_HEIGHT;
 }
 
 static ImVec2 output_dot(ImVec2 corner, float u)
@@ -683,12 +686,13 @@ static int handle_mouse(Editor *editor, const Graph *graph, ImVec2 mouse)
         editor->panning = true;
         editor->grip = point;
     } else if (node != NO_NODE && graph->nodes[node].kind == NODE_GROUP && ImGui_IsMouseReleased(ImGuiMouseButton_Left)
-        && ImGui_GetIO()->MouseClickedLastCount[ImGuiMouseButton_Left] == 2) {
+        && ImGui_GetIO()->MouseClickedLastCount[ImGuiMouseButton_Left] == 2
+        && point.y >= editor->places[node].y + TITLE_HEIGHT) {
         // Not before the button is let go, or it would press what appears under the mouse.
         look_into(editor, node);
         return NO_NODE;
     } else if (node != NO_NODE && ImGui_IsMouseDoubleClicked(ImGuiMouseButton_Left)
-        && graph->nodes[node].kind != NODE_GROUP && point.y < editor->places[node].y + TITLE_HEIGHT) {
+        && point.y < editor->places[node].y + TITLE_HEIGHT) {
         start_rename(editor, graph, node);
     } else if (node != NO_NODE && ImGui_IsMouseClicked(ImGuiMouseButton_Left)) {
         editor->fitted = false;
