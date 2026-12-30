@@ -397,6 +397,53 @@ static void check_basic_shape(NodeKind kind, int corners, double star)
 }
 
 // A ball must be brightest on the side that the light comes from.
+// Sides are in the order of run_rectangle: top, right, bottom, left.
+static bool joins(const Part *layer, bool top, bool right, bool bottom, bool left)
+{
+    const bool *joined = layer->shape.joined;
+    return joined[0] == top && joined[1] == right && joined[2] == bottom && joined[3] == left;
+}
+
+// Attaches a wide and a narrow rectangle to each other.
+static void check_joined(void)
+{
+    Value stick = {0}, plate = {0}, both = {0}, cross = {0};
+    const Value *none[NODE_MAX_INPUTS] = {NULL};
+    bool ran = node_run(&(Node){NODE_RECTANGLE, .settings = {4, 4}}, none, &stick)
+        && node_run(&(Node){NODE_RECTANGLE, .settings = {12, 12}}, none, &plate);
+    const Value *two[NODE_MAX_INPUTS] = {&plate, &stick};
+    const struct { Side side; double distance; bool top, right, bottom, left; } cases[] = {
+        {SIDE_BELOW, 0, true, false, false, false}, {SIDE_ABOVE, 0, false, false, true, false},
+        {SIDE_LEFT, 0, false, true, false, false}, {SIDE_RIGHT, 0, false, false, false, true},
+        {SIDE_BELOW, 1, false, false, false, false}, {SIDE_BELOW, -1, true, false, false, false},
+        {SIDE_MIDDLE, 0, false, false, false, false},
+    };
+    bool right = ran;
+    for (size_t i = 0; ran && i < sizeof(cases) / sizeof(cases[0]); i++) {
+        Node combine = {NODE_COMBINE};
+        combine.attached[1] = (Attachment){cases[i].side, 0, cases[i].distance};
+        ran = node_run(&combine, two, &both);
+        right = right && ran && joins(&both.object.layers[0], false, false, false, false)
+            && joins(&both.object.layers[1], cases[i].top, cases[i].right, cases[i].bottom, cases[i].left);
+        value_free(NODE_COMBINE, &both);
+    }
+    check(right, "only the side that ends inside the other object is joined");
+
+    // The small one has a plate on every side, so no edge is left.
+    const Value *five[NODE_MAX_INPUTS] = {&stick, &plate, &plate, &plate, &plate};
+    Node combine = {NODE_COMBINE};
+    for (int i = 1; i < 5; i++) {
+        combine.attached[i] = (Attachment){(Side)(SIDE_ABOVE + i - 1), 0, 0};
+    }
+    ran = ran && node_run(&combine, five, &cross) && joins(&cross.object.layers[0], true, true, true, true);
+    const double height = ran
+        ? surface_height((Surface){SURFACE_RIDGE, 0}, &cross.object.layers[0].shape, (Point){0.5, 0.5}) : -1;
+    check(height == 0, "a ridge without any edge is flat");
+    value_free(NODE_COMBINE, &cross);
+    value_free(NODE_RECTANGLE, &plate);
+    value_free(NODE_RECTANGLE, &stick);
+}
+
 static void check_light(void)
 {
     const int sides[8][2] = {{-1, -1}, {0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}};
@@ -489,6 +536,7 @@ int main(void)
     }
     value_free(NODE_ASSEMBLE, &assembled);
     value_free(NODE_ROTATE, &turned);
+    check_joined();
     check_light();
     return failures == 0 ? 0 : 1;
 }
