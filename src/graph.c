@@ -117,6 +117,29 @@ bool graph_connect(Graph *graph, int from, int to, int input)
     return true;
 }
 
+bool graph_attach(Graph *graph, int index, int input, Attachment attachment)
+{
+    if (!has_node(graph, index) || graph->nodes[index].kind != NODE_COMBINE || input < 0 || input >= NODE_MAX_INPUTS
+        || attachment.to < 0 || attachment.to >= NODE_MAX_INPUTS) {
+        return false;
+    }
+    Node *node = &graph->nodes[index];
+    const bool missing = node->inputs[input] == NO_NODE || node->inputs[attachment.to] == NO_NODE;
+    if (missing && attachment.side != SIDE_NONE) {
+        return false;
+    }
+    // There was no loop before, so a new one must lead back to this input.
+    const Attachment *next = &attachment;
+    while (next->side != SIDE_NONE) {
+        if (next->to == input) {
+            return false;
+        }
+        next = &node->attached[next->to];
+    }
+    node->attached[input] = attachment;
+    return true;
+}
+
 bool graph_move_input(Graph *graph, int index, int from, int to)
 {
     const int count = has_node(graph, index) ? node_info(graph->nodes[index].kind)->input_count : 0;

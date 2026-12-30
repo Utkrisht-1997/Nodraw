@@ -108,6 +108,10 @@ bool graph_set(Graph *graph, int index, int setting, double value);
 // don't fit together or the connection would make a loop.
 bool graph_connect(Graph *graph, int from, int to, int input);
 
+// Attaches an object of Combine to another one, or sets it free. Returns false, changing
+// nothing, if one of them is missing or it would be attached to itself through others.
+bool graph_attach(Graph *graph, int index, int input, Attachment attachment);
+
 // Moves a connection of a node to another of its inputs, with its eye and attachment. Those
 // between the two move by one to make room. Returns false, changing nothing, if there is no
 // such node or input.

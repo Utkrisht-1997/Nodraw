@@ -27,6 +27,9 @@ typedef struct {
     int moved, moved_input;
     // While a name in a Combine box is dragged: its row.
     int held_row;
+    // The object of a Combine box whose menu is open, or was the last one.
+    int menu_node, menu_row;
+    bool menu_opens;
     // Where the menu for adding a node was opened.
     Point menu;
     // Why the last connection was refused, or empty.
