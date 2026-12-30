@@ -3,6 +3,7 @@
 #include "png.h"
 #include "sword.h"
 
+#include <math.h>
 #include <stdio.h>
 
 static int failures = 0;
@@ -87,12 +88,44 @@ static void check_any_parts(void)
     };
     sword_assemble(parts);
 
-    // 26 + 7 + 8 + 2 = 43, minus an overlap of 1.05, reaches from -20.98 to 20.98.
-    check(shape_contains(&parts[0].shape, (Point){0, -20.9}), "the tip is at the top");
-    check(has_half_width(&parts[3].shape, 20.9, 3.5), "a flat part can be the pommel");
-    check(has_half_width(&parts[3].shape, 19.1, 3.5), "and it doesn't overlap the handle");
-    check(shape_contains(&parts[1].shape, (Point){-2.45, 5.0}), "a round guard covers the blade's corner");
-    check(!shape_contains(&parts[1].shape, (Point){-2.45, 4.8}), "but moves up no further than that");
+    // 26 + 7 + 8 + 2 = 43, minus overlaps of 1.06 and 0.37, reaches from -20.79 to 20.79.
+    check(shape_contains(&parts[0].shape, (Point){0, -20.7}), "the tip is at the top");
+    check(has_half_width(&parts[3].shape, 20.7, 3.5), "a flat part can be the pommel");
+    check(has_half_width(&parts[3].shape, 18.9, 3.5), "and it doesn't overlap the handle");
+    check(shape_contains(&parts[1].shape, (Point){-2.45, 5.3}), "a round guard covers the blade's corner");
+    check(!shape_contains(&parts[1].shape, (Point){-2.45, 5.1}), "but moves up no further than that");
+    check(shape_contains(&parts[1].shape, (Point){1.45, parts[2].shape.points[0].y - 0.01}),
+        "the handle reaches into a round guard");
+}
+
+// The parts may be tilted, or be objects with several layers.
+static void check_any_objects(void)
+{
+    Part blade = blade_part(classic.blade), handle = handle_part(classic.handle);
+    Part guard = {shape_rotate(guard_shape(classic.guard), (Point){0, 1}, 30)};
+    Object tilted[SWORD_PARTS] = {{&blade, 1}, {&guard, 1}, {&handle, 1}};
+    sword_stack(tilted);
+    const double blade_end = blade.shape.points[2].y, handle_top = handle.shape.points[0].y;
+    // At its corners, the guard must begin above the end of the blade and end below the top of the handle.
+    int covered = 0;
+    for (int side = -1; side <= 1; side += 2) {
+        bool begins = false, ends = false;
+        for (double y = 0; y < 5; y += 0.01) {
+            begins = begins || shape_contains(&guard.shape, (Point){side * 2.45, blade_end - y});
+            ends = ends || shape_contains(&guard.shape, (Point){side * 1.45, handle_top + y});
+        }
+        covered += begins + ends;
+    }
+    check(covered == 4, "no gap opens beside a tilted guard");
+
+    // Two boxes as one object, 4 and 6 high and 1 apart, so 11 in all.
+    Part boxes[2] = {guard_part((Guard){5, 4}), guard_part((Guard){5, 6})}, below = guard_part((Guard){5, 3});
+    boxes[1].shape = shape_move(boxes[1].shape, 0, 5);
+    Object stacked[SWORD_PARTS] = {{boxes, 2}, {NULL, 0}, {&below, 1}};
+    sword_stack(stacked);
+    check(fabs(boxes[0].shape.points[0].y + 7) < 0.001 && fabs(boxes[1].shape.points[0].y + 2) < 0.001
+            && fabs(below.shape.points[0].y - 4) < 0.001,
+        "all layers of an object move together");
 }
 
 static int count_pixels(const Shape *shape)
@@ -155,6 +188,7 @@ int main(void)
     check_parts();
     check_joined();
     check_any_parts();
+    check_any_objects();
     check_steady(0);
     check_steady(30);
     check_steady(45);
