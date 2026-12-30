@@ -179,8 +179,11 @@ typedef struct {
 // changing nothing, if there is no room or a box would be inside of itself. Reason says why.
 bool graph_add_to_original(Graph *graph, Graph *originals, Added added, char *reason, size_t size);
 
-// Call this after a line inside of a box has changed. The original and all copies with the same line as
-// it get the new one. If the original can't, it returns false, and reason says why.
+// Stands for the result of a Group instead of one of its inputs.
+enum { GRAPH_RESULT = -1 };
+
+// After a line inside of a box has changed, or its result with GRAPH_RESULT, the original and all copies
+// that had the same get the new one. If the original can't, it returns false, and reason says why.
 bool graph_line_changed(Graph *graph, Graph *originals, int box, int node, int input, char *reason, size_t size);
 
 // Removes a node. What was connected to its first input takes its place, if that
