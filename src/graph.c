@@ -13,7 +13,7 @@ static const char *const directions[] = {"Left and right", "Up and down", NULL};
 // After the first choice, these have the same order as Material and SurfaceKind.
 static const char *const materials[] = {"Same material", "Steel", "Gold", "Leather",
     "Wood", "Stone", "Glass", "Cloth", "Leaf", NULL};
-static const char *const surfaces[] = {"Same surface", "Flat", "Ridge", "Round", "Bevel", NULL};
+static const char *const surfaces[] = {"Same surface", "Flat", "Ridge", "Round", "Bevel", "Custom", NULL};
 
 static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_RECTANGLE] = {"Rectangle", VALUE_PART, 0, {0}, {{"Width", 16, 1, 64}, {"Height", 10, 1, 64}}},
@@ -39,7 +39,9 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
         {{"Amount", 50, 0, 100, NULL, false, true}, {"Length", 100, 1, 100, NULL, false, true},
             {"Narrow end", 0, 0, 3, ends}}},
     [NODE_MATERIAL] = {"Material", VALUE_OBJECT, 1, {VALUE_OBJECT},
-        {{"Material", 2, 0, 8, materials}, {"Surface", 0, 0, 4, surfaces}, {"Size", 4, 1, 32}}},
+        {{"Material", 2, 0, 8, materials}, {"Surface", 0, 0, 5, surfaces}, {"Size", 4, 1, 32},
+            {"Edge", 0, 0, 100, NULL, false, true}, {"Near edge", 75, 0, 100, NULL, false, true},
+            {"Near middle", 94, 0, 100, NULL, false, true}, {"Middle", 100, 0, 100, NULL, false, true}}},
     [NODE_COLORIZE] = {"Colorize", VALUE_OBJECT, 1, {VALUE_OBJECT},
         {{"Palette", 1, 0, 2, palettes}, {"Color", 0x9646BE, 0, 0xFFFFFF, NULL, true},
             {"Darkest", -1, -1, 0xFFFFFF, NULL, true}, {"Dark", -1, -1, 0xFFFFFF, NULL, true},

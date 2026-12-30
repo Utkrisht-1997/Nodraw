@@ -218,6 +218,26 @@ static void check_materials(void)
     }
 }
 
+// The curve ends at its size, or in the middle of the shape if that is closer to the edge.
+static void check_custom_surface(void)
+{
+    Value shape = {0}, turned = {0};
+    bool right = node_run(&(Node){NODE_RECTANGLE, .settings = {20, 6}}, (const Value *[NODE_MAX_INPUTS]){0}, &shape)
+        && node_run(&(Node){NODE_ROTATE, .settings = {30}}, (const Value *[NODE_MAX_INPUTS]){&shape}, &turned);
+    for (int size = 1; right && size < 8; size++) {
+        const Node custom = {NODE_MATERIAL, .settings = {0, SURFACE_OWN + 1, size, 0, 40, 100, 20}};
+        Value changed = {0};
+        right = node_run(&custom, (const Value *[NODE_MAX_INPUTS]){&turned}, &changed);
+        const Surface surface = right ? changed.object.layers[0].surface : (Surface){0};
+        right = right && surface.kind == SURFACE_OWN && fabs(surface.size - fmin(size, 3)) < 0.3
+            && surface.heights[0] == 0 && surface.heights[1] == 0.4 && surface.heights[3] == 0.2;
+        value_free(NODE_MATERIAL, &changed);
+    }
+    check(right, "a custom surface has its heights, and ends in the middle at most");
+    value_free(NODE_RECTANGLE, &shape);
+    value_free(NODE_ROTATE, &turned);
+}
+
 // Moving must not change any pixel, only its place.
 static void check_move(const Value *object)
 {
@@ -451,6 +471,7 @@ int main(void)
     }
     check_many_layers();
     check_materials();
+    check_custom_surface();
     check_nested();
     check_shades();
     check_own_color();

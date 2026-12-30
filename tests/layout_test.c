@@ -44,12 +44,12 @@ static void check_settings(void)
     check(right && graph_set(&graph, colorize, 0, 2) && setting_count(colors) == 5
             && box_height(colors) == height + 4 * ROW_HEIGHT,
         "Colorize only has colors with Custom");
-    static const int counts[] = {2, 2, 2, 3, 3};
-    for (int surface = 0; surface < 5; surface++) {
+    static const int counts[] = {2, 2, 2, 3, 3, 7};
+    for (int surface = 0; surface < 6; surface++) {
         right = right && graph_set(&graph, material, 1, surface) && setting_count(look) == counts[surface];
     }
     check(right && setting_count(&graph.nodes[graph_add(&graph, NODE_BLADE)]) == 4,
-        "Material only has a size for a round surface and a bevel");
+        "Material only has a size and heights for the surfaces that need them");
 }
 
 int main(void)
