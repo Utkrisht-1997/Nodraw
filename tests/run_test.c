@@ -858,6 +858,16 @@ static void check_row_changed(void)
     check(inner->inputs[2] == far && originals.nodes[8].inputs[2] == 5, "and in a copy of a copy");
     check(nodes[3].inputs[2] == 0 && mine->inputs[2] == own + 2, "not again here, and not in another order");
 
+    // Now it is 1, 2, 0. The distance of plain is its own.
+    graph_attach(&graph, plain + 3, 0, (Attachment){SIDE_LEFT, 1, 4});
+    graph_attach(&graph, 3, 0, (Attachment){SIDE_ABOVE, 2, 3});
+    const RowChange attached = {ROW_ATTACHED, 0, 0};
+    check(graph_row_changed(&graph, &originals, box, 3, attached, reason, sizeof(reason)), "attaching");
+    check(inner->attached[0].side == SIDE_ABOVE && inner->attached[0].to == 2 && inner->attached[0].distance == 3,
+        "an object is attached in the copies");
+    check(mine->attached[0].side == SIDE_ABOVE && mine->attached[0].to == 1, "to the same one in another order");
+    check(other->attached[0].side == SIDE_LEFT, "but not if it was attached there already");
+
     const int added = add_square(&graph, 3);
     nodes[added].group = box;
     graph_set_line(&graph, added, 3, 3);

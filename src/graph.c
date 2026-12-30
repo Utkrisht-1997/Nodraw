@@ -678,9 +678,19 @@ static bool change_row(Graph *graph, int index, const Node *model, const int sou
     if (row == NO_NODE) {
         return false;
     }
-    const bool same = before == NULL || node->hidden_inputs[row] == before->hidden_inputs[change.row];
-    node->hidden_inputs[row] = same ? model->hidden_inputs[change.row] : node->hidden_inputs[row];
-    return same;
+    if (change.kind == ROW_EYE) {
+        const bool same = before == NULL || node->hidden_inputs[row] == before->hidden_inputs[change.row];
+        node->hidden_inputs[row] = same ? model->hidden_inputs[change.row] : node->hidden_inputs[row];
+        return same;
+    }
+    const Attachment *now = &node->attached[row], *was = before == NULL ? NULL : &before->attached[change.row];
+    if (was != NULL && (now->side != was->side || (now->side != SIDE_NONE && (now->distance != was->distance
+            || node->inputs[now->to] != sources[was->to])))) {
+        return false;
+    }
+    Attachment next = model->attached[change.row];
+    next.to = next.side == SIDE_NONE ? 0 : find_row(node, sources[next.to], next.to);
+    return graph_attach(graph, index, row, next);
 }
 
 // Does the same to all copies of a node in the originals. The one the user has changed is done.

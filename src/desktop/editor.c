@@ -1060,7 +1060,7 @@ static bool show_attach_menu(Editor *editor, Graph *graph, ImDrawList *list, flo
     const Node *node = &graph->nodes[index];
     const ImVec2 corner = box_corner(editor, index, u);
     Attachment attached = node->attached[row];
-    bool changed = false;
+    bool changed = false, released = false;
     // Starts with the closest object before this one.
     int first = attached.side != SIDE_NONE ? attached.to : row - 1;
     for (int i = 0; i < 2 * NODE_MAX_INPUTS && !can_attach(graph, index, row, first); i++) {
@@ -1109,9 +1109,14 @@ static bool show_attach_menu(Editor *editor, Graph *graph, ImDrawList *list, flo
             attached.distance = distance;
             changed = true;
         }
+        released = ImGui_IsItemDeactivatedAfterEdit();
     }
     ImGui_EndPopup();
-    return changed && graph_attach(graph, index, row, attached);
+    changed = changed && graph_attach(graph, index, row, attached);
+    if (released || (changed && !ImGui_IsMouseDown(ImGuiMouseButton_Left))) {
+        row_changed(editor, graph, index, (RowChange){ROW_ATTACHED, row, row});
+    }
+    return changed;
 }
 
 // Inside of a group, the button or Escape goes out of it.

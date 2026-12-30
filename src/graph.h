@@ -189,7 +189,7 @@ bool graph_line_changed(Graph *graph, Graph *originals, int box, int node, int i
 // What the user did with an object of Combine. It is in this row now, and only for ROW_MOVED was it in
 // another one before.
 typedef struct {
-    enum { ROW_EYE, ROW_MOVED } kind;
+    enum { ROW_EYE, ROW_ATTACHED, ROW_MOVED } kind;
     int row;
     int row_before;
 } RowChange;
