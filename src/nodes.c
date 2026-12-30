@@ -255,6 +255,9 @@ static bool run_cut(const double *settings, const Value *const *inputs, Value *o
         // There is nothing to cut, and the cutter must not appear instead.
         object->count = 0;
     } else if (sections[1].count > 0) {
+        for (int i = 0; i < sections[1].count; i++) {
+            sections[1].layers[i].cutter = true;
+        }
         object->layers[object->count] = (Part){.around = object->count, .cutters = sections[1].count};
         object->count++;
     }
