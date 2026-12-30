@@ -633,6 +633,50 @@ static void check_copy(void)
         "without room for all of it, nothing is copied");
 }
 
+// Adds a copy of a node and its contents, and tells each of them its original.
+static int add_copy(Graph *graph, const Graph *originals, int index)
+{
+    const int first = graph->count, copy = graph_copy(graph, originals, index, true);
+    for (int i = first; i < graph->count; i++) {
+        graph->nodes[i].original = i - copy + index;
+    }
+    return copy;
+}
+
+// Square 0 is in box 1, and that is in box 2. The second original, 3 to 5, is a copy of the first.
+static void check_modify(void)
+{
+    static Graph graph, originals;
+    char reason[160];
+    add_square(&originals, 9);
+    graph_group(&originals, (bool[GRAPH_MAX_NODES]){[0] = true}, reason, sizeof(reason));
+    graph_group(&originals, (bool[GRAPH_MAX_NODES]){[1] = true}, reason, sizeof(reason));
+    add_copy(&originals, &originals, 2);
+    Node *nodes = graph.nodes;
+    const int box = add_copy(&graph, &originals, 2), same = add_copy(&graph, &originals, 2) - 2;
+    const int own = add_copy(&graph, &originals, 2) - 2, far = add_copy(&graph, &originals, 5) - 2;
+    check(graph_first_original(&originals, nodes[far].original) == 0, "the copy of a copy has the same first original");
+
+    Node before = nodes[own];
+    graph_set(&graph, own, 0, 12);
+    graph_changed(&graph, &originals, own + 2, own, &before, false);
+    check(nodes[same].settings[0] == 9 && originals.nodes[0].settings[0] == 9, "without modify, only one box changes");
+
+    // The width goes past the one of the box that has its own.
+    for (int width = 11; width <= 14; width++) {
+        before = nodes[0];
+        graph_set(&graph, 0, 0, width);
+        graph_changed(&graph, &originals, box, 0, &before, true);
+    }
+    check(originals.nodes[0].settings[0] == 14 && nodes[same].settings[0] == 14 && nodes[far].settings[0] == 14,
+        "with modify, the original and all copies change");
+    check(nodes[own].settings[0] == 12, "but not what a box has changed itself");
+    before = nodes[own];
+    nodes[own].hidden = true;
+    graph_changed(&graph, &originals, own + 2, own, &before, true);
+    check(nodes[same].hidden && nodes[own].settings[0] == 12, "it can still pass on its other changes");
+}
+
 static void check_combine_eyes(void)
 {
     Graph graph = {0};
@@ -787,6 +831,7 @@ int main(void)
     check_groups();
     check_result();
     check_copy();
+    check_modify();
     check_combine_eyes();
     check_layer_node();
     check_layers();
