@@ -389,6 +389,49 @@ static void check_cut(void)
     check_pixels(&graph, cut, output, 400 - 64 + 16, "something with a hole can cut too");
 }
 
+static bool same_pixels(const Image *image, int x1, int y1, int x2, int y2)
+{
+    const Color a = image->pixels[y1 * image->width + x1], b = image->pixels[y2 * image->width + x2];
+    return a.a > 0 && memcmp(&a, &b, sizeof(a)) == 0;
+}
+
+// Two holes in a square from 4 to 28: one from 8 to 14, and one from 18 to 24.
+static void check_cut_edges(void)
+{
+    Graph graph = {0};
+    const int block = add_square(&graph, 24), hole = add_square(&graph, 6), bevel = graph_add(&graph, NODE_MATERIAL);
+    const int left = graph_add(&graph, NODE_MOVE), right = graph_add(&graph, NODE_MOVE);
+    const int first = graph_add(&graph, NODE_CUT), second = graph_add(&graph, NODE_CUT);
+    const int output = graph_add(&graph, NODE_OUTPUT);
+    graph_set(&graph, bevel, 1, 4);
+    graph_set(&graph, bevel, 2, 1);
+    graph_set(&graph, left, 0, -5);
+    graph_set(&graph, right, 0, 5);
+    graph_connect(&graph, block, bevel, 0);
+    graph_connect(&graph, hole, left, 0);
+    graph_connect(&graph, hole, right, 0);
+    graph_connect(&graph, bevel, first, 0);
+    graph_connect(&graph, left, first, 1);
+    graph_connect(&graph, first, second, 0);
+    graph_connect(&graph, right, second, 1);
+    Image image = picture_of(&graph, second, output);
+    check(!same_pixels(&image, 4, 16, 27, 16) && !same_pixels(&image, 4, 16, 16, 16), "the edges have own shades");
+    check(same_pixels(&image, 7, 16, 27, 16) && same_pixels(&image, 17, 16, 27, 16), "left of a hole is a right side");
+    check(same_pixels(&image, 14, 16, 4, 16) && same_pixels(&image, 24, 16, 4, 16), "right of a hole is a left side");
+    image_free(&image);
+    graph.nodes[left].hidden = true;
+    image = picture_of(&graph, second, output);
+    check(same_pixels(&image, 7, 16, 16, 16), "a hidden cutter has no edge");
+    check(same_pixels(&image, 17, 16, 27, 16), "and the other hole keeps its own");
+    image_free(&image);
+    const int outline = graph_add(&graph, NODE_OUTLINE);
+    graph_connect(&graph, first, outline, 0);
+    graph_connect(&graph, outline, second, 0);
+    image = picture_of(&graph, second, output);
+    check(same_pixels(&image, 17, 16, 27, 16), "also through an outline");
+    image_free(&image);
+}
+
 // A hidden cutter changes no pixels, so it may not move or bend anything either.
 static void check_cut_sizes(void)
 {
@@ -573,6 +616,7 @@ int main(void)
     check_nested_groups();
     check_cut();
     check_cut_sizes();
+    check_cut_edges();
     check_combine_eyes();
     check_layer_node();
     check_layers();

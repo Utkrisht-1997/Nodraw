@@ -2,6 +2,7 @@
 #include "surface.h"
 
 #include <math.h>
+#include <stddef.h>
 
 static double distance_to_side(Point a, Point b, Point point)
 {
@@ -18,12 +19,12 @@ static double distance_to_side(Point a, Point b, Point point)
     return hypot(point.x - (a.x + along * side_x), point.y - (a.y + along * side_y));
 }
 
-static double distance_to_edge(const Shape *shape, Point point)
+static double distance_to_edge(const Shape *shape, Point point, bool whole)
 {
     double nearest = INFINITY;
     for (int i = 0; i < shape->count; i++) {
-        // The surface continues into the next part, so this is not a real edge.
-        if (shape->joined[i]) {
+        // The surface continues into the next part, so this is not a real edge. A hole has only real ones.
+        if (shape->joined[i] && !whole) {
             continue;
         }
         const Point a = shape->points[i];
@@ -48,7 +49,10 @@ double surface_height(Surface surface, const Shape *shape, Point point)
         return 0;
     }
 
-    const double depth = distance_to_edge(shape, point);
+    double depth = distance_to_edge(shape, point, false);
+    for (const Hole *hole = surface.holes; hole != NULL; hole = hole->next) {
+        depth = fmin(depth, distance_to_edge(hole->shape, point, true));
+    }
     const double limited = fmin(depth, surface.size);
     switch (surface.kind) {
     case SURFACE_FLAT: return 0;
