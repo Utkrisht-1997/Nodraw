@@ -211,8 +211,9 @@ static void check_hidden_parts(void)
         }
         in_place = in_place && (i <= color ? gone == count_pixels(&whole) : gone > 0);
         missing += i > color ? gone : 0;
-        image_free(&all);
-        in_place = in_place && graph_run(&sword, color, &all) && same_image(&all, &whole);
+        Image output = {0};
+        in_place = in_place && graph_run(&sword, color, &output) && same_image(&output, &all);
+        image_free(&output);
         image_free(&all);
         sword.nodes[i].hidden = false;
     }

@@ -104,8 +104,8 @@ bool graph_find_empty(const Graph *graph, int index, int *node, int *input)
         && !find_needed(graph, index, order, needed, node, input);
 }
 
-// Like graph_run, but it can hide nodes, and make an image of an object with this canvas size.
-static bool run_result(const Graph *graph, int index, bool hide, double canvas, Image *image)
+// Like graph_run, but also makes an image of an object, with this canvas size.
+static bool run_result(const Graph *graph, int index, double canvas, Image *image)
 {
     *image = (Image){0};
     int order[GRAPH_MAX_NODES], empty, input;
@@ -123,7 +123,7 @@ static bool run_result(const Graph *graph, int index, bool hide, double canvas, 
     for (int i = 0; ran && i < graph->count; i++) {
         if (needed[order[i]]) {
             ran = run_node(graph, order[i], values);
-            if (ran && hide && graph->nodes[order[i]].hidden) {
+            if (ran && graph->nodes[order[i]].hidden) {
                 hide_value(graph->nodes[order[i]].kind, &values[order[i]]);
             }
         }
@@ -149,7 +149,7 @@ bool graph_run(const Graph *graph, int index, Image *image)
 {
     *image = (Image){0};
     return index >= 0 && index < graph->count && node_info(graph->nodes[index].kind)->output == VALUE_IMAGE
-        && run_result(graph, index, false, 0, image);
+        && run_result(graph, index, 0, image);
 }
 
 // Tells whether this node has a result that can be shown and that no other node uses.
@@ -187,7 +187,7 @@ bool graph_run_all(const Graph *graph, Image *image)
     for (int i = 0; made && i < graph->count; i++) {
         if (is_loose(graph, i)) {
             Image one;
-            made = run_result(graph, i, true, canvas, &one);
+            made = run_result(graph, i, canvas, &one);
             if (made) {
                 put_image(image, &one);
             }
