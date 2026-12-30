@@ -14,7 +14,7 @@ set(CMAKE_C_EXTENSIONS OFF)
 add_library(options INTERFACE)
 
 add_library(engine STATIC
-  src/draw.c src/graph.c src/image.c src/nodes.c src/outline.c src/part.c src/png.c
+  src/draw.c src/graph.c src/image.c src/nodes.c src/part.c src/png.c
   src/point.c src/read.c src/run.c src/seed.c src/shade.c src/shape.c src/surface.c src/sword.c src/token.c)
 target_include_directories(engine PUBLIC src)
 target_link_libraries(engine PUBLIC options)

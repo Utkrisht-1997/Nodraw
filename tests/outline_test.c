@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "outline.h"
 #include "png.h"
 #include "sword.h"
 
@@ -14,27 +13,31 @@ static void check(bool passed, const char *description)
     failures += !passed;
 }
 
-static bool is_dark(const Image *image, int x, int y)
+static ShadedPixel *pixel_at(const ShadedImage *shaded, int x, int y)
 {
-    return image_get(image, x, y).b == DARK.b;
+    return &shaded->pixels[y * shaded->width + x];
+}
+
+static bool is_dark(const ShadedImage *shaded, int x, int y)
+{
+    return pixel_at(shaded, x, y)->line && pixel_at(shaded, x, y)->own[0].b == DARK.b;
 }
 
 static void check_dots(void)
 {
-    const Color white = {255, 255, 255, 255};
-    Image image;
-    if (!image_create(&image, 8, 5)) {
+    ShadedImage image;
+    if (!shaded_create(&image, 8, 5)) {
         failures++;
         return;
     }
-    image_set(&image, 2, 2, white);
-    image_set(&image, 3, 2, white);
-    image_set(&image, 7, 0, white);
-    check(outline_add(&image, DARK), "an outline can be added");
+    pixel_at(&image, 2, 2)->filled = true;
+    pixel_at(&image, 3, 2)->filled = true;
+    pixel_at(&image, 7, 0)->filled = true;
+    check(shaded_outline(&image, DARK), "an outline can be added");
 
     for (int y = 0; y < image.height; y++) {
         for (int x = 0; x < image.width; x++) {
-            printf("%c ", is_dark(&image, x, y) ? 'O' : image_get(&image, x, y).a > 0 ? '#' : '.');
+            printf("%c ", is_dark(&image, x, y) ? 'O' : pixel_at(&image, x, y)->filled ? '#' : '.');
         }
         printf("\n");
     }
@@ -43,7 +46,7 @@ static void check_dots(void)
     check(!is_dark(&image, 2, 2) && !is_dark(&image, 3, 2), "the art itself is kept");
     check(!is_dark(&image, 1, 1) && !is_dark(&image, 5, 2), "the outline is one pixel thin");
     check(is_dark(&image, 6, 0) && is_dark(&image, 7, 1), "art in the image's corner works");
-    image_free(&image);
+    shaded_free(&image);
 }
 
 static void check_loose(void)
@@ -58,23 +61,22 @@ static void check_loose(void)
         ".#........",
         "..#.......",
     };
-    const Color white = {255, 255, 255, 255};
-    Image image;
-    if (!image_create(&image, 10, 7)) {
+    ShadedImage image;
+    if (!shaded_create(&image, 10, 7)) {
         failures++;
         return;
     }
     for (int y = 0; y < 7; y++) {
         for (int x = 0; x < 10; x++) {
-            image_set(&image, x, y, art[y][x] == '#' ? white : (Color){0});
+            pixel_at(&image, x, y)->filled = art[y][x] == '#';
         }
     }
-    check(loose_pixels_remove(&image), "loose pixels can be removed");
-    check(image_get(&image, 3, 0).a == 0, "a loose tip is removed");
-    check(image_get(&image, 6, 1).a > 0, "a sharp tip is kept");
-    check(image_get(&image, 9, 1).a > 0, "two touching pixels are kept");
-    check(image_get(&image, 1, 5).a > 0, "the middle of a diagonal line is kept");
-    image_free(&image);
+    check(shaded_clean(&image), "loose pixels can be removed");
+    check(!pixel_at(&image, 3, 0)->filled, "a loose tip is removed");
+    check(pixel_at(&image, 6, 1)->filled, "a sharp tip is kept");
+    check(pixel_at(&image, 9, 1)->filled, "two touching pixels are kept");
+    check(pixel_at(&image, 1, 5)->filled, "the middle of a diagonal line is kept");
+    shaded_free(&image);
 }
 
 static bool draw_sword(Image *image, Sword sword, const Palette *palette, bool outlined)
@@ -90,9 +92,10 @@ static bool draw_sword(Image *image, Sword sword, const Palette *palette, bool o
     for (int i = 0; i < SWORD_PARTS; i++) {
         part_shade(&shaded, &parts[i], (Light){-1, -1, 1});
     }
+    const bool drawn = !outlined || (shaded_clean(&shaded) && shaded_outline(&shaded, DARK));
     shaded_color(&shaded, palette, image);
     shaded_free(&shaded);
-    return !outlined || (loose_pixels_remove(image) && outline_add(image, DARK));
+    return drawn;
 }
 
 int main(void)
