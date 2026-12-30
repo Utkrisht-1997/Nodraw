@@ -20,6 +20,10 @@ typedef union {
 // The caller must free the output with value_free, even after a failure.
 bool node_run(const Node *node, const Value *const inputs[NODE_MAX_INPUTS], Value *output);
 
+// Makes the pixels of an object, with the light of each part. Returns false if memory runs out.
+// The caller must free them with shaded_free, even after a failure.
+bool object_shade(const Object *object, int canvas, ShadedImage *shaded);
+
 // Kind is the kind of node that made the value.
 void value_free(NodeKind kind, Value *value);
 
