@@ -163,6 +163,24 @@ static Box box_around(const Part *layers, int count)
     return box;
 }
 
+static void move_object(Object *object, double right, double down)
+{
+    for (int i = 0; i < object->count; i++) {
+        object->layers[i].shape = shape_move(object->layers[i].shape, right, down);
+    }
+}
+
+// Left becomes up and right becomes down, so that both directions need only one calculation.
+static void swap_axes(Object *object)
+{
+    for (int i = 0; i < object->count; i++) {
+        Shape *shape = &object->layers[i].shape;
+        for (int j = 0; j < shape->count; j++) {
+            shape->points[j] = (Point){shape->points[j].y, shape->points[j].x};
+        }
+    }
+}
+
 // Puts an object next to the one it is attached to, after that one is in its own place.
 static void attach(const Node *node, Object sections[NODE_MAX_INPUTS], int input, bool done[NODE_MAX_INPUTS])
 {
@@ -173,20 +191,27 @@ static void attach(const Node *node, Object sections[NODE_MAX_INPUTS], int input
     }
     done[input] = true;
     attach(node, sections, attached->to, done);
-    const Box own = box_around(object->layers, object->count);
-    const Box other = box_around(sections[attached->to].layers, sections[attached->to].count);
-    double right = (other.left + other.right) / 2, down = (other.top + other.bottom) / 2;
-    if (attached->side == SIDE_ABOVE) {
-        down = other.top - own.bottom - attached->distance;
-    } else if (attached->side == SIDE_BELOW) {
-        down = other.bottom - own.top + attached->distance;
-    } else if (attached->side == SIDE_LEFT) {
-        right = other.left - own.right - attached->distance;
-    } else if (attached->side == SIDE_RIGHT) {
-        right = other.right - own.left + attached->distance;
+    Object *other = &sections[attached->to];
+    const Box box = box_around(other->layers, other->count);
+    move_object(object, (box.left + box.right) / 2, (box.top + box.bottom) / 2);
+    if (attached->side != SIDE_MIDDLE) {
+        const bool sideways = attached->side == SIDE_LEFT || attached->side == SIDE_RIGHT;
+        const bool before = attached->side == SIDE_ABOVE || attached->side == SIDE_LEFT;
+        if (sideways) {
+            swap_axes(object);
+            swap_axes(other);
+        }
+        const double drop = before ? -object_drop(object, other) - attached->distance
+                                   : object_drop(other, object) + attached->distance;
+        move_object(object, 0, drop);
+        if (sideways) {
+            swap_axes(object);
+            swap_axes(other);
+        }
     }
+    // Both line up with the pixels together, or a gap could open between them.
     for (int i = 0; i < object->count; i++) {
-        object->layers[i].shape = shape_move(object->layers[i].shape, right, down);
+        object->layers[i].group = other->layers[0].group;
     }
 }
 
@@ -393,6 +418,35 @@ static bool run_own_color(const double *settings, const Value *const *inputs, Va
     return true;
 }
 
+// Lines up every group with the pixels. Its layers don't have to be next to each other.
+static bool place_groups(Object *object, Point center)
+{
+    Object group;
+    if (!object_create(&group, object->layers, object->count)) {
+        return false;
+    }
+    int groups = 0;
+    for (int i = 0; i < object->count; i++) {
+        groups = object->layers[i].group >= groups ? object->layers[i].group + 1 : groups;
+    }
+    for (int number = 0; number < groups; number++) {
+        int count = 0, next = 0;
+        for (int i = 0; i < object->count; i++) {
+            if (object->layers[i].group == number) {
+                group.layers[count++] = object->layers[i];
+            }
+        }
+        parts_place(group.layers, count, center, 0);
+        for (int i = 0; i < object->count; i++) {
+            if (object->layers[i].group == number) {
+                object->layers[i] = group.layers[next++];
+            }
+        }
+    }
+    object_free(&group);
+    return true;
+}
+
 static bool run_shade(const double *settings, const Value *const *inputs, Value *output)
 {
     const int canvas = (int)settings[0];
@@ -401,13 +455,8 @@ static bool run_shade(const double *settings, const Value *const *inputs, Value 
     if (!object_create(&placed, inputs[0]->object.layers, inputs[0]->object.count)) {
         return false;
     }
-    for (int start = 0, end = 0; start < placed.count; start = end) {
-        while (end < placed.count && placed.layers[end].group == placed.layers[start].group) {
-            end++;
-        }
-        parts_place(&placed.layers[start], end - start, (Point){canvas / 2.0, canvas / 2.0}, 0);
-    }
-    const bool created = shaded_create(&output->shaded, canvas, canvas);
+    const bool created = place_groups(&placed, (Point){canvas / 2.0, canvas / 2.0})
+        && shaded_create(&output->shaded, canvas, canvas);
     for (int i = 0; created && i < placed.count; i++) {
         part_shade(&output->shaded, &placed.layers[i], TOP_LEFT);
     }
