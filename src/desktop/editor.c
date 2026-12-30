@@ -145,7 +145,7 @@ static void show_ends(ImDrawList *list, const Editor *editor, const Graph *graph
             ImDrawList_AddText(list, (ImVec2){left, end.y - 8 * u}, color, graph->nodes[source].name);
         }
     }
-    const int result = graph_group_result(graph, editor->inside);
+    const int result = graph_result(graph, editor->inside);
     if (result != NO_NODE) {
         const ImVec2 dot = output_place(editor, graph, result, NO_NODE, 0, u), end = {dot.x + 26 * u, dot.y};
         show_line(list, dot, end, u, type_colors[VALUE_OBJECT], false);
@@ -361,7 +361,7 @@ static bool show_box_settings(Editor *editor, Graph *graph, int index, ImVec2 co
     }
     const ImVec2 eye = {corner.x + EYE_LEFT * u, corner.y + TITLE_HEIGHT * u / 2};
     // A group draws nothing itself, so its eye is that of its result.
-    const int result = kind == NODE_GROUP ? graph_group_result(graph, index) : index;
+    const int result = graph_result(graph, index);
     bool changed = result != NO_NODE && show_eye(&graph->nodes[result].hidden, eye, u);
     if (kind == NODE_COMBINE) {
         changed = show_objects(editor, graph, index, corner, u) || changed;
@@ -443,7 +443,7 @@ static int find_dot(const Editor *editor, const Graph *graph, Point mouse, int *
     // The line itself goes to a node inside of the group.
     if (found != NO_NODE && graph->nodes[found].kind == NODE_GROUP) {
         if (input == NULL) {
-            return graph_group_result(graph, found);
+            return graph_result(graph, found);
         }
         graph_group_dot(graph, found, *input, &found, input);
     }
@@ -811,15 +811,22 @@ static bool change_node(Editor *editor, Graph *graph, Point mouse)
         && !ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup)) {
         start_rename(editor, graph, editor->selected);
     }
-    bool grouped = false, apart = false;
+    bool changed = false, apart = false;
     const bool is_group = editor->selected != NO_NODE && graph->nodes[editor->selected].kind == NODE_GROUP;
     if (begin_menu("Node")) {
         if (ImGui_MenuItemEx("Rename", "F2", false, editor->selected != NO_NODE)) {
             start_rename(editor, graph, editor->selected);
         }
-        grouped = ImGui_MenuItem("Make a node") && group_chosen(editor, graph);
+        changed = ImGui_MenuItem("Make a node") && group_chosen(editor, graph);
         if (is_group && ImGui_MenuItem("Open")) {
             look_into(editor, editor->selected);
+        }
+        if (editor->inside != NO_NODE) {
+            // It has to be another box than before, or there is nothing to do.
+            const bool possible = editor->selected != NO_NODE
+                && graph_result(graph, editor->selected) != graph_result(graph, editor->inside);
+            changed = (ImGui_MenuItemEx("Use as result", NULL, false, possible)
+                && graph_use_result(graph, editor->selected, editor->reason, sizeof(editor->reason))) || changed;
         }
         apart = is_group && ImGui_MenuItem("Take apart");
         chosen = ImGui_MenuItemEx("Delete", "Del", false, true) || pressed;
@@ -828,7 +835,7 @@ static bool change_node(Editor *editor, Graph *graph, Point mouse)
         }
         ImGui_EndPopup();
     }
-    return grouped || ((chosen || apart) && delete_chosen(editor, graph, !apart));
+    return changed || ((chosen || apart) && delete_chosen(editor, graph, !apart));
 }
 
 // Each group holds the kinds after the group before it, up to its last one.
@@ -958,7 +965,7 @@ static void show_way_out(Editor *editor, const Graph *graph, float normal)
         return;
     }
     const bool escape = ImGui_IsKeyPressed(ImGuiKey_Escape) && editor->renamed == NO_NODE
-        && !ImGui_GetIO()->WantTextInput && !ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup);
+        && !ImGui_GetIO()->WantTextInput && !editor->had_menu;
     ImGui_SetCursorScreenPos((ImVec2){12 * normal, 12 * normal});
     const bool leaves = ImGui_Button("Back") || escape;
     ImGui_SameLine();
@@ -1033,6 +1040,8 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
     ImDrawList_AddText(list, (ImVec2){12 * normal, height - 28 * normal}, RGB(120, 120, 135),
         "Right-click: add, rename or delete    Drag: select    Wheel: zoom    Hold the wheel and drag: move    "
         "Double-click: show all");
+    // Escape closes a menu before the next frame, so by then it can't be asked whether there was one.
+    editor->had_menu = ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup);
     ImGui_End();
     return changed;
 }
