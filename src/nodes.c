@@ -196,6 +196,32 @@ static void swap_axes(Object *object)
     }
 }
 
+static bool is_covered(const Object *object, Point point)
+{
+    bool covered = false;
+    for (int i = 0; i < object->count; i++) {
+        covered = covered || (!object->layers[i].cutter && shape_contains(&object->layers[i].shape, point));
+    }
+    return covered;
+}
+
+// Marks the flat sides that end inside the other object, so that the surface doesn't go down there.
+static void join_sides(Object *object, const Object *other, double outside)
+{
+    for (int i = 0; i < object->count; i++) {
+        Shape *shape = &object->layers[i].shape;
+        for (int j = 0; j < shape->count; j++) {
+            const Point a = shape->points[j], b = shape->points[(j + 1) % shape->count];
+            // Not exactly at the corners, because those can lie on the edge of the other one.
+            const Point first = {a.x + (b.x - a.x) * 0.1, a.y + outside};
+            const Point last = {a.x + (b.x - a.x) * 0.9, a.y + outside};
+            if (fabs(a.y - b.y) < 1e-6 && is_covered(other, first) && is_covered(other, last)) {
+                shape->joined[j] = true;
+            }
+        }
+    }
+}
+
 // Puts an object next to the one it is attached to, after that one is in its own place.
 static void attach(const Node *node, Object sections[NODE_MAX_INPUTS], int input, bool done[NODE_MAX_INPUTS])
 {
@@ -219,6 +245,8 @@ static void attach(const Node *node, Object sections[NODE_MAX_INPUTS], int input
         const double drop = before ? -object_drop(object, other) - attached->distance
                                    : object_drop(other, object) + attached->distance;
         move_object(object, 0, drop);
+        join_sides(object, other, before ? 0.1 : -0.1);
+        join_sides(other, object, before ? -0.1 : 0.1);
         if (sideways) {
             swap_axes(object);
             swap_axes(other);

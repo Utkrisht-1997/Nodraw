@@ -56,7 +56,8 @@ double surface_height(Surface surface, const Shape *shape, Point point)
     const double limited = fmin(depth, surface.size);
     switch (surface.kind) {
     case SURFACE_FLAT: return 0;
-    case SURFACE_RIDGE: return depth;
+    // Without any edge, because every side continues into another part, there is nothing to rise from.
+    case SURFACE_RIDGE: return isinf(depth) ? 0 : depth;
     case SURFACE_ROUND: return sqrt(limited * (2 * surface.size - limited));
     case SURFACE_BEVEL: return limited;
     case SURFACE_OWN:
