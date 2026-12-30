@@ -41,6 +41,7 @@ typedef enum {
     NODE_SHADE,
     NODE_OUTLINE,
     NODE_OUTPUT,
+    NODE_GROUP, // Holds other nodes. It draws nothing itself, and is never connected.
     NODE_KIND_COUNT,
 } NodeKind;
 
@@ -87,6 +88,7 @@ typedef struct {
     bool hidden; // Its eye is closed, so it is not drawn but keeps its place.
     bool hidden_inputs[NODE_MAX_INPUTS]; // The same for each object of Combine, but only there.
     Attachment attached[NODE_MAX_INPUTS]; // Only used by Combine.
+    int group;                            // The Group node that it is inside of, or NO_NODE.
     char name[NODE_NAME_SIZE];            // No other node in the graph has the same.
 } Node;
 
@@ -122,8 +124,13 @@ bool graph_attach(Graph *graph, int index, int input, Attachment attachment);
 // such node or input.
 bool graph_move_input(Graph *graph, int index, int from, int to);
 
+// Puts these nodes into a new Group, and returns its index. They stay connected as they are.
+// If they don't have exactly one result, or there is an Output, it changes nothing, returns NO_NODE,
+// and reason says why.
+int graph_group(Graph *graph, const bool chosen[GRAPH_MAX_NODES], char *reason, size_t size);
+
 // Removes a node. What was connected to its first input takes its place, if that
-// fits. All later nodes move down by one, so their index changes.
+// fits. What is inside a Group comes out of it. All later nodes move down by one, so their index changes.
 void graph_remove(Graph *graph, int index);
 
 // Returns the Output node. If there is none, it adds one after the last node.

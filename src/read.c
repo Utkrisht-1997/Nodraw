@@ -179,10 +179,11 @@ static bool read_node(Graph *graph, Token *names, const Token *name, Reader *rea
         return fail(error, name->line, "after the = there must be a kind of node, such as Blade");
     }
     int kind = 0;
-    while (kind < NODE_KIND_COUNT && !is_word(&word, node_info((NodeKind)kind)->name)) {
+    // The last kind, Group, can't be written in a file yet.
+    while (kind < NODE_GROUP && !is_word(&word, node_info((NodeKind)kind)->name)) {
         kind++;
     }
-    if (kind == NODE_KIND_COUNT) {
+    if (kind == NODE_GROUP) {
         return fail(error, name->line, "there is no kind of node called \"%.*s\"", word.length, word.start);
     }
     if (find_node(names, graph->count, name) != NO_NODE) {

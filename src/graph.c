@@ -51,6 +51,7 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_SHADE] = {"Shade", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Light", 0, 0, 8, lights}}},
     [NODE_OUTLINE] = {"Outline", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Color", 0x181425, 0, 0xFFFFFF, NULL, true}}},
     [NODE_OUTPUT] = {"Output", VALUE_IMAGE, 1, {VALUE_IMAGE}, {{"Canvas", 32, 8, 256}}},
+    [NODE_GROUP] = {"Group", VALUE_OBJECT, 0, {0}},
 };
 
 const NodeInfo *node_info(NodeKind kind)
@@ -109,7 +110,7 @@ int graph_add(Graph *graph, NodeKind kind)
         return NO_NODE;
     }
     Node *node = &graph->nodes[graph->count];
-    *node = (Node){.kind = kind};
+    *node = (Node){.kind = kind, .group = NO_NODE};
     for (int i = 0; i < NODE_MAX_INPUTS; i++) {
         node->inputs[i] = NO_NODE;
     }
@@ -153,7 +154,7 @@ static bool fits(ValueType from, ValueType to)
 
 bool graph_connect(Graph *graph, int from, int to, int input)
 {
-    if (!has_node(graph, from) || !has_node(graph, to)) {
+    if (!has_node(graph, from) || !has_node(graph, to) || graph->nodes[from].kind == NODE_GROUP) {
         return false;
     }
     const NodeInfo *source = node_info(graph->nodes[from].kind);
@@ -226,12 +227,71 @@ bool graph_move_input(Graph *graph, int index, int from, int to)
     return true;
 }
 
+// Tells whether a node is marked, or inside of one that is.
+static bool is_marked(const Graph *graph, int index, const bool marked[GRAPH_MAX_NODES])
+{
+    while (index != NO_NODE && !marked[index]) {
+        index = graph->nodes[index].group;
+    }
+    return index != NO_NODE;
+}
+
+// Counts the marked nodes whose result is needed outside, or not at all. Last is one of them.
+static int count_results(const Graph *graph, const bool marked[GRAPH_MAX_NODES], int *last)
+{
+    int count = 0;
+    *last = NO_NODE;
+    for (int i = 0; i < graph->count; i++) {
+        bool inside = false, outside = false;
+        for (int j = 0; j < graph->count * NODE_MAX_INPUTS; j++) {
+            const int user = j / NODE_MAX_INPUTS;
+            if (graph->nodes[user].inputs[j % NODE_MAX_INPUTS] == i) {
+                inside = inside || is_marked(graph, user, marked);
+                outside = outside || !is_marked(graph, user, marked);
+            }
+        }
+        if (graph->nodes[i].kind != NODE_GROUP && is_marked(graph, i, marked) && (outside || !inside)) {
+            count++;
+            *last = i;
+        }
+    }
+    return count;
+}
+
+int graph_group(Graph *graph, const bool chosen[GRAPH_MAX_NODES], char *reason, size_t size)
+{
+    int first = NO_NODE, last;
+    for (int i = graph->count - 1; i >= 0; i--) {
+        first = chosen[i] ? i : first;
+        if (chosen[i] && graph->nodes[i].kind == NODE_OUTPUT) {
+            snprintf(reason, size, "Output must stay outside, because it shows the picture.");
+            return NO_NODE;
+        }
+    }
+    const int results = count_results(graph, chosen, &last);
+    if (results != 1) {
+        snprintf(reason, size, "A node has one result, but these have %d. Put them together with Combine first.",
+            results);
+        return NO_NODE;
+    }
+    const int outer = graph->nodes[first].group, group = graph_add(graph, NODE_GROUP);
+    if (group == NO_NODE) {
+        snprintf(reason, size, "There can't be more than %d nodes.", GRAPH_MAX_NODES);
+        return NO_NODE;
+    }
+    for (int i = 0; i < group; i++) {
+        graph->nodes[i].group = chosen[i] ? group : graph->nodes[i].group;
+    }
+    graph->nodes[group].group = outer;
+    return group;
+}
+
 void graph_remove(Graph *graph, int index)
 {
     if (!has_node(graph, index)) {
         return;
     }
-    const int before = graph->nodes[index].inputs[0];
+    const int before = graph->nodes[index].inputs[0], outer = graph->nodes[index].group;
     for (int i = 0; i < graph->count; i++) {
         for (int j = 0; j < NODE_MAX_INPUTS; j++) {
             if (graph->nodes[i].inputs[j] == index) {
@@ -239,6 +299,11 @@ void graph_remove(Graph *graph, int index)
                 graph_connect(graph, before, i, j);
             }
         }
+    }
+    for (int i = 0; i < graph->count; i++) {
+        int *group = &graph->nodes[i].group;
+        *group = *group == index ? outer : *group;
+        *group -= *group > index;
     }
     graph->count--;
     for (int i = index; i < graph->count; i++) {
