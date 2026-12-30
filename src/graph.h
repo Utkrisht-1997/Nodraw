@@ -39,6 +39,7 @@ typedef enum {
     NODE_TAPER,
     NODE_MATERIAL,
     NODE_OWN_COLOR,
+    NODE_LAYER_PALETTE,
     NODE_SHADE,
     NODE_PALETTE,
     NODE_COLOR,

@@ -469,10 +469,31 @@ bool object_shade(const Object *object, int canvas, ShadedImage *shaded)
     const bool created = place_groups(&placed, (Point){canvas / 2.0, canvas / 2.0})
         && shaded_create(shaded, canvas, canvas);
     for (int i = 0; created && i < placed.count; i++) {
-        part_shade(shaded, &placed.layers[i], lights[placed.layers[i].light]);
+        Part *part = &placed.layers[i];
+        // A color of its own doesn't follow the palette.
+        if (part->palette != NULL && part->own[0].a == 0) {
+            memcpy(part->own, part->palette->colors[part->material], sizeof(part->own));
+        }
+        part_shade(shaded, part, lights[part->light]);
     }
     object_free(&placed);
     return created;
+}
+
+static const Palette *to_palette(double choice)
+{
+    return choice < 1 ? &PALETTE_CLASSIC : &PALETTE_FIRE;
+}
+
+static bool run_layer_palette(const double *settings, const Value *const *inputs, Value *output)
+{
+    if (!object_create(&output->object, inputs[0]->object.layers, inputs[0]->object.count)) {
+        return false;
+    }
+    for (int i = 0; i < output->object.count; i++) {
+        output->object.layers[i].palette = to_palette(settings[0]);
+    }
+    return true;
 }
 
 // The pixels are made later, so that Combine can still put the parts together.
@@ -490,7 +511,7 @@ static bool run_shade(const double *settings, const Value *const *inputs, Value 
 static bool run_palette(const double *settings, const Value *const *inputs, Value *output)
 {
     (void)inputs;
-    output->palette = settings[0] < 1 ? &PALETTE_CLASSIC : &PALETTE_FIRE;
+    output->palette = to_palette(settings[0]);
     return true;
 }
 
@@ -541,6 +562,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_MATERIAL] = run_material,
     [NODE_OWN_COLOR] = run_own_color,
     [NODE_SHADE] = run_shade,
+    [NODE_LAYER_PALETTE] = run_layer_palette,
     [NODE_PALETTE] = run_palette,
     [NODE_COLOR] = run_color,
     [NODE_OUTLINE] = run_outline,
