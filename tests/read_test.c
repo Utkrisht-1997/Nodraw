@@ -47,7 +47,7 @@ static void check_sword(void)
     check(assemble->inputs[0] == 0 && assemble->inputs[3] == 3, "nodes are connected in the order they are written");
 
     Image image;
-    check(graph_run(&graph, graph.count - 1, &image) && png_save(&image, OUTPUT_DIR "/from_text.png"),
+    check(graph_run(&graph, graph_output(&graph), &image) && png_save(&image, OUTPUT_DIR "/from_text.png"),
         "saved " OUTPUT_DIR "/from_text.png");
     image_free(&image);
 }
@@ -305,8 +305,8 @@ int main(void)
     check_error("a = Rotate gaurd", 1, "there is no node called \"gaurd\" above this line");
     check_error("a = Rotate b\nb = Blade", 1, "there is no node called \"b\" above this line");
     check_error("a = Rotate a", 1, "there is no node called \"a\" above this line");
-    check_error("a = Blade\nb = Outline a\nc = Rotate b", 3, "Rotate needs an object here, but \"b\" is an image");
-    check_error("a = Blade\ndegrees = Outline a\nb = Rotate degrees", 3,
+    check_error("a = Blade\nb = Output a\nc = Rotate b", 3, "Rotate needs an object here, but \"b\" is an image");
+    check_error("a = Blade\ndegrees = Output a\nb = Rotate degrees", 3,
         "Rotate needs an object here, but \"degrees\" is an image");
     check_error("blades = Blade\nb = Rotate blade", 2, "there is no node called \"blade\" above this line");
     check_error("a = Blade\nb = Guard a", 2, "\"a\" is one node too many for Guard");

@@ -48,10 +48,11 @@ static void check_picture(const Value *object, double choice, const Palette *exp
 {
     const Node dark = {NODE_OUTLINE, .settings = {0x181425}};
     const Node colorize = {NODE_COLORIZE, .settings = {choice}};
-    Value colored = {0}, drawn = {0}, outlined = {0};
+    Value colored = {0}, outlined = {0};
+    Image drawn = {0};
     const bool ran = node_run(&colorize, (const Value *[NODE_MAX_INPUTS]){object}, &colored)
-        && object_draw(&colored.object, 40, &drawn.image)
-        && node_run(&dark, (const Value *[NODE_MAX_INPUTS]){&drawn}, &outlined);
+        && node_run(&dark, (const Value *[NODE_MAX_INPUTS]){&colored}, &outlined)
+        && object_draw(&outlined.object, 40, &drawn);
     check(ran, "Colorize and Outline run");
     if (!ran) {
         return;
@@ -59,43 +60,16 @@ static void check_picture(const Value *object, double choice, const Palette *exp
 
     Image expected;
     check(draw_without_nodes(object->object.layers, expected_palette, &expected)
-            && outlined.image.width == 40 && outlined.image.height == 40
-            && memcmp(outlined.image.pixels, expected.pixels, 40 * 40 * sizeof(Color)) == 0,
+            && drawn.width == 40 && drawn.height == 40
+            && memcmp(drawn.pixels, expected.pixels, 40 * 40 * sizeof(Color)) == 0,
         "every pixel is the same as without nodes");
-    // A line in the list of layers must give the same picture as the Outline node.
-    Part layers[SWORD_PARTS + 1] = {0};
-    memcpy(layers, colored.object.layers, SWORD_PARTS * sizeof(Part));
-    layers[SWORD_PARTS] = (Part){.around = SWORD_PARTS, .line = {24, 20, 37, 255}};
-    Image lined = {0};
-    check(object_draw(&(Object){layers, SWORD_PARTS + 1}, 40, &lined)
-            && memcmp(lined.pixels, expected.pixels, 40 * 40 * sizeof(Color)) == 0,
-        "a line around all layers is the same as Outline");
-    image_free(&lined);
-    check(memcmp(drawn.image.pixels, expected.pixels, 40 * 40 * sizeof(Color)) != 0,
+    check(colored.object.count == SWORD_PARTS && outlined.object.count == SWORD_PARTS + 1,
         "Outline leaves its input as it was");
-    check(png_save(&outlined.image, path), path);
+    check(png_save(&drawn, path), path);
 
     image_free(&expected);
-    image_free(&drawn.image);
+    image_free(&drawn);
     value_free(NODE_COLORIZE, &colored);
-    value_free(NODE_OUTLINE, &outlined);
-}
-
-// Someone may have put a single pixel there on purpose.
-static void check_dot(void)
-{
-    Value dot = {0}, outlined = {0};
-    if (!image_create(&dot.image, 3, 3)) {
-        failures++;
-        return;
-    }
-    image_set(&dot.image, 1, 1, (Color){255, 0, 0, 255});
-    const Node bright = {NODE_OUTLINE, .settings = {0xC0FFEE}};
-    const bool ran = node_run(&bright, (const Value *[NODE_MAX_INPUTS]){&dot}, &outlined);
-    check(ran && image_get(&outlined.image, 1, 1).r == 255, "Outline keeps a single pixel");
-    const Color beside = image_get(&outlined.image, 0, 1), chosen = {0xC0, 0xFF, 0xEE, 255};
-    check(memcmp(&beside, &chosen, sizeof(Color)) == 0, "the outline has the chosen color");
-    image_free(&dot.image);
     value_free(NODE_OUTLINE, &outlined);
 }
 
@@ -475,7 +449,6 @@ int main(void)
     for (int end = 0; end < 4; end++) {
         check_taper(NODE_RECTANGLE, end);
     }
-    check_dot();
     check_many_layers();
     check_materials();
     check_nested();

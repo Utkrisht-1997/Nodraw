@@ -568,7 +568,23 @@ static bool run_output(const double *settings, const Value *const *inputs, Value
 
 static bool run_outline(const double *settings, const Value *const *inputs, Value *output)
 {
-    return run_output(settings, inputs, output) && outline_add(&output->image, to_color(settings[0]));
+    const Object *object = &inputs[0]->object;
+    // One more than needed, so that an empty object asks for some memory too.
+    Part *layers = malloc(((size_t)object->count + 1) * sizeof(Part));
+    if (layers == NULL) {
+        return false;
+    }
+    if (object->count > 0) {
+        memcpy(layers, object->layers, (size_t)object->count * sizeof(Part));
+    }
+    output->object = (Object){layers, object->count};
+    if (object->count > 0) {
+        // Combine expects the last layer to have the last group.
+        layers[object->count] = (Part){.around = object->count, .line = to_color(settings[0]),
+            .group = layers[object->count - 1].group};
+        output->object.count++;
+    }
+    return true;
 }
 
 static const NodeFunction functions[NODE_KIND_COUNT] = {
