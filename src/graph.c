@@ -3,6 +3,8 @@
 
 #include <stdio.h>
 
+static const char *const palettes[] = {"Classic", "Fire", NULL};
+
 static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_RECTANGLE] = {"Rectangle", VALUE_PART, 0, {0}, {{"Width", 16, 1, 64}, {"Height", 10, 1, 64}}},
     [NODE_ELLIPSE] = {"Ellipse", VALUE_PART, 0, {0}, {{"Width", 16, 1, 64}, {"Height", 16, 1, 64}}},
@@ -14,7 +16,7 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_ASSEMBLE] = {"Assemble", VALUE_OBJECT, 4, {VALUE_PART, VALUE_PART, VALUE_PART, VALUE_PART}},
     [NODE_ROTATE] = {"Rotate", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Degrees", 45, -360, 360}}},
     [NODE_SHADE] = {"Shade", VALUE_SHADED, 1, {VALUE_OBJECT}, {{"Canvas", 32, 8, 256}}},
-    [NODE_PALETTE] = {"Palette", VALUE_PALETTE, 0, {0}, {{"Choice", 0, 0, 1}}},
+    [NODE_PALETTE] = {"Palette", VALUE_PALETTE, 0, {0}, {{"Choice", 0, 0, 1, palettes}}},
     [NODE_COLOR] = {"Color", VALUE_IMAGE, 2, {VALUE_SHADED, VALUE_PALETTE}},
     [NODE_OUTLINE] = {"Outline", VALUE_IMAGE, 1, {VALUE_IMAGE}},
     [NODE_OUTPUT] = {"Output", VALUE_IMAGE, 1, {VALUE_IMAGE}},
