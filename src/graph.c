@@ -6,7 +6,8 @@
 static const char *const palettes[] = {"Classic", "Fire", NULL};
 
 // After the first choice, these have the same order as Material and SurfaceKind.
-static const char *const materials[] = {"Same material", "Steel", "Gold", "Leather", NULL};
+static const char *const materials[] = {"Same material", "Steel", "Gold", "Leather",
+    "Wood", "Stone", "Glass", "Cloth", "Leaf", NULL};
 static const char *const surfaces[] = {"Same surface", "Flat", "Ridge", "Round", "Bevel", NULL};
 
 static const NodeInfo infos[NODE_KIND_COUNT] = {
@@ -20,7 +21,7 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_ASSEMBLE] = {"Assemble", VALUE_OBJECT, 4, {VALUE_PART, VALUE_PART, VALUE_PART, VALUE_PART}},
     [NODE_ROTATE] = {"Rotate", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Degrees", 45, -360, 360}}},
     [NODE_MATERIAL] = {"Material", VALUE_OBJECT, 1, {VALUE_OBJECT},
-        {{"Material", 2, 0, 3, materials}, {"Surface", 0, 0, 4, surfaces}, {"Size", 4, 1, 32}}},
+        {{"Material", 2, 0, 8, materials}, {"Surface", 0, 0, 4, surfaces}, {"Size", 4, 1, 32}}},
     [NODE_SHADE] = {"Shade", VALUE_SHADED, 1, {VALUE_OBJECT}, {{"Canvas", 32, 8, 256}}},
     [NODE_PALETTE] = {"Palette", VALUE_PALETTE, 0, {0}, {{"Choice", 0, 0, 1, palettes}}},
     [NODE_COLOR] = {"Color", VALUE_IMAGE, 2, {VALUE_SHADED, VALUE_PALETTE}},

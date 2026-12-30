@@ -108,6 +108,24 @@ static void check_many_layers(void)
     value_free(NODE_SHADE, &shaded);
 }
 
+// Every material must get brighter from shade to shade, or the shading looks wrong.
+static void check_shades(void)
+{
+    const Palette *const palettes[] = {&PALETTE_CLASSIC, &PALETTE_FIRE};
+    bool brighter = true;
+    for (int i = 0; i < 2 * MATERIAL_COUNT; i++) {
+        const Color *shades = palettes[i % 2]->colors[i / 2];
+        int last = 0;
+        for (int j = 0; j < PALETTE_SHADES; j++) {
+            const int brightness = 2 * shades[j].r + 5 * shades[j].g + shades[j].b;
+            brighter = brighter && brightness > last && shades[j].a == 255;
+            last = brightness;
+        }
+    }
+    check(brighter, "every material has four shades that get brighter");
+    check(node_info(NODE_MATERIAL)->settings[0].max == MATERIAL_COUNT, "every material can be chosen");
+}
+
 // Assembles four copies of an object, then four copies of the result, and so on.
 static void check_nested(void)
 {
@@ -138,10 +156,11 @@ static void check_materials(void)
 {
     Part parts[2] = {blade_part((Blade){20, 5, 4, 0}), guard_part((Guard){11, 2})};
     const Value object = {.object = {parts, 2}};
-    const Material materials[] = {MATERIAL_STEEL, MATERIAL_GOLD, MATERIAL_LEATHER};
+    const Material materials[] = {MATERIAL_STEEL, MATERIAL_GOLD, MATERIAL_LEATHER, MATERIAL_WOOD,
+        MATERIAL_STONE, MATERIAL_GLASS, MATERIAL_CLOTH, MATERIAL_LEAF};
     const SurfaceKind surfaces[] = {SURFACE_FLAT, SURFACE_RIDGE, SURFACE_ROUND, SURFACE_BEVEL};
-    for (int choice = 0; choice < 4 * 5; choice++) {
-        const int material = choice % 4, surface = choice / 4;
+    for (int choice = 0; choice < 9 * 5; choice++) {
+        const int material = choice % 9, surface = choice / 9;
         Value changed = {0};
         bool same = node_run(&(Node){NODE_MATERIAL, .settings = {material, surface, 6}},
             (const Value *[NODE_MAX_INPUTS]){&object}, &changed);
@@ -235,6 +254,7 @@ int main(void)
     check_many_layers();
     check_materials();
     check_nested();
+    check_shades();
     check_basic_shape(NODE_RECTANGLE);
     check_basic_shape(NODE_ELLIPSE);
     check_picture(&turned, 0, &PALETTE_CLASSIC, OUTPUT_DIR "/nodes_classic.png");
