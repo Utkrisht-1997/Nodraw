@@ -90,6 +90,15 @@ int main(void)
         "a choice can be a name or its number");
     check(graph_read(&graph, "", 0, &error) && graph.count == 0, "an empty text gives an empty graph");
 
+    const char *colors = "a = Blade\nb = Color a color 255\nc = Shade b\nd = Palette\n"
+                         "e = Color c d\nf = Color b d\ng = Colorize c d";
+    check(graph_read(&graph, colors, 0, &error) && graph.nodes[1].kind == NODE_OWN_COLOR
+            && graph.nodes[1].settings[0] == 255 && graph.nodes[4].kind == NODE_COLOR
+            && graph.nodes[5].kind == NODE_COLOR && graph.nodes[6].kind == NODE_COLOR,
+        "older files can still call Colorize Color");
+    check_error("a = Blade\nb = Shade a\nc = Color b", 3, "Colorize needs 2 nodes, not 1");
+    check_error("a = Blade\nb = Color a a", 2, "\"a\" is one node too many for Color");
+
     check_error("a = Blade\n= Guard", 2, "a line must start with a name");
     check_error("\nblade Blade", 2, "there must be a = after \"blade\"");
     check_error("blade =\n", 1, "after the = there must be a kind of node, such as Blade");
