@@ -176,9 +176,8 @@ Several boxes become one. It can be used again and again, and each use can be di
   box that was made from the same original.
 - The checkbox says how many boxes use the original, so that nobody changes them by accident.
 - A new one from the menu starts like the original.
-
-Still open: what happens to a box with its own changes when the original changes later.
-Proposal: its own values stay, and it gets everything else that is new.
+- If the original changes, a box with its own changes keeps them, and gets everything else
+  that is new.
 
 ## Order of work
 

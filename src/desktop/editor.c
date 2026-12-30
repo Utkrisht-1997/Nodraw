@@ -633,14 +633,41 @@ static bool begin_menu(const char *name)
     return true;
 }
 
-// Renames or deletes the selected node with a key or the menu of a right click.
-// Returns true if it is gone.
+// Returns true if a node is gone.
+static bool delete_chosen(Editor *editor, Graph *graph)
+{
+    const int before = graph->count;
+    editor->reason[0] = '\0';
+    editor->message = "";
+    // From the last one, because every later node gets a new number.
+    for (int i = before - 1; i >= 0; i--) {
+        if (editor->chosen[i] && graph->nodes[i].kind == NODE_OUTPUT) {
+            editor->message = "Output can't be deleted, because it shows the picture.";
+        } else if (editor->chosen[i]) {
+            graph_remove(graph, i);
+            SDL_memmove(&editor->places[i], &editor->places[i + 1], (size_t)(graph->count - i) * sizeof(Point));
+        }
+    }
+    if (graph->count == before) {
+        return false;
+    }
+    editor->front = NO_NODE;
+    select_only(editor, NO_NODE);
+    editor->fitted = false;
+    return true;
+}
+
+// Renames or deletes the selected nodes with a key or the menu of a right click.
+// Returns true if one is gone.
 static bool change_node(Editor *editor, Graph *graph, Point mouse)
 {
     const bool busy = editor->source != NO_NODE || editor->dragged != NO_NODE || editor->framing;
     if (ImGui_IsWindowHovered(0) && ImGui_IsMouseClicked(ImGuiMouseButton_Right) && !busy) {
-        select_only(editor, find_node(editor, graph, mouse));
-        if (editor->selected != NO_NODE) {
+        const int node = find_node(editor, graph, mouse);
+        if (node == NO_NODE || !editor->chosen[node]) {
+            select_only(editor, node);
+        }
+        if (node != NO_NODE) {
             ImGui_OpenPopup("Node", 0);
         }
     }
@@ -653,7 +680,7 @@ static bool change_node(Editor *editor, Graph *graph, Point mouse)
         start_rename(editor, graph, editor->selected);
     }
     if (begin_menu("Node")) {
-        if (ImGui_MenuItemEx("Rename", "F2", false, true)) {
+        if (ImGui_MenuItemEx("Rename", "F2", false, editor->selected != NO_NODE)) {
             start_rename(editor, graph, editor->selected);
         }
         chosen = ImGui_MenuItemEx("Delete", "Del", false, true) || pressed;
@@ -662,22 +689,7 @@ static bool change_node(Editor *editor, Graph *graph, Point mouse)
         }
         ImGui_EndPopup();
     }
-    const int index = editor->selected;
-    if (!chosen || index == NO_NODE) {
-        return false;
-    }
-    editor->reason[0] = '\0';
-    if (graph->nodes[index].kind == NODE_OUTPUT) {
-        editor->message = "Output can't be deleted, because it shows the picture.";
-        return false;
-    }
-    editor->message = "";
-    graph_remove(graph, index);
-    SDL_memmove(&editor->places[index], &editor->places[index + 1], (size_t)(graph->count - index) * sizeof(Point));
-    editor->front = NO_NODE;
-    select_only(editor, NO_NODE);
-    editor->fitted = false;
-    return true;
+    return chosen && delete_chosen(editor, graph);
 }
 
 // Each group holds the kinds after the group before it, up to its last one.

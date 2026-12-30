@@ -18,9 +18,9 @@ typedef struct {
     Point grip;
     // The last dragged node is drawn above the others.
     int front;
-    // The only selected node, which can be renamed or deleted. NO_NODE if there are several or none.
+    // The only selected node, which can be renamed. NO_NODE if there are several or none.
     int selected;
-    // All selected nodes. They have a white border and move together.
+    // All selected nodes. They have a white border, and are moved and deleted together.
     bool chosen[GRAPH_MAX_NODES];
     // While a frame is drawn around nodes, and where it began.
     bool framing;
