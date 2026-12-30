@@ -124,11 +124,15 @@ bool graph_move_input(Graph *graph, int index, int from, int to)
         return false;
     }
     int *inputs = graph->nodes[index].inputs;
+    bool *hidden = graph->nodes[index].hidden_inputs;
+    const bool moved_hidden = hidden[from];
     const int moved = inputs[from], step = from < to ? 1 : -1;
     for (int i = from; i != to; i += step) {
         inputs[i] = inputs[i + step];
+        hidden[i] = hidden[i + step];
     }
     inputs[to] = moved;
+    hidden[to] = moved_hidden;
     return true;
 }
 
