@@ -33,6 +33,15 @@ static double distance_to_edge(const Shape *shape, Point point)
     return nearest;
 }
 
+// Straight lines from point to point, so that a flat part stays flat. Along goes from 0 to 1.
+static double curve_height(const double heights[SURFACE_POINTS], double along)
+{
+    const double place = along * (SURFACE_POINTS - 1);
+    // The last point has no line after it.
+    const int i = (int)fmin(place, SURFACE_POINTS - 2);
+    return heights[i] + (heights[i + 1] - heights[i]) * (place - i);
+}
+
 double surface_height(Surface surface, const Shape *shape, Point point)
 {
     if (!shape_contains(shape, point)) {
@@ -46,6 +55,8 @@ double surface_height(Surface surface, const Shape *shape, Point point)
     case SURFACE_RIDGE: return depth;
     case SURFACE_ROUND: return sqrt(limited * (2 * surface.size - limited));
     case SURFACE_BEVEL: return limited;
+    case SURFACE_OWN:
+        return surface.size > 0 ? surface.size * curve_height(surface.heights, limited / surface.size) : 0;
     }
     return 0;
 }

@@ -11,6 +11,8 @@ static const Surface FLAT = {SURFACE_FLAT, 0};
 static const Surface RIDGE = {SURFACE_RIDGE, 0};
 static const Surface ROUND = {SURFACE_ROUND, 5};
 static const Surface BEVEL = {SURFACE_BEVEL, 2};
+// Up to a rim, and down again in the middle.
+static const Surface OWN = {SURFACE_OWN, 3, {0, 1, 1, 0.5}};
 static int failures = 0;
 
 static void check(double actual, double expected, const char *description)
@@ -47,6 +49,11 @@ int main(void)
     check(surface_height(ROUND, &box, (Point){1, 10}), 3, "a round surface 1 from the edge");
     check(surface_height(ROUND, &box, (Point){5, 10}), 5, "the top of a round surface");
     check(surface_height(RIDGE, &box, (Point){12, 10}), 0, "a point outside");
+    check(surface_height(OWN, &box, (Point){0.5, 10}), 1.5, "halfway to the second point of a curve");
+    check(surface_height(OWN, &box, (Point){1.5, 10}), 3, "between two points of the same height");
+    check(surface_height(OWN, &box, (Point){2.5, 10}), 2.25, "halfway to the last point");
+    check(surface_height(OWN, &box, (Point){5, 10}), 1.5, "everything after the last point");
+    check(surface_height((Surface){SURFACE_OWN, 0, {1, 1, 1, 1}}, &box, (Point){5, 10}), 0, "a curve without a size");
 
     const Shape turned = shape_rotate(box, (Point){0, 0}, 30);
     const Point same_spot = point_rotate((Point){3, 10}, (Point){0, 0}, 30);
@@ -68,9 +75,9 @@ int main(void)
     if (!image_create(&image, 100 * 8, 32 * 8)) {
         return 1;
     }
-    const Surface kinds[] = {FLAT, RIDGE, ROUND, BEVEL};
-    for (int i = 0; i < 4; i++) {
-        const Shape placed = shape_move(box, 4 + 16 * i, 6);
+    const Surface kinds[] = {FLAT, RIDGE, ROUND, BEVEL, OWN};
+    for (int i = 0; i < 5; i++) {
+        const Shape placed = shape_move(box, 4 + 13 * i, 6);
         draw_heights(&image, &placed, kinds[i], 5);
     }
 
