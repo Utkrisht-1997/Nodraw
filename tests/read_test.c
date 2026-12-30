@@ -223,6 +223,43 @@ static void check_attached_order(void)
     check(jumps == 0, "attached objects stay in their place in every order");
 }
 
+// Counts the pixels that differ in one half of two pictures.
+static int count_changes(const Image *a, const Image *b, bool right_half)
+{
+    int changes = 0;
+    for (int i = 0; i < 32 * 32; i++) {
+        changes += (i % 32 >= 16) == right_half && memcmp(&a->pixels[i], &b->pixels[i], sizeof(Color)) != 0;
+    }
+    return changes;
+}
+
+// Two balls next to each other: without Shade, one lit from the right, both, and both by a
+// second Shade node behind the first.
+static void check_one_light(void)
+{
+    const char *const graphs[] = {"both = Combine l r", "lit = Shade r light From_right\nboth = Combine l lit",
+        "sum = Combine l r\nboth = Shade sum light From_right",
+        "lit = Shade r light From_bottom\nsum = Combine l lit\nboth = Shade sum light From_right"};
+    Image images[4] = {0};
+    bool ran = true;
+    for (int i = 0; i < 4; i++) {
+        char text[256];
+        snprintf(text, sizeof(text), "a = Ellipse width 9 height 9\nl = Move a right -8\nr = Move a right 8\n%s\n"
+            "o = Output both", graphs[i]);
+        Graph graph;
+        ReadError error;
+        ran = ran && graph_read(&graph, text, 0, &error) && graph_run(&graph, graph.count - 1, &images[i]);
+    }
+    check(ran && count_changes(&images[0], &images[1], false) == 0 && count_changes(&images[0], &images[1], true) > 0
+            && count_changes(&images[1], &images[2], true) == 0 && count_changes(&images[1], &images[2], false) > 0,
+        "Shade before Combine changes the light of one layer");
+    check(ran && memcmp(images[2].pixels, images[3].pixels, 32 * 32 * sizeof(Color)) == 0,
+        "the last Shade node counts");
+    for (int i = 0; i < 4; i++) {
+        image_free(&images[i]);
+    }
+}
+
 int main(void)
 {
     check_sword();
@@ -246,7 +283,7 @@ int main(void)
             && graph.nodes[1].settings[0] == 255 && graph.nodes[4].kind == NODE_COLOR
             && graph.nodes[5].kind == NODE_COLOR && graph.nodes[6].kind == NODE_COLOR,
         "older files can still call Colorize Color");
-    check_error("a = Blade\nb = Shade a\nc = Color b", 3, "Colorize needs 2 nodes, not 1");
+    check_error("a = Blade\nb = Shade a\nc = Colorize b", 3, "Colorize needs 2 nodes, not 1");
     check_error("a = Blade\nb = Color a a", 2, "\"a\" is one node too many for Color");
 
     check_error("a = Blade\n= Guard", 2, "a line must start with a name");
@@ -295,5 +332,6 @@ int main(void)
     check_attached();
     check_meeting();
     check_attached_order();
+    check_one_light();
     return failures == 0 ? 0 : 1;
 }

@@ -475,18 +475,16 @@ bool object_shade(const Object *object, int canvas, ShadedImage *shaded)
     return created;
 }
 
+// The pixels are made later, so that Combine can still put the parts together.
 static bool run_shade(const double *settings, const Value *const *inputs, Value *output)
 {
-    Object lit;
-    if (!object_create(&lit, inputs[0]->object.layers, inputs[0]->object.count)) {
+    if (!object_create(&output->object, inputs[0]->object.layers, inputs[0]->object.count)) {
         return false;
     }
-    for (int i = 0; i < lit.count; i++) {
-        lit.layers[i].light = (int)settings[0];
+    for (int i = 0; i < output->object.count; i++) {
+        output->object.layers[i].light = (int)settings[0];
     }
-    const bool shaded = object_shade(&lit, (int)settings[SHADE_CANVAS], &output->shaded);
-    object_free(&lit);
-    return shaded;
+    return true;
 }
 
 static bool run_palette(const double *settings, const Value *const *inputs, Value *output)
@@ -562,8 +560,6 @@ void value_free(NodeKind kind, Value *value)
 {
     if (node_info(kind)->output == VALUE_OBJECT || node_info(kind)->output == VALUE_PART) {
         object_free(&value->object);
-    } else if (node_info(kind)->output == VALUE_SHADED) {
-        shaded_free(&value->shaded);
     } else if (node_info(kind)->output == VALUE_IMAGE) {
         image_free(&value->image);
     }
