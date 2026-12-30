@@ -330,6 +330,54 @@ static void check_nested_groups(void)
 }
 
 // The same star is combined twice, and one of the two is hidden.
+static int add_square(Graph *graph, double size)
+{
+    const int square = graph_add(graph, NODE_RECTANGLE);
+    graph_set(graph, square, 0, size);
+    graph_set(graph, square, 1, size);
+    return square;
+}
+
+static void check_pixels(Graph *graph, int source, int output, int expected, const char *description)
+{
+    Image image = picture_of(graph, source, output);
+    printf("%d pixels: ", count_pixels(&image));
+    check(count_pixels(&image) == expected, description);
+    image_free(&image);
+}
+
+static void check_cut(void)
+{
+    Graph graph = {0};
+    const int block = add_square(&graph, 20), hole = add_square(&graph, 8), core = add_square(&graph, 4);
+    const int move = graph_add(&graph, NODE_MOVE), scale = graph_add(&graph, NODE_SCALE);
+    const int cut = graph_add(&graph, NODE_CUT), ring = graph_add(&graph, NODE_CUT);
+    const int combine = graph_add(&graph, NODE_COMBINE), output = graph_add(&graph, NODE_OUTPUT);
+    graph_connect(&graph, block, cut, 0);
+    check_pixels(&graph, cut, output, 400, "without a cutter, everything stays");
+    graph_connect(&graph, hole, cut, 1);
+    check_pixels(&graph, cut, output, 400 - 64, "a hole in the middle");
+    graph.nodes[hole].hidden = true;
+    check_pixels(&graph, cut, output, 400, "a hidden cutter doesn't cut");
+    graph.nodes[hole].hidden = false;
+
+    graph_set(&graph, scale, 0, 50);
+    graph_connect(&graph, cut, scale, 0);
+    check_pixels(&graph, scale, output, 100 - 16, "the hole changes its size with the object");
+    graph_connect(&graph, block, combine, 0);
+    graph_connect(&graph, cut, combine, 1);
+    check_pixels(&graph, combine, output, 400, "what is behind the hole can be seen");
+
+    graph_set(&graph, move, 0, 10);
+    graph_connect(&graph, hole, move, 0);
+    graph_connect(&graph, move, cut, 1);
+    check_pixels(&graph, cut, output, 400 - 32, "a bite out of the right side");
+    graph_connect(&graph, hole, ring, 0);
+    graph_connect(&graph, core, ring, 1);
+    graph_connect(&graph, ring, cut, 1);
+    check_pixels(&graph, cut, output, 400 - 64 + 16, "something with a hole can cut too");
+}
+
 static void check_combine_eyes(void)
 {
     Graph graph = {0};
@@ -478,6 +526,7 @@ int main(void)
     check_hidden_parts();
     check_combine();
     check_nested_groups();
+    check_cut();
     check_combine_eyes();
     check_layer_node();
     check_layers();

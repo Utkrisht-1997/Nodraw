@@ -117,7 +117,8 @@ static bool join_inputs(const Value *const *inputs, Object *object, Object secti
     if (count == 0 || count > MAX_LAYERS) {
         return count == 0;
     }
-    Part *layers = malloc((size_t)count * sizeof(Part));
+    // Cut adds one more.
+    Part *layers = malloc(((size_t)count + 1) * sizeof(Part));
     if (layers == NULL) {
         return false;
     }
@@ -127,6 +128,16 @@ static bool join_inputs(const Value *const *inputs, Object *object, Object secti
             sections[i] = (Object){layers, inputs[i]->object.count};
             memcpy(layers, inputs[i]->object.layers, (size_t)sections[i].count * sizeof(Part));
             layers += sections[i].count;
+        }
+    }
+    // Every object keeps its own groups, so that it looks the same as before.
+    int next = 0;
+    for (int i = 0; i < NODE_MAX_INPUTS; i++) {
+        const int first = next;
+        for (int j = 0; j < sections[i].count; j++) {
+            sections[i].layers[j].group += first;
+            // Attached layers have the group of another one, so the last layer may not have the last group.
+            next = sections[i].layers[j].group >= next ? sections[i].layers[j].group + 1 : next;
         }
     }
     return true;
@@ -225,19 +236,27 @@ static bool run_combine(const Node *node, const Value *const *inputs, Value *out
     if (!join_inputs(inputs, &output->object, sections)) {
         return false;
     }
-    // Every object keeps its own groups, so that it looks the same as before.
-    int next = 0;
-    for (int i = 0; i < NODE_MAX_INPUTS; i++) {
-        const int first = next;
-        for (int j = 0; j < sections[i].count; j++) {
-            sections[i].layers[j].group += first;
-            // Attached layers have the group of another one, so the last layer may not have the last group.
-            next = sections[i].layers[j].group >= next ? sections[i].layers[j].group + 1 : next;
-        }
-    }
     bool done[NODE_MAX_INPUTS] = {false};
     for (int i = 0; i < NODE_MAX_INPUTS; i++) {
         attach(node, sections, i, done);
+    }
+    return true;
+}
+
+static bool run_cut(const double *settings, const Value *const *inputs, Value *output)
+{
+    (void)settings;
+    Object sections[NODE_MAX_INPUTS] = {0};
+    Object *object = &output->object;
+    if (!join_inputs(inputs, object, sections)) {
+        return false;
+    }
+    if (sections[0].count == 0) {
+        // There is nothing to cut, and the cutter must not appear instead.
+        object->count = 0;
+    } else if (sections[1].count > 0) {
+        object->layers[object->count] = (Part){.around = object->count, .cutters = sections[1].count};
+        object->count++;
     }
     return true;
 }
@@ -476,12 +495,27 @@ static bool place_groups(Object *object, Point center)
     return true;
 }
 
-// Shades the layers from back to front. Those with a line around them get a picture of their
-// own first, or the line would also go around what is behind them.
+static bool shade_layers(const Part *layers, int count, ShadedImage *shaded);
+
+// Empties every pixel that these layers would fill.
+static bool cut_out(const Part *layers, int count, ShadedImage *shaded)
+{
+    ShadedImage hole;
+    const bool made = shaded_create(&hole, shaded->width, shaded->height) && shade_layers(layers, count, &hole)
+        && shaded_clean(&hole);
+    for (int i = 0; made && i < shaded->width * shaded->height; i++) {
+        shaded->pixels[i] = hole.pixels[i].filled ? (ShadedPixel){0} : shaded->pixels[i];
+    }
+    shaded_free(&hole);
+    return made;
+}
+
+// Shades the layers from back to front. Those with a line or a hole get a picture of their
+// own first, or it would also change what is behind them.
 static bool shade_layers(const Part *layers, int count, ShadedImage *shaded)
 {
     for (int i = 0; i < count; i++) {
-        // Several lines can start with the same layer. The last one goes around the others.
+        // Several lines and holes can start with the same layer. The last one changes the others.
         int end = i;
         for (int j = i + 1; j < count; j++) {
             end = j - layers[j].around == i ? j : end;
@@ -490,10 +524,12 @@ static bool shade_layers(const Part *layers, int count, ShadedImage *shaded)
             part_shade(shaded, &layers[i], lights[layers[i].light]);
             continue;
         }
+        const int cutters = layers[end].cutters;
         ShadedImage inside;
         const bool made = shaded_create(&inside, shaded->width, shaded->height)
-            && shade_layers(&layers[i], end - i, &inside) && shaded_clean(&inside)
-            && shaded_outline(&inside, layers[end].line);
+            && shade_layers(&layers[i], end - i - cutters, &inside)
+            && (cutters > 0 ? cut_out(&layers[end - cutters], cutters, &inside)
+                            : shaded_clean(&inside) && shaded_outline(&inside, layers[end].line));
         for (int j = 0; made && j < shaded->width * shaded->height; j++) {
             shaded->pixels[j] = inside.pixels[j].filled ? inside.pixels[j] : shaded->pixels[j];
         }
@@ -616,6 +652,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_HANDLE] = run_handle,
     [NODE_POMMEL] = run_pommel,
     [NODE_ASSEMBLE] = run_assemble,
+    [NODE_CUT] = run_cut,
     [NODE_LAYER] = run_layer,
     [NODE_MOVE] = run_move,
     [NODE_ROTATE] = run_rotate,
