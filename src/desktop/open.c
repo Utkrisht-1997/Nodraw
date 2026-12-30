@@ -2,17 +2,22 @@
 #include "open.h"
 
 #include "read.h"
+#include "write.h"
+
+#include <stdlib.h>
 
 // Far more than 256 nodes need. It stops us from loading a film by mistake.
 #define MAX_FILE_SIZE 1000000
 
-// This can run on another thread, so it only passes the answer on.
+static const SDL_DialogFileFilter filters[] = {{"Text files", "txt"}, {"All files", "*"}};
+
+// This can run on another thread, so it only passes the answer on. Data is NULL when opening.
 static void SDLCALL send_answer(void *data, const char *const *paths, int filter)
 {
-    (void)data;
     (void)filter;
     if (paths != NULL && paths[0] != NULL) {
         SDL_Event event = {.type = SDL_EVENT_USER};
+        event.user.code = data != NULL;
         event.user.data1 = SDL_strdup(paths[0]);
         SDL_PushEvent(&event);
     }
@@ -20,8 +25,12 @@ static void SDLCALL send_answer(void *data, const char *const *paths, int filter
 
 void open_ask(SDL_Window *window)
 {
-    static const SDL_DialogFileFilter filters[] = {{"Text files", "txt"}, {"All files", "*"}};
     SDL_ShowOpenFileDialog(send_answer, NULL, window, filters, SDL_arraysize(filters), NULL, false);
+}
+
+void save_ask(SDL_Window *window)
+{
+    SDL_ShowSaveFileDialog(send_answer, window, window, filters, SDL_arraysize(filters), "picture.txt");
 }
 
 const char *open_file_name(const char *path)
@@ -33,6 +42,31 @@ const char *open_file_name(const char *path)
         }
     }
     return name;
+}
+
+char *save_graph(const char *path, const Graph *graph)
+{
+    const char *reason;
+    char *text = graph_write(graph, &reason), *full = NULL, *unfinished = NULL;
+    const bool has_ending = SDL_strchr(open_file_name(path), '.') != NULL;
+    SDL_asprintf(&full, "%s%s", path, has_ending ? "" : ".txt");
+    SDL_asprintf(&unfinished, "%s.unfinished", path);
+    bool saved = false;
+    if (text == NULL) {
+        SDL_SetError("%s", reason);
+    } else if (!has_ending && SDL_GetPathInfo(full, NULL)) {
+        // The system only asked about the name without .txt.
+        SDL_SetError("There is already a file called %s. Choose that one to replace it.", open_file_name(full));
+    } else {
+        // If the disk is full, the old file is still there.
+        saved = SDL_SaveFile(unfinished, text, SDL_strlen(text)) && SDL_RenamePath(unfinished, full);
+    }
+    free(text);
+    SDL_free(unfinished);
+    if (!saved) {
+        SDL_free(full);
+    }
+    return saved ? full : NULL;
 }
 
 bool open_graph(const char *path, Graph *graph)

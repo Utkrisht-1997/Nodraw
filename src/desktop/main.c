@@ -6,10 +6,12 @@
 #include "read.h"
 #include "run.h"
 #include "view.h"
+#include "write.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <dcimgui.h>
+#include <stdlib.h>
 
 #define START_BRIGHTNESS 92
 
@@ -41,7 +43,7 @@ typedef enum {
     SHOW_SEPARATE,
 } Shown;
 
-// Reset goes back to the start graph: the first sword, or the last opened file.
+// Reset goes back to the start graph: the first sword, or the last opened or saved file.
 typedef struct {
     SDL_Window *window;
     SDL_Renderer *renderer;
@@ -132,6 +134,25 @@ static bool make_first_sword(App *app)
     return reset(app);
 }
 
+static void show_file_name(App *app, const char *path)
+{
+    char title[256];
+    SDL_snprintf(title, sizeof(title), "%s - Nodraw " NODRAW_VERSION, open_file_name(path));
+    SDL_SetWindowTitle(app->window, title);
+}
+
+static void save_file(App *app, const char *path)
+{
+    char *saved = save_graph(path, &app->graph);
+    if (saved == NULL) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Nothing was saved", SDL_GetError(), app->window);
+        return;
+    }
+    app->start = app->graph;
+    show_file_name(app, saved);
+    SDL_free(saved);
+}
+
 // If something is wrong with the file, the current sword stays.
 static void open_file(App *app, const char *path)
 {
@@ -143,9 +164,7 @@ static void open_file(App *app, const char *path)
     }
     app->start = app->graph;
     editor_arrange(&app->editor, &app->graph);
-    char title[256];
-    SDL_snprintf(title, sizeof(title), "%s - Nodraw " NODRAW_VERSION, open_file_name(path));
-    SDL_SetWindowTitle(app->window, title);
+    show_file_name(app, path);
 }
 
 static void handle_event(App *app, const SDL_Event *event)
@@ -154,9 +173,26 @@ static void handle_event(App *app, const SDL_Event *event)
     if (event->type == SDL_EVENT_DROP_FILE) {
         open_file(app, event->drop.data);
     } else if (event->type == SDL_EVENT_USER && event->user.data1 != NULL) {
-        open_file(app, event->user.data1);
+        if (event->user.code == 1) {
+            save_file(app, event->user.data1);
+        } else {
+            open_file(app, event->user.data1);
+        }
         SDL_free(event->user.data1);
     }
+}
+
+// Doesn't let the user choose a name for nothing.
+static void ask_to_save(App *app)
+{
+    const char *reason;
+    char *text = graph_write(&app->graph, &reason);
+    if (text == NULL) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "This can't be saved", reason, app->window);
+    } else {
+        save_ask(app->window);
+    }
+    free(text);
 }
 
 // The checkerboard shows which parts of the picture are transparent.
@@ -199,7 +235,7 @@ static void show_layers(const App *app)
 {
     const float scale = ImGui_GetIO()->DisplayFramebufferScale.x, text = ImGui_GetTextLineHeightWithSpacing();
     // Leaves room for the buttons, and scrolls if there are many layers.
-    const float height = ImGui_GetContentRegionAvail().y - 3 * ImGui_GetFrameHeightWithSpacing();
+    const float height = ImGui_GetContentRegionAvail().y - 4 * ImGui_GetFrameHeightWithSpacing();
     ImGui_BeginChild("Layers", (ImVec2){0, height}, 0, 0);
     const float width = ImGui_GetContentRegionAvail().x, gap = ImGui_GetFontSize() / 2;
     const float size = (float)app->picture->w / scale;
@@ -251,6 +287,9 @@ static void show_panel(App *app, float width)
         open_ask(app->window);
     }
     ImGui_SameLine();
+    if (ImGui_Button("Save...")) {
+        ask_to_save(app);
+    }
     if (ImGui_Button("Reset everything")) {
         reset(app);
     }
