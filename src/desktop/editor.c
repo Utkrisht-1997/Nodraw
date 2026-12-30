@@ -75,12 +75,13 @@ static void show_lines(ImDrawList *list, const Editor *editor, const Graph *grap
     }
 }
 
-static void show_box(ImDrawList *list, NodeKind kind, ImVec2 corner, float u, ImU32 border)
+static void show_box(ImDrawList *list, const Node *node, ImVec2 corner, float u, ImU32 border)
 {
+    const NodeKind kind = node->kind;
     const NodeInfo *info = node_info(kind);
     const float x = corner.x, y = corner.y, round = 6 * u, text_top = 6 * u;
     const float right = SDL_roundf(x + BOX_WIDTH * u), title_bottom = SDL_roundf(y + TITLE_HEIGHT * u);
-    const float bottom = SDL_roundf(y + (float)box_height(kind) * u);
+    const float bottom = SDL_roundf(y + (float)box_height(node) * u);
 
     ImDrawList_AddRectFilledEx(list, corner, (ImVec2){right, bottom}, RGB(41, 41, 51), round, 0);
     ImDrawList_AddRectFilledEx(list, corner, (ImVec2){right, title_bottom}, RGB(58, 74, 110), round,
@@ -91,7 +92,7 @@ static void show_box(ImDrawList *list, NodeKind kind, ImVec2 corner, float u, Im
         show_dot(list, output_dot(corner, u), u, info->output);
     }
 
-    for (int i = 0; i < info->input_count; i++) {
+    for (int i = 0; i < dot_count(node); i++) {
         const float top = title_bottom + (i * ROW_HEIGHT + 5) * u;
         ImDrawList_AddText(list, (ImVec2){x + 12 * u, top + 4 * u}, RGB(200, 200, 210), input_name(kind, i));
         show_dot(list, input_dot(corner, i, u), u, info->inputs[i]);
@@ -148,7 +149,7 @@ static bool show_box_settings(Graph *graph, int index, ImVec2 corner, float u, b
     }
     bool changed = show_eye(graph, index, corner, u);
     for (int i = 0; i < setting_count(kind); i++) {
-        const int row = node_info(kind)->input_count + i;
+        const int row = dot_count(&graph->nodes[index]) + i;
         ImGui_SetCursorScreenPos((ImVec2){corner.x + 9 * u, corner.y + (TITLE_HEIGHT + 7 + row * ROW_HEIGHT) * u});
         ImGui_SetNextItemWidth((BOX_WIDTH - 18) * u);
         changed = show_setting(graph, index, i) || changed;
@@ -163,7 +164,7 @@ static bool is_inside(const Editor *editor, const Graph *graph, int index, Point
 {
     const Point corner = editor->places[index];
     return mouse.x >= corner.x && mouse.x < corner.x + BOX_WIDTH && mouse.y >= corner.y
-        && mouse.y < corner.y + box_height(graph->nodes[index].kind);
+        && mouse.y < corner.y + box_height(&graph->nodes[index]);
 }
 
 // Where boxes overlap, this finds the one that is drawn on top.
@@ -202,7 +203,7 @@ static int find_dot(const Editor *editor, const Graph *graph, Point mouse, int *
             continue;
         }
         const ImVec2 corner = {(float)editor->places[i].x, (float)editor->places[i].y};
-        const int count = input == NULL ? 1 : node_info(graph->nodes[i].kind)->input_count;
+        const int count = input == NULL ? 1 : dot_count(&graph->nodes[i]);
         for (int j = 0; j < count; j++) {
             const ImVec2 dot = input == NULL ? output_dot(corner, 1) : input_dot(corner, j, 1);
             const double x = mouse.x - dot.x, y = mouse.y - dot.y;
@@ -273,7 +274,7 @@ static void show_fitting_inputs(ImDrawList *list, const Editor *editor, const Gr
 {
     char reason[160];
     for (int i = 0; i < graph->count; i++) {
-        for (int j = 0; j < node_info(graph->nodes[i].kind)->input_count; j++) {
+        for (int j = 0; j < dot_count(&graph->nodes[i]); j++) {
             if (graph_can_connect(graph, editor->source, i, j, reason, sizeof(reason))) {
                 show_ring(list, input_dot(box_corner(editor, i, u), j, u), u, RGB(255, 255, 255));
             }
@@ -332,7 +333,7 @@ static void fit_camera(Editor *editor, const Graph *graph, float width, float he
     Point low = {0, 0}, high = {1, 1};
     for (int i = 0; i < graph->count; i++) {
         const Point corner = editor->places[i];
-        const double bottom = corner.y + box_height(graph->nodes[i].kind);
+        const double bottom = corner.y + box_height(&graph->nodes[i]);
         low.x = i == 0 ? corner.x : SDL_min(low.x, corner.x);
         low.y = i == 0 ? corner.y : SDL_min(low.y, corner.y);
         high.x = i == 0 ? corner.x + BOX_WIDTH : SDL_max(high.x, corner.x + BOX_WIDTH);
@@ -522,7 +523,7 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
         const int index = i < graph->count ? i : editor->front;
         if (index != NO_NODE && (i == graph->count || i != editor->front)) {
             const ImU32 normal_border = index == highlighted ? RGB(150, 170, 220) : RGB(72, 72, 86);
-            show_box(list, graph->nodes[index].kind, box_corner(editor, index, u), u,
+            show_box(list, &graph->nodes[index], box_corner(editor, index, u), u,
                 index == editor->selected ? RGB(255, 255, 255) : normal_border);
             // A slider keeps the mouse until it is let go, and an open list reaches out of its box.
             const bool usable = ImGui_IsAnyItemActive() || ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup)
