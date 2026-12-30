@@ -636,7 +636,8 @@ static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
         if (kind == NODE_ASSEMBLE || kind == NODE_SHADE) {
             ImGui_Separator();
         }
-        if (kind == NODE_PALETTE || kind == NODE_COLOR) {
+        // Colorize does what these did. They will be removed.
+        if (kind == NODE_OWN_COLOR || kind == NODE_PALETTE || kind == NODE_COLOR) {
             continue;
         }
         // There is always exactly one Output.

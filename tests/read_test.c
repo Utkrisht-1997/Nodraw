@@ -33,20 +33,18 @@ static const char *const sword =
     "sword    = Assemble blade guard handle pommel\n"
     "turned   = Rotate sword degrees 45\n"
     "shaded   = Shade turned\n"
-    "colors   = Palette\n"
-    "picture  = Color shaded colors\n"
-    "finished = Outline picture";
+    "colors   = Colorize shaded palette Classic\n"
+    "finished = Outline colors";
 
 static void check_sword(void)
 {
     Graph graph;
     ReadError error;
-    check(graph_read(&graph, sword, 0, &error) && graph.count == 10, "a whole sword can be read");
-    const Node *blade = &graph.nodes[0], *assemble = &graph.nodes[4], *color = &graph.nodes[8];
+    check(graph_read(&graph, sword, 0, &error) && graph.count == 9, "a whole sword can be read");
+    const Node *blade = &graph.nodes[0], *assemble = &graph.nodes[4];
     check(blade->settings[0] == 20 && blade->settings[2] == 6, "settings are read");
     check(blade->settings[3] == 0.1, "a setting that is left out keeps its start value");
     check(assemble->inputs[0] == 0 && assemble->inputs[3] == 3, "nodes are connected in the order they are written");
-    check(color->inputs[0] == 6 && color->inputs[1] == 7, "different inputs work too");
 
     Image image;
     check(graph_run(&graph, graph.count - 1, &image) && png_save(&image, OUTPUT_DIR "/from_text.png"),
@@ -269,24 +267,18 @@ int main(void)
 
     Graph graph;
     ReadError error;
-    check(graph_read(&graph, "# My sword\nblade = Blade\n\nedge = blade width 6 # Again\ncolors = PALETTE", 0, &error),
-        "a text can be read");
+    const char *text = "# My sword\nblade = Blade\n\nedge = blade width 6 # Again\ncolors = COLORIZE edge";
+    check(graph_read(&graph, text, 0, &error), "a text can be read");
     check(graph.count == 3, "every line with a name is one node");
-    check(graph.nodes[0].kind == NODE_BLADE && graph.nodes[2].kind == NODE_PALETTE, "the kinds are right");
+    check(graph.nodes[0].kind == NODE_BLADE && graph.nodes[2].kind == NODE_LAYER_PALETTE, "the kinds are right");
     check(graph.nodes[1].kind == NODE_BLADE, "capitals don't matter");
-    check(graph_read(&graph, "a = Palette choice fire\nb = Palette choice CLASSIC\nc = Palette choice 1", 0, &error)
-            && graph.nodes[0].settings[0] == 1 && graph.nodes[1].settings[0] == 0 && graph.nodes[2].settings[0] == 1,
+    check(graph_read(&graph, "x = Blade\na = Colorize x palette fire\nb = Colorize x palette CLASSIC\n"
+                              "c = Colorize x palette 1", 0, &error)
+            && graph.nodes[1].settings[0] == 1 && graph.nodes[2].settings[0] == 0 && graph.nodes[3].settings[0] == 1,
         "a choice can be a name or its number");
     check(graph_read(&graph, "", 0, &error) && graph.count == 0, "an empty text gives an empty graph");
 
-    const char *colors = "a = Blade\nb = Color a color 255\nc = Shade b\nd = Palette\n"
-                         "e = Color c d\nf = Color b d\ng = Old_colorize c d";
-    check(graph_read(&graph, colors, 0, &error) && graph.nodes[1].kind == NODE_OWN_COLOR
-            && graph.nodes[1].settings[0] == 255 && graph.nodes[4].kind == NODE_COLOR
-            && graph.nodes[5].kind == NODE_COLOR && graph.nodes[6].kind == NODE_COLOR,
-        "older files can still use Color with a palette");
-    check_error("a = Blade\nb = Shade a\nc = Old_colorize b", 3, "Old colorize needs 2 nodes, not 1");
-    check_error("a = Blade\nb = Color a a", 2, "\"a\" is one node too many for Color");
+    check_error("a = Blade\nb = Colorize a a", 2, "\"a\" is one node too many for Colorize");
 
     check_error("a = Blade\n= Guard", 2, "a line must start with a name");
     check_error("\nblade Blade", 2, "there must be a = after \"blade\"");
@@ -304,15 +296,18 @@ int main(void)
     check_error("a = Blade length 9 to", 1, "\"to\" needs a number after it");
     check_error("a = Blade size 5", 1, "Blade has no setting called \"size\"");
     check_error("a = Blade length width 5", 1, "\"length\" needs a number after it");
-    check_error("a = Palette choice frie", 1, "\"choice\" needs one of its choices after it, such as Classic");
-    check_error("a = Palette choice", 1, "\"choice\" needs one of its choices after it, such as Classic");
-    check_error("a = Palette choice 2", 1, "Choice of Palette must be from 0 to 1, not 2");
+    check_error("a = Blade\nb = Colorize a palette frie", 2,
+        "\"palette\" needs one of its choices after it, such as Classic");
+    check_error("a = Blade\nb = Colorize a palette", 2,
+        "\"palette\" needs one of its choices after it, such as Classic");
+    check_error("a = Blade\nb = Colorize a palette 3", 2, "Palette of Colorize must be from 0 to 2, not 3");
     check_error("a = Blade length fire", 1, "\"length\" needs a number after it");
     check_error("a = Rotate gaurd", 1, "there is no node called \"gaurd\" above this line");
     check_error("a = Rotate b\nb = Blade", 1, "there is no node called \"b\" above this line");
     check_error("a = Rotate a", 1, "there is no node called \"a\" above this line");
-    check_error("a = Palette\nb = Rotate a", 2, "Rotate needs an object here, but \"a\" is a palette");
-    check_error("degrees = Palette\nb = Rotate degrees", 2, "Rotate needs an object here, but \"degrees\" is a palette");
+    check_error("a = Blade\nb = Outline a\nc = Rotate b", 3, "Rotate needs an object here, but \"b\" is an image");
+    check_error("a = Blade\ndegrees = Outline a\nb = Rotate degrees", 3,
+        "Rotate needs an object here, but \"degrees\" is an image");
     check_error("blades = Blade\nb = Rotate blade", 2, "there is no node called \"blade\" above this line");
     check_error("a = Blade\nb = Guard a", 2, "\"a\" is one node too many for Guard");
     check_error("a = Blade\nb = Assemble a", 2, "Assemble needs 4 nodes, not 1");

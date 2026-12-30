@@ -1,10 +1,10 @@
 large  = Ellipse width 12 height 11
-snow   = Color large color 13426175
+snow   = Colorize large palette Custom color 13426175
 bottom = Move snow down 7
 medium = Ellipse width 9 height 8
-belly  = Color medium color 13426175
+belly  = Colorize medium palette Custom color 13426175
 small  = Ellipse width 7 height 6
-head   = Color small color 13426175
+head   = Colorize small palette Custom color 13426175
 flat   = Rectangle width 9 height 1
 brim   = Material flat material Leather
 tall   = Rectangle width 5 height 4

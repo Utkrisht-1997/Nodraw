@@ -57,7 +57,7 @@ int main(void)
     const char *sword =
         "blade = Blade\nguard = Guard\nhandle = Handle\npommel = Pommel\n"
         "sword = Assemble blade guard handle pommel\nturned = Rotate sword\nshaded = Shade turned\n"
-        "colors = Palette\nimage = Color shaded colors\nfinal = Outline image\n";
+        "gem = Ellipse\nimage = Combine shaded gem\nfinal = Outline image\n";
     Graph graph;
     ReadError error;
     Point places[GRAPH_MAX_NODES];
@@ -80,7 +80,7 @@ int main(void)
     check(rightwards, "every node is to the right of the nodes it needs");
     check(apart, "no boxes overlap");
     check(inside, "everything is inside the drawing");
-    check(places[7].x == places[6].x, "the palette is next to Color, not at the far left");
+    check(places[7].x == places[6].x, "the gem is next to Combine, not at the far left");
     check(places[4].y + box_height(&graph.nodes[4]) / 2 == places[5].y + box_height(&graph.nodes[5]) / 2,
         "columns have their middle at the same height");
 
