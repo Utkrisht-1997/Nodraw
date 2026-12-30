@@ -14,15 +14,23 @@ typedef enum {
 
 #define SURFACE_POINTS 4
 
+// A list of shapes that are cut out. Their edges count like the edge of the shape itself.
+typedef struct Hole {
+    const Shape *shape;
+    const struct Hole *next;
+} Hole;
+
 // Size is how far from the edge a surface stops changing. Flat and ridge don't have it.
 typedef struct {
     SurfaceKind kind;
     double size;
     // Only for a surface of your own: evenly from the edge to size, where 1 is as high as size.
     double heights[SURFACE_POINTS];
+    const Hole *holes; // NULL if there are none. Never freed.
 } Surface;
 
-// How far the surface rises towards the viewer, in pixels. Outside it is 0.
+// How far the surface rises towards the viewer, in pixels. Outside the shape it is 0.
+// A point inside a hole must not be asked for.
 double surface_height(Surface surface, const Shape *shape, Point point);
 
 #endif

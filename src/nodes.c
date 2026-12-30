@@ -499,13 +499,13 @@ static bool place_groups(Object *object, Point center)
     return true;
 }
 
-static bool shade_layers(const Part *layers, int count, ShadedImage *shaded);
+static bool shade_layers(Part *layers, int count, const Hole *holes, ShadedImage *shaded);
 
 // Empties every pixel that these layers would fill.
-static bool cut_out(const Part *layers, int count, ShadedImage *shaded)
+static bool cut_out(Part *layers, int count, ShadedImage *shaded)
 {
     ShadedImage hole;
-    const bool made = shaded_create(&hole, shaded->width, shaded->height) && shade_layers(layers, count, &hole)
+    const bool made = shaded_create(&hole, shaded->width, shaded->height) && shade_layers(layers, count, NULL, &hole)
         && shaded_clean(&hole);
     for (int i = 0; made && i < shaded->width * shaded->height; i++) {
         shaded->pixels[i] = hole.pixels[i].filled ? (ShadedPixel){0} : shaded->pixels[i];
@@ -515,8 +515,8 @@ static bool cut_out(const Part *layers, int count, ShadedImage *shaded)
 }
 
 // Shades the layers from back to front. Those with a line or a hole get a picture of their
-// own first, or it would also change what is behind them.
-static bool shade_layers(const Part *layers, int count, ShadedImage *shaded)
+// own first, or it would also change what is behind them. The holes go through all layers.
+static bool shade_layers(Part *layers, int count, const Hole *holes, ShadedImage *shaded)
 {
     for (int i = 0; i < count; i++) {
         // Several lines and holes can start with the same layer. The last one changes the others.
@@ -525,13 +525,21 @@ static bool shade_layers(const Part *layers, int count, ShadedImage *shaded)
             end = j - layers[j].around == i ? j : end;
         }
         if (end == i) {
+            layers[i].surface.holes = holes;
             part_shade(shaded, &layers[i], lights[layers[i].light]);
             continue;
         }
         const int cutters = layers[end].cutters;
+        const Hole *inner = holes;
+        for (int j = end - cutters; j < end; j++) {
+            if (!layers[j].hidden && layers[j].shape.count > 0) {
+                layers[j].hole = (Hole){&layers[j].shape, inner};
+                inner = &layers[j].hole;
+            }
+        }
         ShadedImage inside;
         const bool made = shaded_create(&inside, shaded->width, shaded->height)
-            && shade_layers(&layers[i], end - i - cutters, &inside)
+            && shade_layers(&layers[i], end - i - cutters, inner, &inside)
             && (cutters > 0 ? cut_out(&layers[end - cutters], cutters, &inside)
                             : shaded_clean(&inside) && shaded_outline(&inside, layers[end].line));
         for (int j = 0; made && j < shaded->width * shaded->height; j++) {
@@ -562,7 +570,7 @@ bool object_shade(const Object *object, int canvas, ShadedImage *shaded)
             memcpy(part->own, part->palette->colors[part->material], sizeof(part->own));
         }
     }
-    created = created && shade_layers(placed.layers, placed.count, shaded);
+    created = created && shade_layers(placed.layers, placed.count, NULL, shaded);
     object_free(&placed);
     return created;
 }
