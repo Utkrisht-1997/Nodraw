@@ -19,6 +19,7 @@ simpler nodes. Until now the sword parts were fixed in the code.
 | Can layers be seen before they are combined? | Yes, with a view of all layers or only the visible ones |
 | Can materials and surfaces be changed? | Yes: more built-in materials, own colours, and own surfaces drawn as a curve |
 | Can layers be saved separately? | Yes, each one as its own picture |
+| Can a game engine light the art itself? | Yes. Saving can add pictures with the surface and the material |
 | What are layers for? | Order and complex shapes now, animating each layer later |
 
 ## Objects and layers
@@ -69,6 +70,28 @@ Saving gives a choice: the finished picture, or one PNG for every layer.
 - A layer that is a stack itself is saved as one picture.
 - Pixels are the same as in the finished picture. An outline around the whole stack
   belongs to no single layer, so it gets a file of its own.
+
+### Saving pictures for the light of a game engine
+
+The finished picture already has light in it. If a game engine adds its own, the art is lit
+twice. So saving can add three more pictures, for the finished picture or for every layer:
+
+| Picture | What each pixel says | What the engine does with it |
+|---|---|---|
+| **Colour without light** | The base colour of the material | Adds its own light |
+| **Normal map** | Which way the surface faces, written as a colour | Lights the side that faces a lamp |
+| **Material map** | How metallic and how shiny it is | Makes steel glint, but not leather |
+
+- It is a choice when saving, because many pixel art games don't use such light.
+- All pictures have the same size, and every pixel is in the same place.
+- The normal map comes from the same surfaces as the shading, also from your own curves.
+- The outline has no surface. It faces the viewer and is not shiny.
+- The light of an engine is usually smooth. It only keeps the four shades of pixel art if
+  the game uses a shader for that.
+- Engines expect different things, such as which way is up in a normal map. This is checked
+  for Godot and Unity first, before the format is fixed.
+- How metallic and shiny each material is, is decided in that session. For a material of
+  your own, it becomes a setting.
 
 ### What this changes for Shade, Color and Outline
 
@@ -130,15 +153,17 @@ one attached part into the next, as in today's sword.
 | 35 | Viewing all layers | **See all your shapes before you combine them**, together or side by side, and hide some |
 | 36 | Combine | Put any number of shapes together, change their order and hide one |
 | 37 | Attaching | Make a part longer, and the others follow |
-| 38 | A look for each layer | Give one layer its own palette or outline, or a surface with your own curve |
+| 38 | A look for each layer | Give one layer its own palette or outline, a surface with your own curve, or light from another side |
 | 39 | Cut | **Make an axe:** cut a bite out of a round head |
 | 40 | Make a node | Select boxes, turn them into one, choose its settings, and open it again |
 | 41 | The sword from general nodes | Open the Blade node and see how it is made. Assemble and Color are gone |
 | 42 | Save and open | Close Nodraw and continue the next day |
-| 43 | Save pictures | Save the finished picture, **or every layer as its own picture** |
+| 43 | Save pictures | Save the finished picture, **or every layer as its own picture**. Add the pictures that a game engine needs for its own light |
 | 44 | **Trial by the owner** | Make something that is not a sword, without help |
 
-Most of them need two to four pull requests of the usual size.
+Most of them need two to four pull requests of the usual size. Session 43 needs about six:
+the finished picture, the layers, the choices when saving, and one for each of the three
+pictures for a game engine.
 
 **Session 44 is the stop-or-go point** that session 34 was before.
 
