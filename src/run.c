@@ -175,14 +175,55 @@ static void put_image(Image *image, const Image *top)
     }
 }
 
-bool graph_run_all(const Graph *graph, Image *image)
+// Objects have no size of their own, so they get the largest canvas of all Shade nodes.
+static double largest_canvas(const Graph *graph)
 {
-    // Objects have no size of their own, so they get the largest canvas of all Shade nodes.
     double canvas = node_info(NODE_SHADE)->settings[0].start;
     for (int i = 0; i < graph->count; i++) {
         const Node *node = &graph->nodes[i];
         canvas = node->kind == NODE_SHADE && node->settings[0] > canvas ? node->settings[0] : canvas;
     }
+    return canvas;
+}
+
+static bool is_shape(const Graph *graph, int index)
+{
+    const NodeInfo *info = node_info(graph->nodes[index].kind);
+    return info->input_count == 0 && info->output != VALUE_PALETTE;
+}
+
+int graph_layers(const Graph *graph, Layer *layers, int max)
+{
+    int order[GRAPH_MAX_NODES], count = 0, empty, input;
+    if (!graph_order(graph, order)) {
+        return 0;
+    }
+    for (int i = 0; i < graph->count; i++) {
+        bool needed[GRAPH_MAX_NODES] = {false};
+        const bool shown = is_loose(graph, i) && find_needed(graph, i, order, needed, &empty, &input);
+        for (int j = 0; shown && j < graph->count && count < max; j++) {
+            if (needed[j] && is_shape(graph, j) && !graph->nodes[j].hidden) {
+                layers[count] = (Layer){j, i};
+                count++;
+            }
+        }
+    }
+    return count;
+}
+
+bool graph_run_layer(const Graph *graph, Layer layer, Image *image)
+{
+    // Hiding all other shapes leaves this one where it is.
+    Graph copy = *graph;
+    for (int i = 0; i < copy.count; i++) {
+        copy.nodes[i].hidden = copy.nodes[i].hidden || (i != layer.shape && is_shape(graph, i));
+    }
+    return run_result(&copy, layer.result, largest_canvas(graph), image);
+}
+
+bool graph_run_all(const Graph *graph, Image *image)
+{
+    const double canvas = largest_canvas(graph);
     bool made = image_create(image, (int)canvas, (int)canvas);
     for (int i = 0; made && i < graph->count; i++) {
         if (is_loose(graph, i)) {
