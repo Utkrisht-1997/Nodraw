@@ -1,5 +1,5 @@
 petal  = Ellipse width 10 height 10
-pink   = Color petal color 14702766
+pink   = Colorize petal palette Custom color 14702766
 one    = Move pink right 0 down -8
 two    = Move pink right 8 down -2
 three  = Move pink right 5 down 7
