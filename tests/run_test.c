@@ -198,6 +198,13 @@ static void check_hidden_parts(void)
     for (int i = 0; i < SWORD_PARTS; i++) {
         graph_connect(&sword, graph_add(&sword, (NodeKind)(NODE_BLADE + i)), assemble, i);
     }
+    Layer layers[8];
+    bool found = graph_layers(&sword, layers, 8) == SWORD_PARTS && graph_layers(&sword, layers, 3) == 3;
+    for (int i = 0; i < 3; i++) {
+        found = found && layers[i].result == color && sword.nodes[layers[i].shape].kind == (NodeKind)(NODE_BLADE + i);
+    }
+    check(found, "a sword has four layers");
+
     Image whole, all;
     int missing = 0;
     bool in_place = graph_run(&sword, color, &whole);
@@ -214,6 +221,19 @@ static void check_hidden_parts(void)
         Image output = {0};
         in_place = in_place && graph_run(&sword, color, &output) && same_image(&output, &all);
         image_free(&output);
+        // A hidden part and its own layer give the whole sword together.
+        if (in_place && i > color) {
+            const int left = count_pixels(&all);
+            sword.nodes[i].hidden = false;
+            in_place = graph_run_layer(&sword, (Layer){i, color}, &output) && count_pixels(&output) == gone
+                && left + gone == count_pixels(&whole);
+            for (int j = 0; in_place && j < 32 * 32; j++) {
+                in_place = output.pixels[j].a == 0 || memcmp(&output.pixels[j], &whole.pixels[j], sizeof(Color)) == 0;
+            }
+            image_free(&output);
+            sword.nodes[i].hidden = true;
+            in_place = in_place && graph_layers(&sword, layers, 8) == SWORD_PARTS - 1;
+        }
         image_free(&all);
         sword.nodes[i].hidden = false;
     }

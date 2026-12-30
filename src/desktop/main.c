@@ -44,6 +44,14 @@ static SDL_Texture *make_texture(SDL_Renderer *renderer, const Image *image)
     return texture;
 }
 
+#define MAX_LAYERS 64
+
+typedef enum {
+    SHOW_OUTPUT,
+    SHOW_ALL,
+    SHOW_SEPARATE,
+} Shown;
+
 // Reset goes back to the start graph: the first sword, or the last opened file.
 typedef struct {
     SDL_Window *window;
@@ -52,8 +60,41 @@ typedef struct {
     Editor editor;
     SDL_Texture *picture;
     int brightness;
-    bool all_layers; // Otherwise the picture shows only what reaches Output.
+    Shown shown;
+    // One picture for each layer, but only for SHOW_SEPARATE.
+    SDL_Texture *layers[MAX_LAYERS];
+    const char *names[MAX_LAYERS];
+    int layer_count;
 } App;
+
+static void free_layers(App *app)
+{
+    while (app->layer_count > 0) {
+        app->layer_count--;
+        SDL_DestroyTexture(app->layers[app->layer_count]);
+    }
+}
+
+static bool update_layers(App *app)
+{
+    Layer layers[MAX_LAYERS];
+    const int count = graph_layers(&app->graph, layers, MAX_LAYERS);
+    free_layers(app);
+    for (int i = 0; i < count; i++) {
+        Image image;
+        if (!graph_run_layer(&app->graph, layers[i], &image)) {
+            return false;
+        }
+        app->layers[i] = make_texture(app->renderer, &image);
+        app->names[i] = node_info(app->graph.nodes[layers[i].shape].kind)->name;
+        image_free(&image);
+        if (app->layers[i] == NULL) {
+            return false;
+        }
+        app->layer_count++;
+    }
+    return true;
+}
 
 // Returns false, keeping the old picture, if the graph can't make one.
 static bool update_picture(App *app)
@@ -64,9 +105,9 @@ static bool update_picture(App *app)
     // If nothing reaches the output, the picture is empty but keeps its size.
     const int size = app->picture != NULL ? app->picture->w : 32;
     const bool empty = graph_find_empty(&app->graph, output, &node, &input);
-    const bool made = app->all_layers ? graph_run_all(&app->graph, &image)
-        : empty                       ? image_create(&image, size, size)
-                                      : graph_run(&app->graph, output, &image);
+    const bool made = app->shown != SHOW_OUTPUT ? graph_run_all(&app->graph, &image)
+        : empty                                 ? image_create(&image, size, size)
+                                                : graph_run(&app->graph, output, &image);
     if (!made) {
         SDL_SetError("The picture can't be made.");
         return false;
@@ -78,13 +119,13 @@ static bool update_picture(App *app)
     }
     SDL_DestroyTexture(app->picture);
     app->picture = texture;
-    return true;
+    return app->shown != SHOW_SEPARATE || update_layers(app);
 }
 
 static bool reset(App *app)
 {
     app->brightness = START_BRIGHTNESS;
-    app->all_layers = false;
+    app->shown = SHOW_OUTPUT;
     app->graph = app->start;
     editor_arrange(&app->editor, &app->graph);
     return update_picture(app);
@@ -127,24 +168,13 @@ static void handle_event(App *app, const SDL_Event *event)
 }
 
 // The checkerboard shows which parts of the picture are transparent.
-static void show_picture(const App *app)
+static void draw_picture(SDL_Texture *picture, float left, float top, float zoom, int brightness)
 {
-    // Whole pixels of the screen, or the picture's pixels would get different sizes.
-    const float scale = ImGui_GetIO()->DisplayFramebufferScale.x;
-    const ImVec2 corner = ImGui_GetCursorScreenPos();
-    const float width = ImGui_GetContentRegionAvail().x;
-    const float height = SDL_min(width, ImGui_GetIO()->DisplaySize.y / 2);
-    const SDL_Texture *picture = app->picture;
-    const View view = view_fit((int)(width * scale), (int)(height * scale), picture->w, picture->h);
-    const float left = SDL_floorf(corner.x) + view.left / scale;
-    const float top = SDL_floorf(corner.y) + view.top / scale;
-    const float zoom = view.zoom / scale;
-
     ImDrawList *list = ImGui_GetWindowDrawList();
     const int size = 4;
     for (int y = 0; y < picture->h; y += size) {
         for (int x = 0; x < picture->w; x += size) {
-            const ImU32 grey = (ImU32)(app->brightness + ((x + y) / size % 2 == 0 ? 0 : 16));
+            const ImU32 grey = (ImU32)(brightness + ((x + y) / size % 2 == 0 ? 0 : 16));
             const ImVec2 end = {left + SDL_min(x + size, picture->w) * zoom, top + SDL_min(y + size, picture->h) * zoom};
             ImDrawList_AddRectFilled(list, (ImVec2){left + x * zoom, top + y * zoom}, end, 0xFF000000u | grey * 0x010101u);
         }
@@ -156,23 +186,61 @@ static void show_picture(const App *app)
     ImDrawList_AddCallback(list, platform->DrawCallback_SetSamplerNearest);
     ImDrawList_AddImage(list, texture, (ImVec2){left, top}, end);
     ImDrawList_AddCallback(list, platform->DrawCallback_SetSamplerLinear);
+}
+
+static void show_picture(const App *app)
+{
+    // Whole pixels of the screen, or the picture's pixels would get different sizes.
+    const float scale = ImGui_GetIO()->DisplayFramebufferScale.x;
+    const ImVec2 corner = ImGui_GetCursorScreenPos();
+    const float width = ImGui_GetContentRegionAvail().x;
+    const float height = SDL_min(width, ImGui_GetIO()->DisplaySize.y / 2);
+    const View view = view_fit((int)(width * scale), (int)(height * scale), app->picture->w, app->picture->h);
+    draw_picture(app->picture, SDL_floorf(corner.x) + view.left / scale, SDL_floorf(corner.y) + view.top / scale,
+        view.zoom / scale, app->brightness);
     // Moves on to the space below the picture.
     ImGui_Dummy((ImVec2){width, height});
 }
 
+// Two next to each other, or one if they are too large for that.
+static void show_layers(const App *app)
+{
+    const float scale = ImGui_GetIO()->DisplayFramebufferScale.x, text = ImGui_GetTextLineHeightWithSpacing();
+    // Leaves room for the buttons, and scrolls if there are many layers.
+    const float height = ImGui_GetContentRegionAvail().y - 3 * ImGui_GetFrameHeightWithSpacing();
+    ImGui_BeginChild("Layers", (ImVec2){0, height}, 0, 0);
+    const float width = ImGui_GetContentRegionAvail().x, gap = ImGui_GetFontSize() / 2;
+    const float size = (float)app->picture->w / scale;
+    const int columns = size + gap <= width / 2 ? 2 : 1;
+    const float zoom = SDL_max(1, SDL_floorf((width / (float)columns - gap) / size));
+    const ImVec2 start = ImGui_GetCursorScreenPos();
+    for (int i = 0; i < app->layer_count; i++) {
+        const float left = SDL_floorf(start.x + (float)(i % columns) * (size * zoom + gap));
+        const float top = SDL_floorf(start.y + (float)(i / columns) * (size * zoom + gap + text));
+        ImGui_SetCursorScreenPos((ImVec2){left, top});
+        ImGui_Text("%s", app->names[i]);
+        draw_picture(app->layers[i], left, top + text, zoom / scale, app->brightness);
+        ImGui_SetCursorScreenPos((ImVec2){left, top + text});
+        ImGui_Dummy((ImVec2){size * zoom, size * zoom});
+    }
+    ImGui_EndChild();
+}
+
 static void show_view_switch(App *app)
 {
-    const bool before = app->all_layers;
-    if (ImGui_RadioButton("Output", !app->all_layers)) {
-        app->all_layers = false;
+    static const char *const names[] = {"Output", "All layers", "Separate"};
+    // Smaller circles, so that all three fit next to each other.
+    ImGui_PushStyleVarY(ImGuiStyleVar_FramePadding, 0);
+    for (int i = 0; i < 3; i++) {
+        if (ImGui_RadioButton(names[i], (int)app->shown == i)) {
+            app->shown = (Shown)i;
+            app->editor.message = update_picture(app) ? "" : "The picture can't be made.";
+        }
+        if (i < 2) {
+            ImGui_SameLine();
+        }
     }
-    ImGui_SameLine();
-    if (ImGui_RadioButton("All layers", app->all_layers)) {
-        app->all_layers = true;
-    }
-    if (app->all_layers != before && !update_picture(app)) {
-        app->editor.message = "The picture can't be made.";
-    }
+    ImGui_PopStyleVar();
 }
 
 static void show_panel(App *app, float width)
@@ -182,7 +250,11 @@ static void show_panel(App *app, float width)
     ImGui_SetNextWindowSize((ImVec2){width, window.y}, ImGuiCond_Always);
     ImGui_Begin("Sword", NULL, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
     show_view_switch(app);
-    show_picture(app);
+    if (app->shown == SHOW_SEPARATE) {
+        show_layers(app);
+    } else {
+        show_picture(app);
+    }
     if (ImGui_Button("Open...")) {
         open_ask(app->window);
     }
@@ -269,6 +341,7 @@ int main(int argc, char **argv)
         interface_stop();
     }
     SDL_DestroyTexture(app.picture);
+    free_layers(&app);
     SDL_DestroyRenderer(app.renderer);
     SDL_DestroyWindow(app.window);
     SDL_Quit();

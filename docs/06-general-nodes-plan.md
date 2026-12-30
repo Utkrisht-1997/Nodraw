@@ -68,6 +68,7 @@ Saving gives a choice: the finished picture, or one PNG for every layer.
 - The files are numbered from back to front and named after the node, such as
   `sword_1_blade.png`.
 - A layer that is a stack itself is saved as one picture.
+- What is hidden by a closed eye is missing in every saved picture, so you save what you see.
 - Pixels are the same as in the finished picture. An outline around the whole stack
   belongs to no single layer, so it gets a file of its own.
 
