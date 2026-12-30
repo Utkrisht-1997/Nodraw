@@ -512,6 +512,15 @@ static void take_line(Editor *editor, const Graph *graph, Point mouse)
     }
 }
 
+// With the tick, a new line inside of a box goes to the original too.
+static void line_changed(Editor *editor, Graph *graph, int node, int input)
+{
+    if (editor->inside != NO_NODE && editor->modifies) {
+        graph_line_changed(graph, &originals.graph, editor->inside, node, input, editor->reason,
+            sizeof(editor->reason));
+    }
+}
+
 // Draws, moves or removes a connection. Returns true if the graph changed.
 static bool connect_nodes(Editor *editor, Graph *graph, Point mouse)
 {
@@ -519,7 +528,8 @@ static bool connect_nodes(Editor *editor, Graph *graph, Point mouse)
         if (ImGui_IsWindowHovered(0) && ImGui_IsMouseClicked(ImGuiMouseButton_Left)) {
             editor->message = "";
             editor->reason[0] = '\0';
-            editor->moved = NO_NODE;
+            // The last target may be in another box.
+            editor->moved = editor->target = NO_NODE;
             editor->source = find_dot(editor, graph, mouse, NULL);
             if (editor->source == NO_NODE) {
                 take_line(editor, graph, mouse);
@@ -533,22 +543,15 @@ static bool connect_nodes(Editor *editor, Graph *graph, Point mouse)
     if (ImGui_IsMouseDown(ImGuiMouseButton_Left)) {
         return false;
     }
-    const bool removed = editor->moved != NO_NODE && (fits || editor->target == NO_NODE);
-    if (fits) {
-        // A new object is visible, even if the one before was hidden.
-        Node *node = &graph->nodes[editor->target];
-        const int input = editor->target_input;
-        node->hidden_inputs[input] = node->hidden_inputs[input] && node->inputs[input] == editor->source;
-        // An exchanged object stays attached, but not one at a dot that was free.
-        if (node->inputs[input] == NO_NODE) {
-            node->attached[input] = (Attachment){0};
-        }
-    }
+    const bool same = editor->target == editor->moved && editor->target_input == editor->moved_input;
+    const bool removed = editor->moved != NO_NODE && !same && (fits || editor->target == NO_NODE);
     if (removed) {
-        graph->nodes[editor->moved].inputs[editor->moved_input] = NO_NODE;
+        graph_set_line(graph, NO_NODE, editor->moved, editor->moved_input);
+        line_changed(editor, graph, editor->moved, editor->moved_input);
     }
-    if (fits) {
-        graph_connect(graph, editor->source, editor->target, editor->target_input);
+    if (fits && graph->nodes[editor->target].inputs[editor->target_input] != editor->source) {
+        graph_set_line(graph, editor->source, editor->target, editor->target_input);
+        line_changed(editor, graph, editor->target, editor->target_input);
     }
     editor->source = NO_NODE;
     return fits || removed;
