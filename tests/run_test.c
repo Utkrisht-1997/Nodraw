@@ -279,6 +279,34 @@ static void check_combine(void)
     check(same, "Combine keeps every object as it is");
 }
 
+// The same star is combined twice, and one of the two is hidden.
+static void check_combine_eyes(void)
+{
+    Graph graph = {0};
+    const int star = graph_add(&graph, NODE_POLYGON), ball = graph_add(&graph, NODE_ELLIPSE);
+    const int move = graph_add(&graph, NODE_MOVE), combine = graph_add(&graph, NODE_COMBINE);
+    graph_set(&graph, move, 0, 8);
+    graph_connect(&graph, star, move, 0);
+    graph_connect(&graph, star, combine, 0);
+    graph_connect(&graph, move, combine, 1);
+    graph_connect(&graph, ball, combine, 2);
+    Graph without = graph;
+    without.nodes[combine].inputs[0] = NO_NODE;
+    graph.nodes[combine].hidden_inputs[0] = true;
+    Image hidden = {0}, expected = {0};
+    check(graph_run_all(&graph, &hidden) && graph_run_all(&without, &expected) && same_image(&hidden, &expected),
+        "a hidden object of Combine doesn't show, but the same star elsewhere does");
+    image_free(&hidden);
+    image_free(&expected);
+
+    Layer layers[4];
+    check(graph_layers(&graph, layers, 4) == 2, "both shapes are still layers");
+    graph_move_input(&graph, combine, 0, 2);
+    graph.nodes[combine].hidden_inputs[0] = true;
+    check(graph.nodes[combine].hidden_inputs[2] && graph_layers(&graph, layers, 4) == 1 && layers[0].shape == ball,
+        "a shape that is hidden everywhere is not a layer");
+}
+
 int main(void)
 {
     check_empty_inputs();
@@ -288,6 +316,7 @@ int main(void)
     check_all_layers();
     check_hidden_parts();
     check_combine();
+    check_combine_eyes();
 
     // Added back to front, so running them by number would not work.
     Graph graph = {0};

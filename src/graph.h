@@ -70,6 +70,7 @@ typedef struct {
     int inputs[NODE_MAX_INPUTS];
     double settings[NODE_MAX_SETTINGS];
     bool hidden; // Its eye is closed, so it is not drawn but keeps its place.
+    bool hidden_inputs[NODE_MAX_INPUTS]; // The same for each object of Combine, but only there.
 } Node;
 
 typedef struct {
@@ -90,7 +91,7 @@ bool graph_set(Graph *graph, int index, int setting, double value);
 // don't fit together or the connection would make a loop.
 bool graph_connect(Graph *graph, int from, int to, int input);
 
-// Moves a connection of a node to another of its inputs. Those between the two move by one
+// Moves a connection of a node, with its eye, to another of its inputs. Those between the two move by one
 // to make room. Returns false, changing nothing, if there is no such node or input.
 bool graph_move_input(Graph *graph, int index, int from, int to);
 

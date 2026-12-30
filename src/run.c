@@ -66,6 +66,18 @@ static void hide_value(NodeKind kind, Value *value)
     }
 }
 
+// The layers of a combined object are in the order of its inputs.
+static void hide_inputs(const Node *node, const Value *const *inputs, Object *object)
+{
+    int layer = 0;
+    for (int i = 0; i < NODE_MAX_INPUTS; i++) {
+        const int end = layer + (inputs[i] != NULL ? inputs[i]->object.count : 0);
+        for (; layer < end; layer++) {
+            object->layers[layer].hidden = object->layers[layer].hidden || node->hidden_inputs[i];
+        }
+    }
+}
+
 static bool run_node(const Graph *graph, int index, Value *values)
 {
     const Node *node = &graph->nodes[index];
@@ -88,6 +100,9 @@ static bool run_node(const Graph *graph, int index, Value *values)
         }
     }
     ran = ran && node_run(node, inputs, &values[index]);
+    if (ran && node->kind == NODE_COMBINE) {
+        hide_inputs(node, inputs, &values[index].object);
+    }
     for (int i = 0; i < info->input_count; i++) {
         if (inputs[i] == &converted[i]) {
             value_free(info->inputs[i] == VALUE_SHADED ? NODE_SHADE : NODE_COLOR, &converted[i]);
@@ -192,6 +207,21 @@ static bool is_shape(const Graph *graph, int index)
     return info->input_count == 0 && info->output != VALUE_PALETTE;
 }
 
+// Marks every node that the result shows, so not those that are only behind closed eyes.
+static void find_shown(const Graph *graph, int result, const int *order, bool *shown)
+{
+    shown[result] = true;
+    for (int i = graph->count - 1; i >= 0; i--) {
+        const Node *node = &graph->nodes[order[i]];
+        shown[order[i]] = shown[order[i]] && !node->hidden;
+        for (int j = 0; shown[order[i]] && j < NODE_MAX_INPUTS; j++) {
+            if (node->inputs[j] != NO_NODE && !node->hidden_inputs[j]) {
+                shown[node->inputs[j]] = true;
+            }
+        }
+    }
+}
+
 int graph_layers(const Graph *graph, Layer *layers, int max)
 {
     int order[GRAPH_MAX_NODES], count = 0, empty, input;
@@ -199,10 +229,12 @@ int graph_layers(const Graph *graph, Layer *layers, int max)
         return 0;
     }
     for (int i = 0; i < graph->count; i++) {
-        bool needed[GRAPH_MAX_NODES] = {false};
-        const bool shown = is_loose(graph, i) && find_needed(graph, i, order, needed, &empty, &input);
-        for (int j = 0; shown && j < graph->count && count < max; j++) {
-            if (needed[j] && is_shape(graph, j) && !graph->nodes[j].hidden) {
+        bool needed[GRAPH_MAX_NODES] = {false}, shown[GRAPH_MAX_NODES] = {false};
+        if (is_loose(graph, i) && find_needed(graph, i, order, needed, &empty, &input)) {
+            find_shown(graph, i, order, shown);
+        }
+        for (int j = 0; j < graph->count && count < max; j++) {
+            if (shown[j] && is_shape(graph, j)) {
                 layers[count] = (Layer){j, i};
                 count++;
             }

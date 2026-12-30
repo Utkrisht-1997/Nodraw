@@ -17,6 +17,9 @@ static const ImU32 type_colors[] = {
     [VALUE_IMAGE] = RGB(90, 170, 240),
 };
 
+// The middle of an eye, from the left of its box.
+#define EYE_LEFT (BOX_WIDTH - 24)
+
 static const char *input_name(NodeKind kind, int input)
 {
     static const char *const parts[] = {"Blade", "Guard", "Handle", "Pommel"};
@@ -102,27 +105,20 @@ static void show_box(ImDrawList *list, const Graph *graph, const Node *node, ImV
     }
 }
 
-// The eye decides whether the picture shows this node. Returns true if it was clicked.
-static bool show_eye(Graph *graph, int index, ImVec2 corner, float u)
+// The eye decides whether the picture shows something. Returns true if it was clicked.
+static bool show_eye(bool *hidden, ImVec2 middle, float u)
 {
-    Node *node = &graph->nodes[index];
-    if (node_info(node->kind)->output == VALUE_PALETTE) {
-        return false;
-    }
-    const ImVec2 middle = {corner.x + (BOX_WIDTH - 24) * u, corner.y + TITLE_HEIGHT * u / 2};
     ImGui_SetCursorScreenPos((ImVec2){middle.x - 10 * u, middle.y - 9 * u});
-    ImGui_PushIDInt(index);
     const bool clicked = ImGui_InvisibleButton("eye", (ImVec2){20 * u, 18 * u}, 0);
-    ImGui_SetItemTooltip("%s", node->hidden ? "Show" : "Hide");
-    ImGui_PopID();
-    node->hidden = node->hidden != clicked;
+    ImGui_SetItemTooltip("%s", *hidden ? "Show" : "Hide");
+    *hidden = *hidden != clicked;
 
     ImDrawList *list = ImGui_GetWindowDrawList();
-    const ImU32 usual = node->hidden ? RGB(130, 140, 165) : RGB(200, 210, 230);
+    const ImU32 usual = *hidden ? RGB(130, 140, 165) : RGB(200, 210, 230);
     const ImU32 color = ImGui_IsItemHovered(0) ? RGB(255, 255, 255) : usual;
     const ImVec2 left = {middle.x - 7 * u, middle.y}, right = {middle.x + 7 * u, middle.y};
     ImDrawList_AddBezierQuadratic(list, left, (ImVec2){middle.x, middle.y + 8 * u}, right, color, 1.5f * u, 0, 0);
-    if (!node->hidden) {
+    if (!*hidden) {
         ImDrawList_AddBezierQuadratic(list, left, (ImVec2){middle.x, middle.y - 8 * u}, right, color, 1.5f * u, 0, 0);
         ImDrawList_AddCircleFilled(list, middle, 2 * u, color, 0);
         return clicked;
@@ -134,24 +130,26 @@ static bool show_eye(Graph *graph, int index, ImVec2 corner, float u)
     return clicked;
 }
 
-// Lets the user drag the names in a Combine box up and down. Returns true if the order changed.
-static bool show_order(Editor *editor, Graph *graph, int index, ImVec2 corner, float u)
+// Shows the eyes in a Combine box, and lets the user drag its names up and down.
+// Returns true if anything changed.
+static bool show_objects(Editor *editor, Graph *graph, int index, ImVec2 corner, float u)
 {
-    const Node *node = &graph->nodes[index];
+    Node *node = &graph->nodes[index];
     int last = dot_count(node) - 1;
     while (last >= 0 && node->inputs[last] == NO_NODE) {
         last--;
     }
     const float top = corner.y + (TITLE_HEIGHT + 5) * u, height = ROW_HEIGHT * u;
     bool changed = false;
-    ImGui_PushIDInt(index);
     for (int i = 0; i <= last; i++) {
         if (node->inputs[i] == NO_NODE) {
             continue;
         }
-        ImGui_SetCursorScreenPos((ImVec2){corner.x + 11 * u, top + (float)i * height});
         ImGui_PushIDInt(i);
-        ImGui_InvisibleButton("row", (ImVec2){(BOX_WIDTH - 17) * u, height}, 0);
+        const ImVec2 eye = {corner.x + EYE_LEFT * u, top + ((float)i + 0.5f) * height};
+        changed = show_eye(&node->hidden_inputs[i], eye, u) || changed;
+        ImGui_SetCursorScreenPos((ImVec2){corner.x + 11 * u, top + (float)i * height});
+        ImGui_InvisibleButton("row", (ImVec2){(EYE_LEFT - 21) * u, height}, 0);
         ImGui_PopID();
         int row = i;
         if (ImGui_IsItemActivated()) {
@@ -160,7 +158,7 @@ static bool show_order(Editor *editor, Graph *graph, int index, ImVec2 corner, f
         if (ImGui_IsItemActive()) {
             // The button stays the one that was clicked, while its object moves away from it.
             row = SDL_clamp((int)SDL_floorf((ImGui_GetIO()->MousePos.y - top) / height), 0, last);
-            changed = row != editor->held_row && graph_move_input(graph, index, editor->held_row, row);
+            changed = (row != editor->held_row && graph_move_input(graph, index, editor->held_row, row)) || changed;
             editor->held_row = row;
         } else if (!ImGui_IsItemHovered(0)) {
             continue;
@@ -176,7 +174,6 @@ static bool show_order(Editor *editor, Graph *graph, int index, ImVec2 corner, f
                 RGB(255, 255, 255), true);
         }
     }
-    ImGui_PopID();
     return changed;
 }
 
@@ -196,10 +193,13 @@ static bool show_box_settings(Editor *editor, Graph *graph, int index, ImVec2 co
     if (!usable) {
         io->MousePos = (ImVec2){-SDL_MAX_SINT16, -SDL_MAX_SINT16};
     }
-    bool changed = show_eye(graph, index, corner, u);
+    ImGui_PushIDInt(index);
+    const ImVec2 eye = {corner.x + EYE_LEFT * u, corner.y + TITLE_HEIGHT * u / 2};
+    bool changed = node_info(kind)->output != VALUE_PALETTE && show_eye(&graph->nodes[index].hidden, eye, u);
     if (kind == NODE_COMBINE) {
-        changed = show_order(editor, graph, index, corner, u) || changed;
+        changed = show_objects(editor, graph, index, corner, u) || changed;
     }
+    ImGui_PopID();
     for (int i = 0; i < setting_count(kind); i++) {
         const int row = dot_count(&graph->nodes[index]) + i;
         ImGui_SetCursorScreenPos((ImVec2){corner.x + 9 * u, corner.y + (TITLE_HEIGHT + 7 + row * ROW_HEIGHT) * u});
@@ -306,6 +306,12 @@ static bool connect_nodes(Editor *editor, Graph *graph, Point mouse)
         return false;
     }
     const bool removed = editor->moved != NO_NODE && (fits || editor->target == NO_NODE);
+    if (fits) {
+        // A new object is visible, even if the one before was hidden.
+        Node *node = &graph->nodes[editor->target];
+        const int input = editor->target_input;
+        node->hidden_inputs[input] = node->hidden_inputs[input] && node->inputs[input] == editor->source;
+    }
     if (removed) {
         graph->nodes[editor->moved].inputs[editor->moved_input] = NO_NODE;
     }
