@@ -3,6 +3,7 @@
 
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 const Palette PALETTE_CLASSIC = {{
     [MATERIAL_STEEL] = {{62, 68, 98, 255}, {112, 124, 156, 255}, {168, 184, 206, 255}, {232, 240, 248, 255}},
@@ -25,6 +26,28 @@ const Palette PALETTE_FIRE = {{
     [MATERIAL_CLOTH] = {{52, 14, 34, 255}, {96, 20, 38, 255}, {146, 30, 38, 255}, {198, 58, 44, 255}},
     [MATERIAL_LEAF] = {{48, 34, 30, 255}, {92, 58, 34, 255}, {148, 92, 38, 255}, {210, 148, 58, 255}},
 }};
+
+static uint8_t to_channel(double value)
+{
+    return (uint8_t)lround(fmin(255, value));
+}
+
+// Mixed with some white, because multiplying alone would leave black as it is.
+static uint8_t to_bright(double value, double white)
+{
+    return to_channel(fmax(value, 0.8 * fmin(255, 1.2 * value) + 0.2 * white));
+}
+
+void color_shades(Color color, Color shades[PALETTE_SHADES])
+{
+    const double r = color.r, g = color.g, b = color.b;
+    const double gray = 0.3 * r + 0.6 * g + 0.1 * b;
+    // Shadows turn a little blue, and lit places a little yellow, as they do in daylight.
+    shades[0] = (Color){to_channel(0.42 * r), to_channel(0.4 * g), to_channel(0.42 * b + 0.1 * gray), 255};
+    shades[1] = (Color){to_channel(0.72 * r), to_channel(0.68 * g), to_channel(0.7 * b + 0.05 * gray), 255};
+    shades[2] = (Color){color.r, color.g, color.b, 255};
+    shades[3] = (Color){to_bright(r, 255), to_bright(g, 250), to_bright(b, 200), 255};
+}
 
 static Point middle_of(const Shape *shape)
 {
@@ -142,7 +165,9 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
             const Point middle = {x + 0.5, y + 0.5};
             if (shape_contains(&part->shape, middle)) {
                 const int step = shade_step(part->surface, &part->shape, middle, light, PALETTE_SHADES);
-                shaded->pixels[y * shaded->width + x] = (ShadedPixel){true, part->material, step};
+                ShadedPixel *pixel = &shaded->pixels[y * shaded->width + x];
+                *pixel = (ShadedPixel){true, part->material, step};
+                memcpy(pixel->own, part->own, sizeof(pixel->own));
             }
         }
     }
@@ -154,7 +179,8 @@ void shaded_color(const ShadedImage *shaded, const Palette *palette, Image *imag
         for (int x = 0; x < shaded->width; x++) {
             const ShadedPixel pixel = shaded->pixels[y * shaded->width + x];
             if (pixel.filled) {
-                image_set(image, x, y, palette->colors[pixel.material][pixel.step]);
+                const Color own = pixel.own[pixel.step];
+                image_set(image, x, y, own.a > 0 ? own : palette->colors[pixel.material][pixel.step]);
             }
         }
     }

@@ -39,7 +39,12 @@ typedef struct {
     Surface surface;
     Material material;
     Snap snap;
+    // Used instead of the material's colours, unless they are transparent.
+    Color own[PALETTE_SHADES];
 } Part;
+
+// Makes four shades of one colour, from darkest to brightest. The third is the colour itself.
+void color_shades(Color color, Color shades[PALETTE_SHADES]);
 
 // Turns the parts around (0, 0) and puts that point within a pixel of center.
 void parts_place(Part *parts, int count, Point center, double degrees);
@@ -60,6 +65,7 @@ typedef struct {
     bool filled;
     Material material;
     int step;
+    Color own[PALETTE_SHADES]; // The same as in Part.
 } ShadedPixel;
 
 // A picture that is shaded but has no colours yet. Pixels are stored in rows.
