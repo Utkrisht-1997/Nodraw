@@ -233,28 +233,30 @@ static int count_changes(const Image *a, const Image *b, bool right_half)
     return changes;
 }
 
-// Two balls next to each other: without Shade, one lit from the right, both, and both by a
-// second Shade node behind the first.
-static void check_one_light(void)
+// Changes one of two balls, then both, then both after one of them was already changed.
+static void check_one_layer(const char *node, const char *choice, const char *other_choice)
 {
-    const char *const graphs[] = {"both = Combine l r", "lit = Shade r light From_right\nboth = Combine l lit",
-        "sum = Combine l r\nboth = Shade sum light From_right",
-        "lit = Shade r light From_bottom\nsum = Combine l lit\nboth = Shade sum light From_right"};
+    char lines[4][128] = {"both = Combine l r"};
+    snprintf(lines[1], sizeof(lines[1]), "one = %s r %s\nboth = Combine l one", node, choice);
+    snprintf(lines[2], sizeof(lines[2]), "sum = Combine l r\nboth = %s sum %s", node, choice);
+    snprintf(lines[3], sizeof(lines[3]), "one = %s r %s\nsum = Combine l one\nboth = %s sum %s", node, other_choice,
+        node, choice);
     Image images[4] = {0};
     bool ran = true;
     for (int i = 0; i < 4; i++) {
-        char text[256];
+        char text[640];
         snprintf(text, sizeof(text), "a = Ellipse width 9 height 9\nl = Move a right -8\nr = Move a right 8\n%s\n"
-            "o = Output both", graphs[i]);
+            "o = Output both", lines[i]);
         Graph graph;
         ReadError error;
         ran = ran && graph_read(&graph, text, 0, &error) && graph_run(&graph, graph.count - 1, &images[i]);
     }
+    printf("%s: ", node);
     check(ran && count_changes(&images[0], &images[1], false) == 0 && count_changes(&images[0], &images[1], true) > 0
             && count_changes(&images[1], &images[2], true) == 0 && count_changes(&images[1], &images[2], false) > 0,
-        "Shade before Combine changes the light of one layer");
-    check(ran && memcmp(images[2].pixels, images[3].pixels, 32 * 32 * sizeof(Color)) == 0,
-        "the last Shade node counts");
+        "before Combine it changes one layer");
+    printf("%s: ", node);
+    check(ran && memcmp(images[2].pixels, images[3].pixels, 32 * 32 * sizeof(Color)) == 0, "the last one counts");
     for (int i = 0; i < 4; i++) {
         image_free(&images[i]);
     }
@@ -332,6 +334,7 @@ int main(void)
     check_attached();
     check_meeting();
     check_attached_order();
-    check_one_light();
+    check_one_layer("Shade", "light From_right", "light From_bottom");
+    check_one_layer("Layer_palette", "choice Fire", "choice Classic");
     return failures == 0 ? 0 : 1;
 }
