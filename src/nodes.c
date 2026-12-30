@@ -140,6 +140,7 @@ static bool run_assemble(const double *settings, const Value *const *inputs, Val
     sword_stack(sections);
     for (int i = 0; i < output->object.count; i++) {
         output->object.layers[i].group = 0;
+        output->object.layers[i].attached = false;
     }
     return true;
 }
@@ -212,6 +213,7 @@ static void attach(const Node *node, Object sections[NODE_MAX_INPUTS], int input
     // Both line up with the pixels together, or a gap could open between them.
     for (int i = 0; i < object->count; i++) {
         object->layers[i].group = other->layers[0].group;
+        object->layers[i].attached = true;
     }
 }
 

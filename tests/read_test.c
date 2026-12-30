@@ -187,6 +187,42 @@ static void check_meeting(void)
     check(gaps == 0, "a ball and a rod of any width meet without a gap");
 }
 
+// Every part alone must look the same, wherever its object is in the list.
+static void check_attached_order(void)
+{
+    const char *form = "a = Ellipse width %d height 11\nm = Move a down 7\nb = Ellipse width 9 height %d\n"
+        "c = Blade length 7 width %d\nd = Rectangle width 5 height %d\n"
+        "e = Combine m b above m c left_of b d above b\no = Output e";
+    int jumps = 0;
+    for (int size = 3; size < 9; size++) {
+        char text[256];
+        snprintf(text, sizeof(text), form, size + 5, size, size, size / 2);
+        Graph graph;
+        ReadError error;
+        Image before[4] = {0};
+        const Layer layers[] = {{0, 6}, {2, 6}, {3, 6}, {4, 6}};
+        bool ran = graph_read(&graph, text, 0, &error);
+        for (int i = 0; i < 4; i++) {
+            ran = ran && graph_run_layer(&graph, layers[i], &before[i]);
+        }
+        for (int move = 0; ran && move < 12; move++) {
+            graph_move_input(&graph, 5, move % 4, (move + 1 + move / 4) % 4);
+            for (int i = 0; i < 4; i++) {
+                Image after = {0};
+                ran = ran && graph_run_layer(&graph, layers[i], &after);
+                jumps += ran && memcmp(before[i].pixels, after.pixels, 32 * 32 * sizeof(Color)) != 0;
+                image_free(&after);
+            }
+        }
+        for (int i = 0; i < 4; i++) {
+            image_free(&before[i]);
+        }
+        jumps += ran ? 0 : 1000;
+    }
+    printf("%d jumps\n", jumps);
+    check(jumps == 0, "attached objects stay in their place in every order");
+}
+
 int main(void)
 {
     check_sword();
@@ -258,5 +294,6 @@ int main(void)
     check_combine();
     check_attached();
     check_meeting();
+    check_attached_order();
     return failures == 0 ? 0 : 1;
 }

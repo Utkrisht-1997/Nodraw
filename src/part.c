@@ -83,8 +83,13 @@ void parts_place(Part *parts, int count, Point center, double degrees)
     for (int i = 0; i < count; i++) {
         const Shape turned = shape_rotate(parts[i].shape, (Point){0, 0}, degrees);
         parts[i].shape = shape_move(turned, center.x, center.y);
-        const bool leads = parts[i].snap == SNAP_LEAD && (leader < 0 || parts[leader].snap != SNAP_LEAD);
-        if (parts[i].shape.count > 0 && (leader < 0 || leads)) {
+        if (parts[i].shape.count == 0) {
+            continue;
+        }
+        // Being attached counts first, so that the order of attached objects doesn't matter.
+        if (leader < 0 || (parts[leader].attached && !parts[i].attached)
+            || (parts[leader].attached == parts[i].attached && parts[i].snap == SNAP_LEAD
+                && parts[leader].snap != SNAP_LEAD)) {
             leader = i;
         }
     }

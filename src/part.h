@@ -43,6 +43,7 @@ typedef struct {
     Color own[PALETTE_SHADES];
     bool hidden; // Takes up its space, but is not drawn.
     int group;   // Layers with the same number line up with the pixels together.
+    bool attached; // Follows the parts of its group that are not attached.
 } Part;
 
 // Makes four shades of one colour, from darkest to brightest. The third is the colour itself.
