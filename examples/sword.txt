@@ -1,20 +1,38 @@
-# A simple sword. Change a number, save the file and make the picture again.
-# Anything after a # is only a note for people.
+# The sword that Nodraw starts with. Every part is a box that you can open.
+# Change a number, save the file and open it again. Anything after a # is only a note for people.
+# The nodes between "= Group" and "end" are inside of that box.
+# "show" puts settings of a node inside on the box, so you can change them without opening it.
 
-# The parts. Sizes are in pixels.
-blade  = Blade length 26 width 5 tip_length 4 taper 0.1
-guard  = Guard width 11 thickness 2
-handle = Handle length 8 width 3
-pommel = Pommel size 5
+guard = Group
+  plank = Rectangle width 11 height 2
+  gold  = Material plank material Gold surface Bevel size 1
+  show plank width height
+end
 
-# Put the parts together and turn the sword.
-sword  = Assemble blade guard handle pommel
-turned = Rotate sword degrees 45
+blade = Group
+  bar    = Rectangle width 5 height 25
+  tip    = Taper bar amount 100 length 14
+  narrow = Taper tip amount 10
+  steel  = Material narrow material Steel surface Ridge
+  show bar width height
+  show tip length
+end
 
-# Turn it into a picture. The other palette is called Fire.
-shaded   = Shade turned
-colors   = Colorize shaded palette Classic
-finished = Outline colors
+handle = Group
+  stick   = Rectangle width 3 height 8
+  leather = Material stick material Leather
+  show stick width height
+end
 
-# The canvas is the size of the picture.
-result = Output finished canvas 32
+pommel = Group
+  ball = Ellipse width 5 height 5
+  gold = Material ball material Gold
+  show ball width height
+end
+
+# The guard comes first, because the blade and the handle are attached to it.
+sword  = Combine guard blade above guard handle below guard pommel below handle
+middle = Move sword right 0 down 6
+turned = Rotate middle degrees 45
+lines  = Outline turned
+result = Output lines canvas 32

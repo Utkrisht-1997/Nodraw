@@ -1,15 +1,36 @@
 # Every seed makes another sword: nodraw random_sword.txt sword.png 7
-# "20 to 30" means any size from 20 to 30. The seed decides which one.
+# "14 to 26" means any size from 14 to 26. The seed decides which one.
 
-blade  = Blade length 14 to 26 width 3 to 9 tip_length 3 to 8 taper 0 to 0.3
-guard  = Guard width 7 to 15 thickness 1 to 3
-handle = Handle length 5 to 9 width 3
-pommel = Pommel size 3 to 6
+guard = Group
+  plank = Rectangle width 7 to 15 height 1 to 3
+  gold  = Material plank material Gold surface Bevel size 1
+  show plank width height
+end
 
-sword  = Assemble blade guard handle pommel
-turned = Rotate sword degrees 45
+blade = Group
+  bar    = Rectangle width 3 to 9 height 14 to 26
+  tip    = Taper bar amount 100 length 14 to 40
+  narrow = Taper tip amount 0 to 30
+  steel  = Material narrow material Steel surface Ridge
+  show bar width height
+  show tip length
+end
 
-shaded   = Shade turned
-colors   = Colorize shaded palette 0 to 1
-finished = Outline colors
-result   = Output finished canvas 40
+handle = Group
+  stick   = Rectangle width 3 height 5 to 9
+  leather = Material stick material Leather
+  show stick width height
+end
+
+pommel = Group
+  ball = Ellipse width 3 to 6 height 3 to 6
+  gold = Material ball material Gold
+  show ball width height
+end
+
+sword  = Combine guard blade above guard handle below guard pommel below handle
+middle = Move sword right 0 down 3
+turned = Rotate middle degrees 45
+colors = Colorize turned palette 0 to 1
+lines  = Outline colors
+result = Output lines canvas 40

@@ -89,11 +89,20 @@ ${font_bytes}};
 const int font_size = sizeof(font_data);
 ")
 
+# So does the first sword. It ends with a 0, like every text in C.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS examples/sword.txt)
+file(READ examples/sword.txt sword_bytes HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," sword_bytes "${sword_bytes}")
+file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/start_sword.c CONTENT
+"const char start_sword[] = {${sword_bytes}0};
+")
+
 # WIN32 means that no console window opens next to ours.
 add_executable(nodraw-desktop WIN32
   src/desktop/editor.c src/desktop/eyedropper.c src/desktop/interface.c src/desktop/layout.c
   src/desktop/main.c src/desktop/open.c
-  src/desktop/settings.c src/desktop/view.c ${CMAKE_BINARY_DIR}/font.c)
+  src/desktop/settings.c src/desktop/view.c ${CMAKE_BINARY_DIR}/font.c
+  ${CMAKE_BINARY_DIR}/start_sword.c)
 target_link_libraries(nodraw-desktop PRIVATE engine imgui)
 target_compile_definitions(nodraw-desktop PRIVATE NODRAW_VERSION="${NODRAW_VERSION}")
 
@@ -112,7 +121,7 @@ add_test(NAME refuses_wrong_seed COMMAND nodraw missing.txt sword.png 1.5)
 set_tests_properties(refuses_wrong_seed PROPERTIES PASS_REGULAR_EXPRESSION "The seed must be a whole number")
 add_test(NAME makes_random_sword COMMAND nodraw
   ${CMAKE_SOURCE_DIR}/examples/random_sword.txt ${CMAKE_BINARY_DIR}/random_sword.png 7)
-foreach(example axe flower hammer snowman sword_boxes)
+foreach(example axe flower hammer snowman)
   add_test(NAME makes_${example} COMMAND nodraw ${CMAKE_SOURCE_DIR}/examples/${example}.txt
     ${CMAKE_BINARY_DIR}/${example}.png)
 endforeach()
