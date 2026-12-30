@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "nodes.h"
-#include "outline.h"
 #include "png.h"
 
 #include <math.h>
@@ -38,10 +37,11 @@ static bool draw_without_nodes(const Part object[SWORD_PARTS], const Palette *pa
     for (int i = 0; i < SWORD_PARTS; i++) {
         part_shade(&shaded, &parts[i], (Light){-1, -1, 1});
     }
-    drawn = image_create(image, 40, 40) && drawn;
+    drawn = image_create(image, 40, 40) && drawn && shaded_clean(&shaded)
+        && shaded_outline(&shaded, (Color){24, 20, 37, 255});
     shaded_color(&shaded, palette, image);
     shaded_free(&shaded);
-    return drawn && loose_pixels_remove(image) && outline_add(image, (Color){24, 20, 37, 255});
+    return drawn;
 }
 
 static void check_picture(const Value *object, double choice, const Palette *expected_palette, const char *path)

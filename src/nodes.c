@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "nodes.h"
 
-#include "outline.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -510,13 +509,14 @@ bool object_draw(const Object *object, int canvas, Image *image)
 {
     *image = (Image){0};
     ShadedImage shaded;
-    const bool made = object_shade(object, canvas, &shaded) && image_create(image, canvas, canvas);
+    // Not only where a line is drawn: art without an outline needs to be cleaned too.
+    const bool made = object_shade(object, canvas, &shaded) && shaded_clean(&shaded)
+        && image_create(image, canvas, canvas);
     if (made) {
         shaded_color(&shaded, &PALETTE_CLASSIC, image);
     }
     shaded_free(&shaded);
-    // Not in Outline: art without an outline needs this too.
-    return made && loose_pixels_remove(image);
+    return made;
 }
 
 static const Palette *to_palette(double choice)

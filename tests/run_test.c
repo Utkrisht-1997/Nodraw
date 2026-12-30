@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "outline.h"
 #include "png.h"
 #include "run.h"
 #include "sword.h"
@@ -28,6 +27,23 @@ static int count_pixels(const Image *image)
         count += image->pixels[i].a != 0;
     }
     return count;
+}
+
+// Counts filled pixels that touch the rest at one corner or not at all.
+static int count_loose(const Image *image)
+{
+    int loose = 0;
+    for (int i = 0; i < image->width * image->height; i++) {
+        int near = 0;
+        for (int j = 0; j < 9; j++) {
+            const int right = j % 3 - 1, down = j / 3 - 1;
+            const bool filled = image_get(image, i % image->width + right, i / image->width + down).a > 0;
+            // A side counts more than any single corner.
+            near += !filled || j == 4 ? 0 : right == 0 || down == 0 ? 2 : 1;
+        }
+        loose += image->pixels[i].a > 0 && near <= 1;
+    }
+    return loose;
 }
 
 // Runs a sword with every choice of parts, and prints how many pixels each one has.
@@ -478,11 +494,7 @@ int main(void)
         "one Shade node can feed two Colorize nodes");
     check(png_save(&burning, OUTPUT_DIR "/graph_fire.png"), "saved " OUTPUT_DIR "/graph_fire.png");
 
-    Image cleaned;
-    check(graph_run(&graph, fire_result, &cleaned) && loose_pixels_remove(&cleaned)
-            && same_image(&cleaned, &burning),
-        "a sword without an outline has no loose pixels");
-    image_free(&cleaned);
+    check(count_loose(&burning) == 0, "a sword without an outline has no loose pixels");
 
     graph_set(&graph, blade, 0, 14);
     check(graph_run(&graph, outlined_result, &shorter) && !same_image(&shorter, &sword),
