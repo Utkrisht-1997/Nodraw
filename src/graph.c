@@ -382,14 +382,16 @@ int graph_copy(Graph *to, const Graph *from, int index, bool new_names)
 {
     bool marked[GRAPH_MAX_NODES] = {false};
     int copies[GRAPH_MAX_NODES], count = to->count;
+    // Both can be the same graph, which grows here.
+    const int all = from->count;
     marked[index] = true;
-    for (int i = 0; i < from->count; i++) {
+    for (int i = 0; i < all; i++) {
         copies[i] = graph_is_marked(from, i, marked) ? count++ : NO_NODE;
     }
     if (count > GRAPH_MAX_NODES) {
         return NO_NODE;
     }
-    for (int i = 0; i < from->count; i++) {
+    for (int i = 0; i < all; i++) {
         if (copies[i] == NO_NODE) {
             continue;
         }
@@ -406,6 +408,66 @@ int graph_copy(Graph *to, const Graph *from, int index, bool new_names)
         }
     }
     return copies[index];
+}
+
+int graph_first_original(const Graph *originals, int original)
+{
+    while (original != NO_NODE && originals->nodes[original].original != NO_NODE) {
+        original = originals->nodes[original].original;
+    }
+    return original;
+}
+
+static double get_value(const Node *node, int setting)
+{
+    return setting < NODE_MAX_SETTINGS ? node->settings[setting] : node->hidden;
+}
+
+static void set_value(Node *node, int setting, double value)
+{
+    if (setting < NODE_MAX_SETTINGS) {
+        node->settings[setting] = value;
+    } else {
+        node->hidden = value != 0;
+    }
+}
+
+// Changes a setting of an original, and of all copies of it that don't have their own.
+static void change_original(Graph *graph, Graph *originals, int original, int setting, double value)
+{
+    set_value(&originals->nodes[original], setting, value);
+    for (int i = 0; i < graph->count; i++) {
+        if (graph->nodes[i].original == original && !graph->nodes[i].own[setting]) {
+            set_value(&graph->nodes[i], setting, value);
+        }
+    }
+    for (int i = 0; i < originals->count; i++) {
+        if (originals->nodes[i].original == original && !originals->nodes[i].own[setting]) {
+            change_original(graph, originals, i, setting, value);
+        }
+    }
+}
+
+void graph_changed(Graph *graph, Graph *originals, int box, int index, const Node *before, bool modify)
+{
+    Node *node = &graph->nodes[index];
+    int original = NO_NODE;
+    if (modify) {
+        // In a box inside of this one, the node has a nearer original, which isn't meant.
+        const int first = graph_first_original(originals, graph->nodes[box].original);
+        original = node->original;
+        while (original != NO_NODE && graph_box(originals, original, first) == NO_NODE) {
+            original = originals->nodes[original].original;
+        }
+    }
+    for (int i = 0; i <= NODE_MAX_SETTINGS; i++) {
+        if (get_value(node, i) != get_value(before, i)) {
+            node->own[i] = original == NO_NODE;
+            if (original != NO_NODE) {
+                change_original(graph, originals, original, i, get_value(node, i));
+            }
+        }
+    }
 }
 
 void graph_remove(Graph *graph, int index)

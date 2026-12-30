@@ -13,6 +13,8 @@ typedef struct {
     bool fitted;
     // The Group whose inside is shown, or NO_NODE for everything outside of groups.
     int inside;
+    // While this is ticked in there, changes go to the original and its other copies too.
+    bool modifies;
     // The node being dragged, or NO_NODE, and where in its box the mouse holds it.
     // When the view is moved, grip is the point that stays under the mouse.
     int dragged;

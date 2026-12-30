@@ -319,30 +319,43 @@ static void start_rename(Editor *editor, const Graph *graph, int index)
     SDL_strlcpy(editor->typed, graph->nodes[index].name, sizeof(editor->typed));
 }
 
-// Copies a node with its contents and their places. Returns the copy, or NO_NODE if there is no room.
-static int copy_node(Graph *to, Point *to_places, const Graph *from, const Point *places, int index, bool new_names)
+// Copies a node with its contents and their places to the originals, or from there to the graph. Each
+// node remembers its original. Returns the copy, or NO_NODE if there is no room.
+static int copy_node(Editor *editor, Graph *graph, int index, bool to_originals)
 {
+    Graph *from = to_originals ? graph : &originals.graph, *to = to_originals ? &originals.graph : graph;
+    const Point *places = to_originals ? editor->places : originals.places;
     bool marked[GRAPH_MAX_NODES] = {false};
     marked[index] = true;
     int next = to->count;
-    const int copy = graph_copy(to, from, index, new_names);
+    const int copy = graph_copy(to, from, index, !to_originals);
     for (int i = 0; copy != NO_NODE && i < from->count; i++) {
         if (graph_is_marked(from, i, marked)) {
-            to_places[next++] = places[i];
+            Node *node = to_originals ? &graph->nodes[i] : &graph->nodes[next];
+            node->original = to_originals ? next : i;
+            SDL_zeroa(node->own);
+            (to_originals ? originals.places : editor->places)[next++] = places[i];
         }
     }
     return copy;
 }
 
+// Counts the boxes that were made from the same original.
+static int count_copies(const Graph *graph, int index)
+{
+    const int original = graph_first_original(&originals.graph, graph->nodes[index].original);
+    int count = 0;
+    for (int i = 0; i < graph->count && original != NO_NODE; i++) {
+        count += graph_first_original(&originals.graph, graph->nodes[i].original) == original;
+    }
+    return count;
+}
+
 // As long as a single box was made from an original, both have the same name.
 static void rename_original(const Graph *graph, int index)
 {
-    const int original = graph->nodes[index].original;
-    int count = 0;
-    for (int i = 0; i < graph->count; i++) {
-        count += graph->nodes[i].original == original;
-    }
-    if (original != NO_NODE && count == 1) {
+    if (graph->nodes[index].kind == NODE_GROUP && count_copies(graph, index) == 1) {
+        const int original = graph_first_original(&originals.graph, graph->nodes[index].original);
         SDL_strlcpy(originals.graph.nodes[original].name, graph->nodes[index].name, NODE_NAME_SIZE);
     }
 }
@@ -644,6 +657,7 @@ static void look_into(Editor *editor, int group)
     editor->inside = group;
     editor->front = editor->dragged = editor->renamed = editor->source = NO_NODE;
     editor->fitted = true;
+    editor->modifies = false;
     select_only(editor, NO_NODE);
 }
 
@@ -790,8 +804,7 @@ static bool group_chosen(Editor *editor, Graph *graph)
         }
     }
     editor->places[group] = (Point){sum.x / count, sum.y / count};
-    graph->nodes[group].original = copy_node(&originals.graph, originals.places, graph, editor->places, group, false);
-    if (graph->nodes[group].original == NO_NODE) {
+    if (copy_node(editor, graph, group, true) == NO_NODE) {
         editor->message = "The menu has no room for it, so you can't add it again.";
     }
     editor->front = group;
@@ -897,11 +910,10 @@ static int show_originals(Editor *editor, Graph *graph)
         ImGui_PushIDInt(i);
         const int first = graph->count;
         if (from->nodes[i].group == NO_NODE && ImGui_MenuItem(from->nodes[i].name)) {
-            added = copy_node(graph, editor->places, from, originals.places, i, true);
+            added = copy_node(editor, graph, i, false);
             editor->message = added == NO_NODE ? "There is no room for so many nodes." : "";
         }
         if (added != NO_NODE && first < graph->count) {
-            graph->nodes[added].original = i;
             for (int j = first; j < graph->count; j++) {
                 editor->places[j] = point_move(editor->places[j], editor->menu.x - originals.places[i].x,
                     editor->menu.y - originals.places[i].y);
@@ -1041,6 +1053,16 @@ static void show_way_out(Editor *editor, const Graph *graph, float normal)
     const bool leaves = ImGui_Button("Back") || escape;
     ImGui_SameLine();
     ImGui_Text("Inside of %s", graph->nodes[editor->inside].name);
+    const int copies = count_copies(graph, editor->inside);
+    if (copies > 0) {
+        ImGui_SameLineEx(0, 30 * normal);
+        // The normal color of the box is too dark on this background.
+        ImGui_PushStyleColor(ImGuiCol_FrameBg, RGB(58, 74, 110));
+        ImGui_Checkbox("Modify the original", &editor->modifies);
+        ImGui_PopStyleColor();
+        ImGui_SameLine();
+        ImGui_TextDisabled(copies == 1 ? "(only this box uses it)" : "(%d boxes use it)", copies);
+    }
     if (leaves) {
         look_into(editor, graph->nodes[editor->inside].group);
     }
@@ -1085,7 +1107,13 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
             // A slider keeps the mouse until it is let go, and an open list reaches out of its box.
             const bool usable = ImGui_IsAnyItemActive() || ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup)
                 || (index == top && editor->source == NO_NODE && editor->dragged == NO_NODE && !editor->framing);
-            changed = show_box_settings(editor, graph, index, box_corner(editor, index, u), u, usable) || changed;
+            // Of a group, only the eye of its result can change here.
+            const int shown = graph_result(graph, index);
+            const Node before = graph->nodes[shown == NO_NODE ? index : shown];
+            if (show_box_settings(editor, graph, index, box_corner(editor, index, u), u, usable)) {
+                changed = true;
+                graph_changed(graph, &originals.graph, editor->inside, shown, &before, editor->modifies);
+            }
         }
     }
     if (editor->inside != NO_NODE) {

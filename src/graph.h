@@ -90,7 +90,8 @@ typedef struct {
     Attachment attached[NODE_MAX_INPUTS]; // Only used by Combine.
     int group;                            // The Group node that it is inside of, or NO_NODE.
     int result;                           // For a Group: the node inside that gives its result, or NO_NODE.
-    int original;                         // For a Group: what it was copied from, in the graph of originals.
+    int original;                         // What it was copied from, in the graph of originals, or NO_NODE.
+    bool own[NODE_MAX_SETTINGS + 1];      // This setting differs from the original. The last one is the eye.
     bool open[NODE_MAX_INPUTS];           // For Combine: stays a dot of its Group without a line too.
     char name[NODE_NAME_SIZE];            // No other node in the graph has the same.
 } Node;
@@ -155,6 +156,13 @@ bool graph_use_result(Graph *graph, int index, char *reason, size_t size);
 // Lines from outside are left out. With new names, a copy gets a number if its name is taken.
 // Returns the copy, or NO_NODE if there is no room.
 int graph_copy(Graph *to, const Graph *from, int index, bool new_names);
+
+// An original can be copied from another one. Returns the first of them, or NO_NODE.
+int graph_first_original(const Graph *originals, int original);
+
+// Call this after the user has changed settings or the eye of a node inside of a box. Before is how it
+// was. If modify is true, its original and all copies change too, but not what is their own.
+void graph_changed(Graph *graph, Graph *originals, int box, int index, const Node *before, bool modify);
 
 // Removes a node. What was connected to its first input takes its place, if that
 // fits. What is inside a Group comes out of it. All later nodes move down by one, so their index changes.
