@@ -69,61 +69,101 @@ Part pommel_part(Pommel pommel)
     return (Part){pommel_shape(pommel), {SURFACE_ROUND, pommel.size / 2}, MATERIAL_GOLD, SNAP_ROUND};
 }
 
-static double left_end(const Shape *shape)
-{
-    double left = 0;
-    for (int i = 0; i < shape->count; i++) {
-        left = fmin(left, shape->points[i].x);
-    }
-    return left;
-}
+typedef struct {
+    double left, right, top, bottom;
+} Box;
 
-static double bottom_end(const Shape *shape)
+static Box box_of(const Object *object)
 {
-    double bottom = 0;
-    for (int i = 0; i < shape->count; i++) {
-        bottom = fmax(bottom, shape->points[i].y);
-    }
-    return bottom;
-}
-
-// How far below its highest point the shape begins at this x.
-static double top_at(const Shape *shape, double x)
-{
-    double top = bottom_end(shape);
-    for (int i = 0; i < shape->count; i++) {
-        const Point a = shape->points[i];
-        const Point b = shape->points[(i + 1) % shape->count];
-        if ((a.x <= x) != (b.x <= x)) {
-            top = fmin(top, a.y + (x - a.x) * (b.y - a.y) / (b.x - a.x));
+    Box box = {INFINITY, -INFINITY, INFINITY, -INFINITY};
+    for (int i = 0; i < object->count; i++) {
+        const Shape *shape = &object->layers[i].shape;
+        for (int j = 0; j < shape->count; j++) {
+            box.left = fmin(box.left, shape->points[j].x);
+            box.right = fmax(box.right, shape->points[j].x);
+            box.top = fmin(box.top, shape->points[j].y);
+            box.bottom = fmax(box.bottom, shape->points[j].y);
         }
     }
-    return top;
+    return box;
+}
+
+// Where the object begins and ends at this x. It changes nothing if there is nothing.
+static void ends_at(const Object *object, double x, double *top, double *bottom)
+{
+    double highest = INFINITY, lowest = -INFINITY;
+    for (int i = 0; i < object->count; i++) {
+        const Shape *shape = &object->layers[i].shape;
+        for (int j = 0; j < shape->count; j++) {
+            const Point a = shape->points[j], b = shape->points[(j + 1) % shape->count];
+            if ((a.x <= x) != (b.x <= x)) {
+                const double y = a.y + (x - a.x) * (b.y - a.y) / (b.x - a.x);
+                highest = fmin(highest, y);
+                lowest = fmax(lowest, y);
+            }
+        }
+    }
+    if (highest <= lowest) {
+        *top = highest;
+        *bottom = lowest;
+    }
+}
+
+// How far the lower object must move down to sit below the upper one without a gap.
+static double find_drop(const Object *upper, const Object *lower)
+{
+    const Box above = box_of(upper), below = box_of(lower);
+    // Slightly inside, because exactly at the end there may be nothing left.
+    const double inside = 1e-9;
+    const double corners[] = {fmax(above.left, below.left) + inside, fmin(above.right, below.right) - inside};
+    const double touching = above.bottom - below.top;
+    double drop = touching;
+    for (int i = 0; i < 2; i++) {
+        double top = below.top, bottom = above.bottom, unused;
+        ends_at(upper, corners[i], &unused, &bottom);
+        ends_at(lower, corners[i], &top, &unused);
+        drop = fmin(drop, bottom - top);
+    }
+    // Otherwise two balls of the same size would end up in the same place.
+    return fmax(drop, touching - fmax(above.bottom - above.top, below.bottom - below.top) / 2);
+}
+
+static void move_down(Object *object, double distance)
+{
+    for (int i = 0; i < object->count; i++) {
+        object->layers[i].shape = shape_move(object->layers[i].shape, 0, distance);
+    }
+}
+
+void sword_stack(Object objects[SWORD_PARTS])
+{
+    double top = INFINITY, bottom = -INFINITY;
+    int last = -1;
+    for (int i = 0; i < SWORD_PARTS; i++) {
+        if (objects[i].count == 0) {
+            continue;
+        }
+        if (last >= 0) {
+            move_down(&objects[i], find_drop(&objects[last], &objects[i]));
+        }
+        const Box box = box_of(&objects[i]);
+        top = fmin(top, box.top);
+        bottom = fmax(bottom, box.bottom);
+        last = i;
+    }
+    for (int i = 0; i < SWORD_PARTS; i++) {
+        move_down(&objects[i], -(top + bottom) / 2);
+    }
 }
 
 void sword_assemble(Part parts[SWORD_PARTS])
 {
-    double tops[SWORD_PARTS] = {0};
-    int last = 0;
-    for (int i = 1; i < SWORD_PARTS; i++) {
-        const Shape *above = &parts[last].shape;
-        const Shape *below = &parts[i].shape;
-        if (above->count == 0) {
-            last = i;
-        }
-        if (above->count == 0 || below->count == 0) {
-            continue;
-        }
-        // A round part moves up until it covers the corners of the part above.
-        const double corner = fmax(left_end(above), left_end(below));
-        tops[i] = tops[last] + bottom_end(above) - top_at(below, corner);
-        last = i;
-    }
-
-    const double total = tops[last] + bottom_end(&parts[last].shape);
+    // These objects borrow the parts, so they must not be freed.
+    Object objects[SWORD_PARTS];
     for (int i = 0; i < SWORD_PARTS; i++) {
-        parts[i].shape = shape_move(parts[i].shape, 0, tops[i] - total / 2);
+        objects[i] = (Object){&parts[i], parts[i].shape.count > 0 ? 1 : 0};
     }
+    sword_stack(objects);
 }
 
 void sword_parts(Sword sword, Part parts[SWORD_PARTS])

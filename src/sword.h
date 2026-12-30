@@ -43,8 +43,11 @@ typedef struct {
 
 #define SWORD_PARTS 4
 
-// Joins any four parts from top to bottom, with (0, 0) in the middle. Each part
-// must hang down from (0, 0) and look the same on its left and right side.
+// Moves four objects below each other without gaps, with (0, 0) in the middle.
+// It changes their layers. An object without layers is skipped.
+void sword_stack(Object objects[SWORD_PARTS]);
+
+// The same for single parts. A part without corners is skipped.
 void sword_assemble(Part parts[SWORD_PARTS]);
 
 // Makes the parts of a sword and joins them.
