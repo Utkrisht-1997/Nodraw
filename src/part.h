@@ -39,6 +39,17 @@ typedef struct {
 // Turns the parts around (0, 0) and puts that point within a pixel of center.
 void parts_place(Part *parts, int count, Point center, double degrees);
 
+// Any number of parts, from back to front.
+typedef struct {
+    Part *layers;
+    int count;
+} Object;
+
+// Makes an object with copies of these parts. Parts without corners are left out.
+// Returns false if memory runs out. The caller must free it with object_free.
+bool object_create(Object *object, const Part *parts, int count);
+void object_free(Object *object);
+
 // Step goes from 0 (darkest) to PALETTE_SHADES - 1 (brightest).
 typedef struct {
     bool filled;

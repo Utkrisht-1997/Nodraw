@@ -56,7 +56,7 @@ static void check_picture(const Value *object, double choice, const Palette *exp
     }
 
     Image expected;
-    check(draw_without_nodes(object->object, expected_palette, &expected)
+    check(draw_without_nodes(object->object.layers, expected_palette, &expected)
             && outlined.image.width == 40 && outlined.image.height == 40
             && memcmp(outlined.image.pixels, expected.pixels, 40 * 40 * sizeof(Color)) == 0,
         "every pixel is the same as without nodes");
@@ -86,6 +86,28 @@ static void check_dot(void)
     value_free(NODE_OUTLINE, &outlined);
 }
 
+// Twenty balls in a row, which is far more than the parts of a sword.
+static void check_many_layers(void)
+{
+    enum { COUNT = 20 };
+    Part balls[COUNT + 1] = {0};
+    for (int i = 0; i < COUNT; i++) {
+        balls[i] = pommel_part((Pommel){4});
+        balls[i].shape = shape_move(balls[i].shape, 5 * i - 47.5, -2);
+    }
+    Value row = {0}, shaded = {0};
+    const bool ran = object_create(&row.object, balls, COUNT + 1)
+        && node_run(&(Node){NODE_SHADE, .settings = {100}}, (const Value *[NODE_MAX_INPUTS]){&row}, &shaded);
+    int filled = 0;
+    for (int i = 0; ran && i < 100 * 100; i++) {
+        filled += shaded.shaded.pixels[i].filled;
+    }
+    check(ran && row.object.count == COUNT, "a part without corners is left out");
+    check(filled == COUNT * 12, "an object can have twenty layers");
+    value_free(NODE_ASSEMBLE, &row);
+    value_free(NODE_SHADE, &shaded);
+}
+
 int main(void)
 {
     // Unlike the start values, no two settings of a node are the same here.
@@ -108,25 +130,31 @@ int main(void)
     Part joined[SWORD_PARTS];
     sword_parts(sword, joined);
     Value assembled = {0}, turned = {0};
-    ran = node_run(&(Node){NODE_ASSEMBLE}, inputs, &assembled);
+    ran = node_run(&(Node){NODE_ASSEMBLE}, inputs, &assembled) && assembled.object.count == SWORD_PARTS;
     for (int i = 0; i < SWORD_PARTS; i++) {
         printf("Part %d: ", i + 1);
-        check(ran && same_part(&assembled.object[i], &joined[i]), "same as without nodes");
+        check(ran && same_part(&assembled.object.layers[i], &joined[i]), "same as without nodes");
     }
 
     const Value *object[NODE_MAX_INPUTS] = {&assembled};
     ran = node_run(&(Node){NODE_ROTATE, .settings = {45}}, object, &turned);
     for (int i = 0; i < SWORD_PARTS; i++) {
         joined[i].shape = shape_rotate(joined[i].shape, (Point){0, 0}, 45);
-        ran = ran && same_part(&turned.object[i], &joined[i]);
+        ran = ran && same_part(&turned.object.layers[i], &joined[i]);
     }
     check(ran, "Rotate turns every part");
-    const Point tip = turned.object[0].shape.points[0];
+    if (!ran) {
+        return 1;
+    }
+    const Point tip = turned.object.layers[0].shape.points[0];
     printf("Turned 45 degrees, the tip is at (%.1f, %.1f)\n", tip.x, tip.y);
     check(tip.x > 0 && tip.y < 0, "the tip points to the top right");
 
     check_dot();
+    check_many_layers();
     check_picture(&turned, 0, &PALETTE_CLASSIC, OUTPUT_DIR "/nodes_classic.png");
     check_picture(&turned, 1, &PALETTE_FIRE, OUTPUT_DIR "/nodes_fire.png");
+    value_free(NODE_ASSEMBLE, &assembled);
+    value_free(NODE_ROTATE, &turned);
     return failures == 0 ? 0 : 1;
 }
