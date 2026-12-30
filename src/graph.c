@@ -235,7 +235,8 @@ bool graph_is_marked(const Graph *graph, int index, const bool marked[GRAPH_MAX_
     return index != NO_NODE;
 }
 
-// Counts the marked nodes whose result is needed outside, or not at all. Last is one of them.
+// Counts the marked nodes whose result is needed outside, or not at all. Last is one of them,
+// if possible one that is needed.
 static int count_results(const Graph *graph, const bool marked[GRAPH_MAX_NODES], int *last)
 {
     int count = 0;
@@ -251,7 +252,7 @@ static int count_results(const Graph *graph, const bool marked[GRAPH_MAX_NODES],
         }
         if (graph->nodes[i].kind != NODE_GROUP && graph_is_marked(graph, i, marked) && (outside || !inside)) {
             count++;
-            *last = i;
+            *last = outside || *last == NO_NODE ? i : *last;
         }
     }
     return count;
@@ -279,12 +280,10 @@ int graph_group(Graph *graph, const bool chosen[GRAPH_MAX_NODES], char *reason, 
         return NO_NODE;
     }
     for (int i = 0; i < group * NODE_MAX_INPUTS; i++) {
-        Node *node = &graph->nodes[i / NODE_MAX_INPUTS];
-        const int input = i % NODE_MAX_INPUTS;
-        // Combine always has free inputs, so an empty one says nothing.
-        if (input < node_info(node->kind)->input_count && graph_is_marked(graph, i / NODE_MAX_INPUTS, chosen)
-            && (node->inputs[input] != NO_NODE || node->kind != NODE_COMBINE)) {
-            node->open[input] = node->open[input] || !graph_is_marked(graph, node->inputs[input], chosen);
+        const int source = graph->nodes[i / NODE_MAX_INPUTS].inputs[i % NODE_MAX_INPUTS];
+        if (source != NO_NODE && graph_is_marked(graph, i / NODE_MAX_INPUTS, chosen)
+            && !graph_is_marked(graph, source, chosen)) {
+            graph->nodes[i / NODE_MAX_INPUTS].open[i % NODE_MAX_INPUTS] = true;
         }
     }
     for (int i = 0; i < group; i++) {
@@ -294,9 +293,9 @@ int graph_group(Graph *graph, const bool chosen[GRAPH_MAX_NODES], char *reason, 
     return group;
 }
 
-int graph_outermost(const Graph *graph, int index)
+int graph_box(const Graph *graph, int index, int group)
 {
-    while (graph->nodes[index].group != NO_NODE) {
+    while (index != NO_NODE && graph->nodes[index].group != group) {
         index = graph->nodes[index].group;
     }
     return index;
@@ -309,8 +308,12 @@ bool graph_group_dot(const Graph *graph, int group, int dot, int *node, int *inp
     for (int i = 0; i < graph->count * NODE_MAX_INPUTS; i++) {
         *node = i / NODE_MAX_INPUTS;
         *input = i % NODE_MAX_INPUTS;
-        const int source = graph->nodes[*node].inputs[*input];
-        if ((source != NO_NODE || graph->nodes[*node].open[*input]) && graph_is_marked(graph, *node, marked)
+        const Node *owner = &graph->nodes[*node];
+        const int source = owner->inputs[*input];
+        // Combine always has free inputs, so those say nothing.
+        const bool free = owner->kind == NODE_COMBINE ? owner->open[*input]
+                                                      : *input < node_info(owner->kind)->input_count;
+        if ((source != NO_NODE || free) && graph_is_marked(graph, *node, marked)
             && !graph_is_marked(graph, source, marked) && dot-- == 0) {
             return true;
         }

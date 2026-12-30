@@ -11,6 +11,8 @@ typedef struct {
     Camera camera;
     // As long as this is true, the camera shows all nodes.
     bool fitted;
+    // The Group whose inside is shown, or NO_NODE for everything outside of groups.
+    int inside;
     // The node being dragged, or NO_NODE, and where in its box the mouse holds it.
     // When the view is moved, grip is the point that stays under the mouse.
     int dragged;
