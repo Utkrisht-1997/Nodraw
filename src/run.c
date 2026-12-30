@@ -34,9 +34,9 @@ static bool find_needed(const Graph *graph, int index, const int *order, bool *n
 
 // Runs the nodes that were left out between two types: Shade, Color or both.
 // The caller must free the result with value_free, even after a failure.
-static bool convert(const Value *value, ValueType from, ValueType to, Value *result)
+static bool convert(const Value *value, ValueType from, ValueType to, double canvas, Value *result)
 {
-    const Node shade = {.kind = NODE_SHADE, .settings = {node_info(NODE_SHADE)->settings[0].start}};
+    const Node shade = {.kind = NODE_SHADE, .settings = {canvas}};
     const Node color = {.kind = NODE_COLOR};
     if (to == VALUE_SHADED) {
         return node_run(&shade, (const Value *[NODE_MAX_INPUTS]){value}, result);
@@ -67,7 +67,8 @@ static bool run_node(const Graph *graph, int index, Value *values)
         inputs[i] = &values[source];
         // A part is an object too, so it needs no conversion.
         if (type != info->inputs[i] && info->inputs[i] > VALUE_OBJECT) {
-            ran = convert(&values[source], type, info->inputs[i], &converted[i]);
+            const double canvas = node_info(NODE_SHADE)->settings[0].start;
+            ran = convert(&values[source], type, info->inputs[i], canvas, &converted[i]);
             inputs[i] = &converted[i];
         }
     }
@@ -88,12 +89,10 @@ bool graph_find_empty(const Graph *graph, int index, int *node, int *input)
         && !find_needed(graph, index, order, needed, node, input);
 }
 
-bool graph_run(const Graph *graph, int index, Image *image)
+// Like graph_run, but also makes an image of an object, with this canvas size.
+static bool run_result(const Graph *graph, int index, double canvas, Image *image)
 {
     *image = (Image){0};
-    if (index < 0 || index >= graph->count || node_info(graph->nodes[index].kind)->output != VALUE_IMAGE) {
-        return false;
-    }
     int order[GRAPH_MAX_NODES], empty, input;
     bool needed[GRAPH_MAX_NODES] = {false};
     if (!graph_order(graph, order) || !find_needed(graph, index, order, needed, &empty, &input)) {
@@ -111,7 +110,12 @@ bool graph_run(const Graph *graph, int index, Image *image)
             ran = run_node(graph, order[i], values);
         }
     }
-    if (ran) {
+    const ValueType type = node_info(graph->nodes[index].kind)->output;
+    if (ran && type != VALUE_IMAGE) {
+        Value converted = {0};
+        ran = convert(&values[index], type, VALUE_IMAGE, canvas, &converted);
+        *image = converted.image;
+    } else if (ran) {
         // The caller owns this image now, so it must not be freed below.
         *image = values[index].image;
         values[index].image = (Image){0};
@@ -121,4 +125,59 @@ bool graph_run(const Graph *graph, int index, Image *image)
     }
     free(values);
     return ran;
+}
+
+bool graph_run(const Graph *graph, int index, Image *image)
+{
+    *image = (Image){0};
+    return index >= 0 && index < graph->count && node_info(graph->nodes[index].kind)->output == VALUE_IMAGE
+        && run_result(graph, index, 0, image);
+}
+
+// Tells whether this node has a result that can be shown and that no other node uses.
+static bool is_loose(const Graph *graph, int index)
+{
+    int node, input;
+    bool loose = node_info(graph->nodes[index].kind)->output != VALUE_PALETTE
+        && !graph_find_empty(graph, index, &node, &input);
+    for (int i = 0; i < graph->count * NODE_MAX_INPUTS; i++) {
+        loose = loose && graph->nodes[i / NODE_MAX_INPUTS].inputs[i % NODE_MAX_INPUTS] != index;
+    }
+    return loose;
+}
+
+// Covers what was there before. Both pictures have the same middle.
+static void put_image(Image *image, const Image *top)
+{
+    const int left = (image->width - top->width) / 2, above = (image->height - top->height) / 2;
+    for (int i = 0; i < top->width * top->height; i++) {
+        if (top->pixels[i].a > 0) {
+            image_set(image, left + i % top->width, above + i / top->width, top->pixels[i]);
+        }
+    }
+}
+
+bool graph_run_all(const Graph *graph, Image *image)
+{
+    // Objects have no size of their own, so they get the largest canvas of all Shade nodes.
+    double canvas = node_info(NODE_SHADE)->settings[0].start;
+    for (int i = 0; i < graph->count; i++) {
+        const Node *node = &graph->nodes[i];
+        canvas = node->kind == NODE_SHADE && node->settings[0] > canvas ? node->settings[0] : canvas;
+    }
+    bool made = image_create(image, (int)canvas, (int)canvas);
+    for (int i = 0; made && i < graph->count; i++) {
+        if (is_loose(graph, i)) {
+            Image one;
+            made = run_result(graph, i, canvas, &one);
+            if (made) {
+                put_image(image, &one);
+            }
+            image_free(&one);
+        }
+    }
+    if (!made) {
+        image_free(image);
+    }
+    return made;
 }

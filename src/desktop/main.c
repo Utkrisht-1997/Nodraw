@@ -52,6 +52,7 @@ typedef struct {
     Editor editor;
     SDL_Texture *picture;
     int brightness;
+    bool all_layers; // Otherwise the picture shows only what reaches Output.
 } App;
 
 // Returns false, keeping the old picture, if the graph can't make one.
@@ -63,7 +64,10 @@ static bool update_picture(App *app)
     // If nothing reaches the output, the picture is empty but keeps its size.
     const int size = app->picture != NULL ? app->picture->w : 32;
     const bool empty = graph_find_empty(&app->graph, output, &node, &input);
-    if (!(empty ? image_create(&image, size, size) : graph_run(&app->graph, output, &image))) {
+    const bool made = app->all_layers ? graph_run_all(&app->graph, &image)
+        : empty                       ? image_create(&image, size, size)
+                                      : graph_run(&app->graph, output, &image);
+    if (!made) {
         SDL_SetError("The picture can't be made.");
         return false;
     }
@@ -80,6 +84,7 @@ static bool update_picture(App *app)
 static bool reset(App *app)
 {
     app->brightness = START_BRIGHTNESS;
+    app->all_layers = false;
     app->graph = app->start;
     editor_arrange(&app->editor, &app->graph);
     return update_picture(app);
@@ -155,12 +160,28 @@ static void show_picture(const App *app)
     ImGui_Dummy((ImVec2){width, height});
 }
 
+static void show_view_switch(App *app)
+{
+    const bool before = app->all_layers;
+    if (ImGui_RadioButton("Output", !app->all_layers)) {
+        app->all_layers = false;
+    }
+    ImGui_SameLine();
+    if (ImGui_RadioButton("All layers", app->all_layers)) {
+        app->all_layers = true;
+    }
+    if (app->all_layers != before && !update_picture(app)) {
+        app->editor.message = "The picture can't be made.";
+    }
+}
+
 static void show_panel(App *app, float width)
 {
     const ImVec2 window = ImGui_GetIO()->DisplaySize;
     ImGui_SetNextWindowPos((ImVec2){window.x - width, 0}, ImGuiCond_Always);
     ImGui_SetNextWindowSize((ImVec2){width, window.y}, ImGuiCond_Always);
     ImGui_Begin("Sword", NULL, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
+    show_view_switch(app);
     show_picture(app);
     if (ImGui_Button("Open...")) {
         open_ask(app->window);

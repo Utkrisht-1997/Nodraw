@@ -135,12 +135,55 @@ static void check_empty_inputs(void)
     check(!graph_find_empty(&graph, NO_NODE, &node, &input), "a missing node has no inputs");
 }
 
+static void check_all_layers(void)
+{
+    Graph graph = {0};
+    Image all = {0}, alone = {0}, small = {0};
+    check(graph_run_all(&graph, &all) && all.width == 32 && count_pixels(&all) == 0,
+        "an empty graph is an empty picture");
+    image_free(&all);
+
+    const int large = graph_add(&graph, NODE_ELLIPSE), output = graph_add(&graph, NODE_OUTPUT);
+    alone = picture_of(&graph, large, output);
+    graph_add(&graph, NODE_PALETTE);
+    graph_add(&graph, NODE_ROTATE);
+    check(graph_run_all(&graph, &all) && same_image(&all, &alone), "a palette and an unconnected Rotate don't show");
+    image_free(&all);
+
+    const int little = graph_add(&graph, NODE_RECTANGLE);
+    graph_set(&graph, little, 0, 4);
+    graph_set(&graph, little, 1, 4);
+    small = picture_of(&graph, little, output);
+    graph_connect(&graph, large, output, 0);
+    bool front = graph_run_all(&graph, &all) && !same_image(&all, &alone);
+    for (int i = 0; front && i < 32 * 32; i++) {
+        const Color *expected = small.pixels[i].a > 0 ? &small.pixels[i] : &alone.pixels[i];
+        front = memcmp(&all.pixels[i], expected, sizeof(Color)) == 0;
+    }
+    check(front, "an unconnected shape is in front of the older one");
+    image_free(&all);
+
+    // Wider than the usual canvas, so it would be cut off there.
+    graph_set(&graph, little, 0, 60);
+    const int shade = graph_add(&graph, NODE_SHADE);
+    graph_set(&graph, shade, 0, 64);
+    graph_connect(&graph, large, shade, 0);
+    graph_connect(&graph, shade, output, 0);
+    check(graph_run_all(&graph, &all) && all.width == 64 && image_get(&all, 1, 32).a == 0
+            && image_get(&all, 2, 32).a > 0 && image_get(&all, 61, 32).a > 0,
+        "an unconnected shape gets the largest canvas");
+    image_free(&all);
+    image_free(&alone);
+    image_free(&small);
+}
+
 int main(void)
 {
     check_empty_inputs();
     check_missing_parts();
     check_left_out_nodes();
     check_single_parts();
+    check_all_layers();
 
     // Added back to front, so running them by number would not work.
     Graph graph = {0};
