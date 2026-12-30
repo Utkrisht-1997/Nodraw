@@ -108,6 +108,27 @@ static void check_many_layers(void)
     value_free(NODE_SHADE, &shaded);
 }
 
+static void check_own_color(void)
+{
+    Part part = guard_part((Guard){11, 2});
+    const Value object = {.object = {&part, 1}};
+    Value colored = {0}, golden = {0};
+    // Pink, with a green of its own as the brightest shade.
+    const Node pink = {NODE_OWN_COLOR, .settings = {0xF08CB4, -1, -1, 0x00FF10}};
+    bool ran = node_run(&pink, (const Value *[NODE_MAX_INPUTS]){&object}, &colored);
+    Color expected[PALETTE_SHADES];
+    color_shades((Color){240, 140, 180, 255}, expected);
+    expected[3] = (Color){0, 255, 16, 255};
+    check(ran && memcmp(colored.object.layers[0].own, expected, sizeof(expected)) == 0,
+        "three shades follow the color, and one is chosen");
+
+    const Node gold = {NODE_MATERIAL, .settings = {2, 0, 4}};
+    ran = ran && node_run(&gold, (const Value *[NODE_MAX_INPUTS]){&colored}, &golden);
+    check(ran && golden.object.layers[0].own[0].a == 0, "a material after it replaces the color");
+    value_free(NODE_OWN_COLOR, &colored);
+    value_free(NODE_MATERIAL, &golden);
+}
+
 // Every material must get brighter from shade to shade, or the shading looks wrong.
 static void check_shades(void)
 {
@@ -255,6 +276,7 @@ int main(void)
     check_materials();
     check_nested();
     check_shades();
+    check_own_color();
     check_basic_shape(NODE_RECTANGLE);
     check_basic_shape(NODE_ELLIPSE);
     check_picture(&turned, 0, &PALETTE_CLASSIC, OUTPUT_DIR "/nodes_classic.png");
