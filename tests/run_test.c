@@ -677,6 +677,39 @@ static void check_modify(void)
     check(nodes[same].hidden && nodes[own].settings[0] == 12, "it can still pass on its other changes");
 }
 
+// Original 1 is a box with square 0. Original 4 is made from a box that has a copy of it inside.
+static void check_modify_inside(void)
+{
+    static Graph graph, originals;
+    char reason[160];
+    add_square(&originals, 9);
+    graph_group(&originals, (bool[GRAPH_MAX_NODES]){[0] = true}, reason, sizeof(reason));
+    add_copy(&originals, &originals, 1);
+    graph_group(&originals, (bool[GRAPH_MAX_NODES]){[3] = true}, reason, sizeof(reason));
+    Node *nodes = graph.nodes;
+    const int alone = add_copy(&graph, &originals, 1) - 1, outer = add_copy(&graph, &originals, 4);
+    const int inner = outer - 1, square = outer - 2, same = add_copy(&graph, &originals, 4) - 2;
+
+    Node before = nodes[square];
+    graph_set(&graph, square, 0, 11);
+    graph_changed(&graph, &originals, outer, square, &before, true);
+    check(nodes[same].settings[0] == 11 && originals.nodes[2].settings[0] == 11, "the outer original changes");
+    check(nodes[alone].settings[0] == 9 && originals.nodes[0].settings[0] == 9, "but not the one of the box inside");
+
+    before = nodes[square];
+    nodes[square].hidden = true;
+    graph_changed(&graph, &originals, inner, square, &before, true);
+    check(nodes[alone].hidden && nodes[same].hidden && originals.nodes[0].hidden && originals.nodes[2].hidden,
+        "seen from the box inside, its own original changes, and with it all others");
+
+    const int added = add_square(&graph, 5);
+    nodes[added].group = outer;
+    before = nodes[added];
+    graph_set(&graph, added, 0, 6);
+    graph_changed(&graph, &originals, outer, added, &before, true);
+    check(nodes[added].settings[0] == 6 && originals.nodes[0].settings[0] == 9, "a node without an original is alone");
+}
+
 static void check_combine_eyes(void)
 {
     Graph graph = {0};
@@ -832,6 +865,7 @@ int main(void)
     check_result();
     check_copy();
     check_modify();
+    check_modify_inside();
     check_combine_eyes();
     check_layer_node();
     check_layers();
