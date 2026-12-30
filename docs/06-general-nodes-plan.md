@@ -19,7 +19,7 @@ simpler nodes. Until now the sword parts were fixed in the code.
 | Can layers be seen before they are combined? | Yes, with a view of all layers or only the visible ones |
 | Can materials and surfaces be changed? | Yes: more built-in materials, own colours, and own surfaces drawn as a curve |
 | Can layers be saved separately? | Yes, each one as its own picture |
-| Can a game engine light the art itself? | Yes. Saving can add pictures with the surface and the material |
+| Can a game engine light the art itself? | Yes. Saving can add pictures with the surface, the height and the material, so that light and shadow follow the lamp |
 | What are layers for? | Order and complex shapes now, animating each layer later |
 
 ## Objects and layers
@@ -74,12 +74,15 @@ Saving gives a choice: the finished picture, or one PNG for every layer.
 ### Saving pictures for the light of a game engine
 
 The finished picture already has light in it. If a game engine adds its own, the art is lit
-twice. So saving can add three more pictures, for the finished picture or for every layer:
+twice. So saving can add four more pictures, for the finished picture or for every layer.
+**The goal:** the art feels solid in a game. When a lamp moves or a sword is tilted, the
+bright and dark sides change, and so does the shadow.
 
 | Picture | What each pixel says | What the engine does with it |
 |---|---|---|
 | **Colour without light** | The base colour of the material | Adds its own light |
 | **Normal map** | Which way the surface faces, written as a colour | Lights the side that faces a lamp |
+| **Height map** | How far it sticks out towards the viewer | Finds what is in the way of a lamp: the guard throws a shadow on the blade, and the sword on the ground |
 | **Material map** | How metallic and how shiny it is | Makes steel glint, but not leather |
 
 - It is a choice when saving, because many pixel art games don't use such light.
@@ -88,6 +91,13 @@ twice. So saving can add three more pictures, for the finished picture or for ev
 - The outline has no surface. It faces the viewer and is not shiny.
 - The light of an engine is usually smooth. It only keeps the four shades of pixel art if
   the game uses a shader for that.
+- The height adds up through the layers: a layer in front starts higher than the one behind
+  it. How thick a layer is becomes a setting, with a start value that looks right.
+- Engines read a normal map by themselves, but not a height map. So Nodraw comes with a
+  **small shader for Godot** that makes the shadows, and an example scene with a lamp that
+  can be moved. Unity can follow later.
+- It stays a flat picture. The sword can turn like the hand of a clock, but it can't show
+  its back or its edge.
 - Engines expect different things, such as which way is up in a normal map. This is checked
   for Godot and Unity first, before the format is fixed.
 - How metallic and shiny each material is, is decided in that session. For a material of
@@ -158,14 +168,14 @@ one attached part into the next, as in today's sword.
 | 40 | Make a node | Select boxes, turn them into one, choose its settings, and open it again |
 | 41 | The sword from general nodes | Open the Blade node and see how it is made. Assemble and Color are gone |
 | 42 | Save and open | Close Nodraw and continue the next day |
-| 43 | Save pictures | Save the finished picture, **or every layer as its own picture**. Add the pictures that a game engine needs for its own light |
-| 44 | **Trial by the owner** | Make something that is not a sword, without help |
+| 43 | Save pictures | Save the finished picture, **or every layer as its own picture** |
+| 44 | Light in a game | **Move a lamp around your sword in Godot**, tilt it, and see light and shadow follow |
+| 45 | **Trial by the owner** | Make something that is not a sword, without help |
 
-Most of them need two to four pull requests of the usual size. Session 43 needs about six:
-the finished picture, the layers, the choices when saving, and one for each of the three
-pictures for a game engine.
+Most of them need two to four pull requests of the usual size. Session 44 needs about six:
+one for each of the four pictures, the shader, and the example scene.
 
-**Session 44 is the stop-or-go point** that session 34 was before.
+**Session 45 is the stop-or-go point** that session 34 was before.
 
 ## After the trial
 
@@ -191,5 +201,5 @@ if it is missed:
 | Question | Proposal | Decide before |
 |---|---|---|
 | Should the canvas grow if the object doesn't fit? | A choice in Output: fixed size, or grow to fit | Session 38 |
-| Can a node after Combine change just one layer? | Not at first. Put the node before Combine | Session 44 |
+| Can a node after Combine change just one layer? | Not at first. Put the node before Combine | Session 45 |
 | Can a node that was made be used in other files? | Later. First only inside the same file | After the trial |
