@@ -191,6 +191,22 @@ static bool run_scale(const double *settings, const Value *const *inputs, Value 
     return true;
 }
 
+static bool run_mirror(const double *settings, const Value *const *inputs, Value *output)
+{
+    Object *object = &output->object;
+    if (!object_create(object, inputs[0]->object.layers, inputs[0]->object.count)) {
+        return false;
+    }
+    const double x_sign = settings[0] == 0 ? -1 : 1;
+    for (int i = 0; i < object->count; i++) {
+        Shape *shape = &object->layers[i].shape;
+        for (int j = 0; j < shape->count; j++) {
+            shape->points[j] = (Point){shape->points[j].x * x_sign, shape->points[j].y * -x_sign};
+        }
+    }
+    return true;
+}
+
 static bool run_material(const double *settings, const Value *const *inputs, Value *output)
 {
     Object *object = &output->object;
@@ -303,6 +319,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_MOVE] = run_move,
     [NODE_ROTATE] = run_rotate,
     [NODE_SCALE] = run_scale,
+    [NODE_MIRROR] = run_mirror,
     [NODE_MATERIAL] = run_material,
     [NODE_OWN_COLOR] = run_own_color,
     [NODE_SHADE] = run_shade,
