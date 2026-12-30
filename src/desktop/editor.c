@@ -10,22 +10,19 @@
 
 // Only dots of the same colour can be connected.
 static const ImU32 type_colors[] = {
-    [VALUE_PART] = RGB(230, 180, 80),
+    [VALUE_PART] = RGB(110, 190, 120),
     [VALUE_OBJECT] = RGB(110, 190, 120),
     [VALUE_SHADED] = RGB(170, 170, 180),
     [VALUE_PALETTE] = RGB(210, 120, 200),
     [VALUE_IMAGE] = RGB(90, 170, 240),
 };
 
-static const char *const input_names[NODE_KIND_COUNT][NODE_MAX_INPUTS] = {
-    [NODE_ASSEMBLE] = {"Blade", "Guard", "Handle", "Pommel"},
-    [NODE_ROTATE] = {"Object"},
-    [NODE_MATERIAL] = {"Object"},
-    [NODE_SHADE] = {"Object"},
-    [NODE_COLOR] = {"Shaded", "Palette"},
-    [NODE_OUTLINE] = {"Image"},
-    [NODE_OUTPUT] = {"Image"},
-};
+static const char *input_name(NodeKind kind, int input)
+{
+    static const char *const parts[] = {"Blade", "Guard", "Handle", "Pommel"};
+    static const char *const types[] = {"Object", "Object", "Shaded", "Palette", "Image"};
+    return kind == NODE_ASSEMBLE ? parts[input] : types[node_info(kind)->inputs[input]];
+}
 
 // Here and below, u is how many pixels of the screen one unit is.
 static void show_dot(ImDrawList *list, ImVec2 place, float u, ValueType type)
@@ -96,7 +93,7 @@ static void show_box(ImDrawList *list, NodeKind kind, ImVec2 corner, float u, Im
 
     for (int i = 0; i < info->input_count; i++) {
         const float top = title_bottom + (i * ROW_HEIGHT + 5) * u;
-        ImDrawList_AddText(list, (ImVec2){x + 12 * u, top + 4 * u}, RGB(200, 200, 210), input_names[kind][i]);
+        ImDrawList_AddText(list, (ImVec2){x + 12 * u, top + 4 * u}, RGB(200, 200, 210), input_name(kind, i));
         show_dot(list, input_dot(corner, i, u), u, info->inputs[i]);
     }
 }
@@ -291,7 +288,7 @@ static void show_message(ImDrawList *list, const Editor *editor, Graph *graph, I
         if (editor->reason[0] == '\0') {
             const NodeKind kind = graph->nodes[node].kind;
             SDL_snprintf(text, sizeof(text), "%s of %s isn't connected, so the picture is empty.",
-                input_names[kind][input], node_info(kind)->name);
+                input_name(kind, input), node_info(kind)->name);
         }
     }
     ImDrawList_AddText(list, place, color, text);

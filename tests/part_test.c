@@ -51,6 +51,41 @@ static void check_box(void)
     image_free(&image);
 }
 
+static int brightness(Color color)
+{
+    return 3 * color.r + 6 * color.g + color.b;
+}
+
+static void check_shades(void)
+{
+    bool ordered = true;
+    Color shades[PALETTE_SHADES];
+    for (int i = 0; i < 6 * 6 * 6; i++) {
+        const Color color = {(uint8_t)(i % 6 * 51), (uint8_t)(i / 6 % 6 * 51), (uint8_t)(i / 36 * 51), 255};
+        color_shades(color, shades);
+        for (int j = 1; j < PALETTE_SHADES; j++) {
+            ordered = ordered && brightness(shades[j]) >= brightness(shades[j - 1]);
+        }
+        ordered = ordered && memcmp(&shades[2], &color, sizeof(Color)) == 0;
+    }
+    check(ordered, "shades of any color go from dark to bright, and one is the color itself");
+
+    ShadedImage shaded;
+    Image image;
+    if (!shaded_create(&shaded, 4, 4) || !image_create(&image, 4, 4)) {
+        failures++;
+        shaded_free(&shaded);
+        return;
+    }
+    Part part = {{{{0, 0}, {4, 0}, {4, 4}, {0, 4}}, 4}, {SURFACE_FLAT, 0}, MATERIAL_GOLD};
+    color_shades((Color){200, 60, 160, 255}, part.own);
+    part_shade(&shaded, &part, TOP_LEFT);
+    shaded_color(&shaded, &PALETTE_FIRE, &image);
+    check(has_color(&image, 1, 1, (Color){200, 60, 160, 255}), "an own color doesn't follow the palette");
+    shaded_free(&shaded);
+    image_free(&image);
+}
+
 static void draw_sword(Image *image, Sword sword, double x, const Palette *palette)
 {
     ShadedImage shaded;
@@ -74,6 +109,7 @@ int main(void)
     ShadedImage wrong;
     check(!shaded_create(&wrong, 0, 8) && !shaded_create(&wrong, 8, IMAGE_MAX_SIZE + 1), "wrong sizes are refused");
     check_box();
+    check_shades();
 
     const int scale = 8;
     Image small, large;
