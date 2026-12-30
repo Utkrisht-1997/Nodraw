@@ -56,7 +56,7 @@ Part blade_part(Blade blade)
 
 Part guard_part(Guard guard)
 {
-    return (Part){guard_shape(guard), {SURFACE_BEVEL, 1}, MATERIAL_GOLD};
+    return (Part){guard_shape(guard), {SURFACE_BEVEL, 1}, MATERIAL_GOLD, SNAP_LEAD};
 }
 
 Part handle_part(Handle handle)
@@ -66,7 +66,7 @@ Part handle_part(Handle handle)
 
 Part pommel_part(Pommel pommel)
 {
-    return (Part){pommel_shape(pommel), {SURFACE_ROUND, pommel.size / 2}, MATERIAL_GOLD};
+    return (Part){pommel_shape(pommel), {SURFACE_ROUND, pommel.size / 2}, MATERIAL_GOLD, SNAP_ROUND};
 }
 
 static double left_end(const Shape *shape)
@@ -144,56 +144,7 @@ void sword_shapes(Sword sword, Shape shapes[SWORD_PARTS])
     }
 }
 
-static Point middle_of(const Shape *shape)
-{
-    Point middle = {0, 0};
-    for (int i = 0; i < shape->count; i++) {
-        middle.x += shape->points[i].x / shape->count;
-        middle.y += shape->points[i].y / shape->count;
-    }
-    return middle;
-}
-
-// The move that puts a point on the nearest middle or corner of a pixel.
-static Point to_pixel(Point point, bool corner)
-{
-    const double half = corner ? 0 : 0.5;
-    // Slightly off, so no edge runs exactly through the middle of other pixels.
-    const double nudge = 0.0001;
-    const double x = floor(point.x + 0.5 - half) + half + nudge;
-    const double y = floor(point.y + 0.5 - half) + half + nudge;
-    return (Point){x - point.x, y - point.y};
-}
-
-// A circle 6 pixels wide has its middle between two pixels, not on one.
-static bool has_even_size(const Shape *shape)
-{
-    const Point middle = middle_of(shape);
-    double radius = 0;
-    for (int i = 0; i < shape->count; i++) {
-        radius = fmax(radius, hypot(shape->points[i].x - middle.x, shape->points[i].y - middle.y));
-    }
-    return lround(radius * 2) % 2 == 0;
-}
-
 void sword_place(Part parts[SWORD_PARTS], Point center, double degrees)
 {
-    for (int i = 0; i < SWORD_PARTS; i++) {
-        const Shape turned = shape_rotate(parts[i].shape, (Point){0, 0}, degrees);
-        parts[i].shape = shape_move(turned, center.x, center.y);
-    }
-
-    // The whole sword follows the guard, so no gaps can open around it. Without a
-    // guard, it follows the first part there is.
-    int leader = parts[1].shape.count > 0 ? 1 : 0;
-    while (leader < SWORD_PARTS - 1 && parts[leader].shape.count == 0) {
-        leader++;
-    }
-    const Point move = to_pixel(middle_of(&parts[leader].shape), false);
-    for (int i = 0; i < SWORD_PARTS; i++) {
-        parts[i].shape = shape_move(parts[i].shape, move.x, move.y);
-    }
-    const Shape *pommel = &parts[3].shape;
-    const Point pommel_move = to_pixel(middle_of(pommel), has_even_size(pommel));
-    parts[3].shape = shape_move(parts[3].shape, pommel_move.x, pommel_move.y);
+    parts_place(parts, SWORD_PARTS, center, degrees);
 }

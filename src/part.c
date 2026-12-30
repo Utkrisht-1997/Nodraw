@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "part.h"
 
+#include <math.h>
 #include <stdlib.h>
 
 const Palette PALETTE_CLASSIC = {{
@@ -14,6 +15,69 @@ const Palette PALETTE_FIRE = {{
     [MATERIAL_GOLD] = {{36, 30, 44, 255}, {62, 54, 72, 255}, {96, 88, 108, 255}, {146, 138, 156, 255}},
     [MATERIAL_LEATHER] = {{30, 20, 28, 255}, {58, 34, 40, 255}, {90, 50, 50, 255}, {128, 76, 64, 255}},
 }};
+
+static Point middle_of(const Shape *shape)
+{
+    Point middle = {0, 0};
+    for (int i = 0; i < shape->count; i++) {
+        middle.x += shape->points[i].x / shape->count;
+        middle.y += shape->points[i].y / shape->count;
+    }
+    return middle;
+}
+
+// The move that puts a point on the nearest middle or corner of a pixel.
+static Point to_pixel(Point point, bool corner)
+{
+    const double half = corner ? 0 : 0.5;
+    // Slightly off, so no edge runs exactly through the middle of other pixels.
+    const double nudge = 0.0001;
+    const double x = floor(point.x + 0.5 - half) + half + nudge;
+    const double y = floor(point.y + 0.5 - half) + half + nudge;
+    return (Point){x - point.x, y - point.y};
+}
+
+// A circle 6 pixels wide has its middle between two pixels, not on one.
+static bool has_even_size(const Shape *shape)
+{
+    const Point middle = middle_of(shape);
+    double radius = 0;
+    for (int i = 0; i < shape->count; i++) {
+        radius = fmax(radius, hypot(shape->points[i].x - middle.x, shape->points[i].y - middle.y));
+    }
+    return lround(radius * 2) % 2 == 0;
+}
+
+static Point pixel_move(const Part *part)
+{
+    return to_pixel(middle_of(&part->shape), part->snap == SNAP_ROUND && has_even_size(&part->shape));
+}
+
+void parts_place(Part *parts, int count, Point center, double degrees)
+{
+    int leader = -1;
+    for (int i = 0; i < count; i++) {
+        const Shape turned = shape_rotate(parts[i].shape, (Point){0, 0}, degrees);
+        parts[i].shape = shape_move(turned, center.x, center.y);
+        const bool leads = parts[i].snap == SNAP_LEAD && (leader < 0 || parts[leader].snap != SNAP_LEAD);
+        if (parts[i].shape.count > 0 && (leader < 0 || leads)) {
+            leader = i;
+        }
+    }
+    if (leader < 0) {
+        return;
+    }
+
+    // All parts make the same move first, so no gaps can open between them.
+    const Point move = pixel_move(&parts[leader]);
+    for (int i = 0; i < count; i++) {
+        parts[i].shape = shape_move(parts[i].shape, move.x, move.y);
+        if (parts[i].snap == SNAP_ROUND) {
+            const Point own = pixel_move(&parts[i]);
+            parts[i].shape = shape_move(parts[i].shape, own.x, own.y);
+        }
+    }
+}
 
 bool shaded_create(ShadedImage *shaded, int width, int height)
 {
