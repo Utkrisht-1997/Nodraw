@@ -148,17 +148,18 @@ static void show_box(ImDrawList *list, const Graph *graph, int index, ImVec2 cor
 
     for (int i = 0; i < count_dots(graph, index); i++) {
         const float top = title_bottom + (i * ROW_HEIGHT + 5) * u;
-        // Many objects can be connected here, so their names say more.
-        const bool named = kind == NODE_COMBINE && node->inputs[i] != NO_NODE;
         int inner = index, input = i;
         const bool behind = kind == NODE_GROUP && graph_group_dot(graph, index, i, &inner, &input);
-        // Inside, most dots are called Object, so the name of the box there says more.
-        const char *name = named ? graph->nodes[graph_outermost(graph, node->inputs[i])].name
-            : behind             ? graph->nodes[inner].name
-                                 : input_name(kind, i);
+        const Node *owner = &graph->nodes[inner];
+        // Many objects can be connected to Combine, so their names say more.
+        const bool named = owner->kind == NODE_COMBINE && owner->inputs[input] != NO_NODE;
+        // Most single inputs are called Object, so the name of the node inside says more.
+        const char *name = named ? graph->nodes[graph_outermost(graph, owner->inputs[input])].name
+            : behind && node_info(owner->kind)->input_count == 1 ? owner->name
+                                                                 : input_name(owner->kind, input);
         show_name(list, corner, (ImVec2){x + 12 * u, top + 4 * u}, (named ? EYE_LEFT - 24 : BOX_WIDTH) * u,
             RGB(200, 200, 210), name);
-        show_dot(list, input_dot(corner, i, u), u, node_info(graph->nodes[inner].kind)->inputs[input]);
+        show_dot(list, input_dot(corner, i, u), u, node_info(owner->kind)->inputs[input]);
     }
 }
 
@@ -326,7 +327,9 @@ static bool show_box_settings(Editor *editor, Graph *graph, int index, ImVec2 co
         show_rename(editor, graph, corner, u);
     }
     const ImVec2 eye = {corner.x + EYE_LEFT * u, corner.y + TITLE_HEIGHT * u / 2};
-    bool changed = kind != NODE_GROUP && show_eye(&graph->nodes[index].hidden, eye, u);
+    // A group draws nothing itself, so its eye is that of its result.
+    const int result = kind == NODE_GROUP ? graph_group_result(graph, index) : index;
+    bool changed = result != NO_NODE && show_eye(&graph->nodes[result].hidden, eye, u);
     if (kind == NODE_COMBINE) {
         changed = show_objects(editor, graph, index, corner, u) || changed;
     }
@@ -383,9 +386,7 @@ static int find_dot(const Editor *editor, const Graph *graph, Point mouse, int *
     double nearest = 11 * 11;
     int found = NO_NODE;
     for (int i = 0; i < graph->count; i++) {
-        // The dots of a group can't be used yet.
-        if (graph->nodes[i].group != NO_NODE || graph->nodes[i].kind == NODE_GROUP
-            || (input == NULL && graph->nodes[i].kind == NODE_OUTPUT)) {
+        if (graph->nodes[i].group != NO_NODE || (input == NULL && graph->nodes[i].kind == NODE_OUTPUT)) {
             continue;
         }
         // A box that lies above this one hides its dots.
@@ -393,7 +394,7 @@ static int find_dot(const Editor *editor, const Graph *graph, Point mouse, int *
             continue;
         }
         const ImVec2 corner = {(float)editor->places[i].x, (float)editor->places[i].y};
-        const int count = input == NULL ? 1 : dot_count(&graph->nodes[i]);
+        const int count = input == NULL ? 1 : count_dots(graph, i);
         for (int j = 0; j < count; j++) {
             const ImVec2 dot = input == NULL ? output_dot(corner, 1) : input_dot(corner, j, 1);
             const double x = mouse.x - dot.x, y = mouse.y - dot.y;
@@ -405,6 +406,13 @@ static int find_dot(const Editor *editor, const Graph *graph, Point mouse, int *
                 }
             }
         }
+    }
+    // The line itself goes to a node inside of the group.
+    if (found != NO_NODE && graph->nodes[found].kind == NODE_GROUP) {
+        if (input == NULL) {
+            return graph_group_result(graph, found);
+        }
+        graph_group_dot(graph, found, *input, &found, input);
     }
     return found;
 }
@@ -474,8 +482,12 @@ static void show_fitting_inputs(ImDrawList *list, const Editor *editor, const Gr
 {
     char reason[160];
     for (int i = 0; i < graph->count; i++) {
-        for (int j = 0; graph->nodes[i].group == NO_NODE && j < dot_count(&graph->nodes[i]); j++) {
-            if (graph_can_connect(graph, editor->source, i, j, reason, sizeof(reason))) {
+        for (int j = 0; graph->nodes[i].group == NO_NODE && j < count_dots(graph, i); j++) {
+            int node = i, input = j;
+            if (graph->nodes[i].kind == NODE_GROUP) {
+                graph_group_dot(graph, i, j, &node, &input);
+            }
+            if (graph_can_connect(graph, editor->source, node, input, reason, sizeof(reason))) {
                 show_ring(list, input_dot(box_corner(editor, i, u), j, u), u, RGB(255, 255, 255));
             }
         }
@@ -695,12 +707,16 @@ static bool group_chosen(Editor *editor, Graph *graph)
     return true;
 }
 
-// Returns true if a node is gone.
-static bool delete_chosen(Editor *editor, Graph *graph)
+// With contents, everything inside of the selected groups goes too. Returns true if a node is gone.
+static bool delete_chosen(Editor *editor, Graph *graph, bool contents)
 {
     const int before = graph->count;
     editor->reason[0] = '\0';
     editor->message = "";
+    // This must be known before the first group is gone.
+    for (int i = 0; contents && i < before; i++) {
+        editor->chosen[i] = graph_is_marked(graph, i, editor->chosen);
+    }
     // From the last one, because every later node gets a new number.
     for (int i = before - 1; i >= 0; i--) {
         if (editor->chosen[i] && graph->nodes[i].kind == NODE_OUTPUT) {
@@ -741,20 +757,21 @@ static bool change_node(Editor *editor, Graph *graph, Point mouse)
         && !ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup)) {
         start_rename(editor, graph, editor->selected);
     }
-    bool grouped = false;
+    bool grouped = false, apart = false;
     const bool is_group = editor->selected != NO_NODE && graph->nodes[editor->selected].kind == NODE_GROUP;
     if (begin_menu("Node")) {
         if (ImGui_MenuItemEx("Rename", "F2", false, editor->selected != NO_NODE)) {
             start_rename(editor, graph, editor->selected);
         }
         grouped = ImGui_MenuItem("Make a node") && group_chosen(editor, graph);
-        chosen = ImGui_MenuItemEx(is_group ? "Take apart" : "Delete", "Del", false, true) || pressed;
+        apart = is_group && ImGui_MenuItem("Take apart");
+        chosen = ImGui_MenuItemEx("Delete", "Del", false, true) || pressed;
         if (chosen) {
             ImGui_CloseCurrentPopup();
         }
         ImGui_EndPopup();
     }
-    return grouped || (chosen && delete_chosen(editor, graph));
+    return grouped || ((chosen || apart) && delete_chosen(editor, graph, !apart));
 }
 
 // Each group holds the kinds after the group before it, up to its last one.

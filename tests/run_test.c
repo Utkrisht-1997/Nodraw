@@ -519,8 +519,17 @@ static void check_groups(void)
     const int again = graph_group(&graph, (bool[GRAPH_MAX_NODES]){[1] = true, [2] = true}, reason, sizeof(reason));
     check(graph.nodes[again].group == outer - 2, "a new group stays inside the outer one");
     graph_remove(&graph, again);
+    // Now Move 1 and Material 2 are in the outer group, and Combine 3 has a free place.
+    graph.nodes[move].inputs[0] = NO_NODE;
+    check(graph_group_dot(&graph, outer - 2, 0, &node, &input) && node == move
+            && !graph_group_dot(&graph, outer - 2, 1, &node, &input),
+        "a dot stays without a line, but the free place in Combine is none");
+    check(graph_group_result(&graph, outer - 2) == combine, "the result comes from Combine");
     graph_remove(&graph, outer - 2);
+    check(!graph.nodes[move].open[0], "outside of groups, no input is a dot of one");
     check(graph.nodes[move].group == NO_NODE && graph.nodes[combine].group == NO_NODE, "then in none");
+    const int free = graph_group(&graph, (bool[GRAPH_MAX_NODES]){[1] = true, [2] = true}, reason, sizeof(reason));
+    check(graph_group_dot(&graph, free, 0, &node, &input) && node == move, "a free input is a dot too");
     image_free(&before);
 }
 
