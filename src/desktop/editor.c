@@ -165,7 +165,7 @@ static bool show_order(Editor *editor, Graph *graph, int index, ImVec2 corner, f
         } else if (!ImGui_IsItemHovered(0)) {
             continue;
         }
-        ImGui_SetMouseCursor(ImGuiMouseCursor_ResizeNS);
+        ImGui_SetMouseCursor(ImGuiMouseCursor_Hand);
         ImDrawList *list = ImGui_GetWindowDrawList();
         const ImVec2 start = {corner.x + 8 * u, top + (float)row * height};
         ImDrawList_AddRectFilledEx(list, start, (ImVec2){corner.x + (BOX_WIDTH - 6) * u, start.y + height},
