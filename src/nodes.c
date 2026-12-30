@@ -4,7 +4,10 @@
 #include "outline.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
+
+#define ASSEMBLE_MAX_LAYERS 1024
 
 // These become settings later.
 static const Light TOP_LEFT = {-1, -1, 1};
@@ -13,20 +16,29 @@ static const Color DARK = {24, 20, 37, 255};
 // Every kind of node has a function like this one.
 typedef bool (*NodeFunction)(const double *settings, const Value *const *inputs, Value *output);
 
-// Until there is a Material node, every basic shape is made of steel.
+// Shapes hang down from (0, 0). This puts their middle there, like that of every object.
+static bool give_part(Part part, Value *output)
+{
+    double height = 0;
+    for (int i = 0; i < part.shape.count; i++) {
+        height = fmax(height, part.shape.points[i].y);
+    }
+    part.shape = shape_move(part.shape, 0, -height / 2);
+    return object_create(&output->object, &part, 1);
+}
+
+// Until it goes through a Material node, every basic shape is made of steel.
 static Part steel_part(Shape shape, double width, double height)
 {
     return (Part){shape, {SURFACE_ROUND, fmin(width, height) / 2}, MATERIAL_STEEL, SNAP_ROUND};
 }
 
-// Like the parts of a sword, both shapes hang down from (0, 0), so Assemble can join them.
 static bool run_rectangle(const double *settings, const Value *const *inputs, Value *output)
 {
     (void)inputs;
     const double half = settings[0] / 2, height = settings[1];
     const Shape shape = {{{-half, 0}, {half, 0}, {half, height}, {-half, height}}, 4};
-    output->part = steel_part(shape, settings[0], height);
-    return true;
+    return give_part(steel_part(shape, settings[0], height), output);
 }
 
 static bool run_ellipse(const double *settings, const Value *const *inputs, Value *output)
@@ -38,48 +50,61 @@ static bool run_ellipse(const double *settings, const Value *const *inputs, Valu
         const Point corner = point_rotate((Point){0, 0}, (Point){0, 0.5}, 360.0 * i / SHAPE_MAX_POINTS);
         shape_add(&shape, (Point){corner.x * settings[0], corner.y * settings[1]});
     }
-    output->part = steel_part(shape, settings[0], settings[1]);
-    return true;
+    return give_part(steel_part(shape, settings[0], settings[1]), output);
 }
 
 static bool run_blade(const double *settings, const Value *const *inputs, Value *output)
 {
     (void)inputs;
-    output->part = blade_part((Blade){settings[0], settings[1], settings[2], settings[3]});
-    return true;
+    return give_part(blade_part((Blade){settings[0], settings[1], settings[2], settings[3]}), output);
 }
 
 static bool run_guard(const double *settings, const Value *const *inputs, Value *output)
 {
     (void)inputs;
-    output->part = guard_part((Guard){settings[0], settings[1]});
-    return true;
+    return give_part(guard_part((Guard){settings[0], settings[1]}), output);
 }
 
 static bool run_handle(const double *settings, const Value *const *inputs, Value *output)
 {
     (void)inputs;
-    output->part = handle_part((Handle){settings[0], settings[1]});
-    return true;
+    return give_part(handle_part((Handle){settings[0], settings[1]}), output);
 }
 
 static bool run_pommel(const double *settings, const Value *const *inputs, Value *output)
 {
     (void)inputs;
-    output->part = pommel_part((Pommel){settings[0]});
-    return true;
+    return give_part(pommel_part((Pommel){settings[0]}), output);
 }
 
 static bool run_assemble(const double *settings, const Value *const *inputs, Value *output)
 {
     (void)settings;
-    Part parts[SWORD_PARTS];
+    int count = 0;
     for (int i = 0; i < SWORD_PARTS; i++) {
-        // A part without any corners takes no space.
-        parts[i] = inputs[i] != NULL ? inputs[i]->part : (Part){0};
+        count += inputs[i] != NULL ? inputs[i]->object.count : 0;
     }
-    sword_assemble(parts);
-    return object_create(&output->object, parts, SWORD_PARTS);
+    // Assembling the same object again and again makes it four times larger each time.
+    if (count == 0 || count > ASSEMBLE_MAX_LAYERS) {
+        return count == 0;
+    }
+    Part *layers = malloc((size_t)count * sizeof(Part));
+    if (layers == NULL) {
+        return false;
+    }
+    output->object = (Object){layers, count};
+
+    // Each of these is a section of the new object, so they must not be freed.
+    Object sections[SWORD_PARTS] = {0};
+    for (int i = 0; i < SWORD_PARTS; i++) {
+        if (inputs[i] != NULL && inputs[i]->object.count > 0) {
+            sections[i] = (Object){layers, inputs[i]->object.count};
+            memcpy(layers, inputs[i]->object.layers, (size_t)sections[i].count * sizeof(Part));
+            layers += sections[i].count;
+        }
+    }
+    sword_stack(sections);
+    return true;
 }
 
 static bool run_rotate(const double *settings, const Value *const *inputs, Value *output)
@@ -190,7 +215,7 @@ bool node_run(const Node *node, const Value *const inputs[NODE_MAX_INPUTS], Valu
 
 void value_free(NodeKind kind, Value *value)
 {
-    if (node_info(kind)->output == VALUE_OBJECT) {
+    if (node_info(kind)->output == VALUE_OBJECT || node_info(kind)->output == VALUE_PART) {
         object_free(&value->object);
     } else if (node_info(kind)->output == VALUE_SHADED) {
         shaded_free(&value->shaded);

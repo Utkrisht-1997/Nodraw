@@ -68,7 +68,9 @@ bool graph_set(Graph *graph, int index, int setting, double value)
 
 static bool fits(ValueType from, ValueType to)
 {
-    return from == to || (from < to && from != VALUE_PALETTE && to != VALUE_PALETTE);
+    // A part is an object with a single layer, so these two fit both ways.
+    return from == to || (from == VALUE_OBJECT && to == VALUE_PART)
+        || (from < to && from != VALUE_PALETTE && to != VALUE_PALETTE);
 }
 
 bool graph_connect(Graph *graph, int from, int to, int input)

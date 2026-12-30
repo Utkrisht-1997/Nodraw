@@ -32,27 +32,22 @@ static bool find_needed(const Graph *graph, int index, const int *order, bool *n
     return true;
 }
 
-// Runs the nodes that were left out between two types: Assemble, Shade and Color, or
-// some of them. The caller must free the result with value_free, even after a failure.
+// Runs the nodes that were left out between two types: Shade, Color or both.
+// The caller must free the result with value_free, even after a failure.
 static bool convert(const Value *value, ValueType from, ValueType to, Value *result)
 {
-    static const NodeKind steps[] = {NODE_ASSEMBLE, NODE_SHADE, NODE_COLOR};
-    Value last = {0};
-    NodeKind last_kind = NODE_ASSEMBLE;
-    bool ran = true;
-    for (int i = 0; ran && i < 3; i++) {
-        const NodeInfo *info = node_info(steps[i]);
-        if (info->inputs[0] < from || info->output > to) {
-            continue;
-        }
-        const Node node = {.kind = steps[i], .settings = {info->settings[0].start}};
-        Value next = {0};
-        ran = node_run(&node, (const Value *[NODE_MAX_INPUTS]){info->inputs[0] == from ? value : &last}, &next);
-        value_free(last_kind, &last);
-        last = next;
-        last_kind = steps[i];
+    const Node shade = {.kind = NODE_SHADE, .settings = {node_info(NODE_SHADE)->settings[0].start}};
+    const Node color = {.kind = NODE_COLOR};
+    if (to == VALUE_SHADED) {
+        return node_run(&shade, (const Value *[NODE_MAX_INPUTS]){value}, result);
     }
-    *result = last;
+    if (from == VALUE_SHADED) {
+        return node_run(&color, (const Value *[NODE_MAX_INPUTS]){value}, result);
+    }
+    Value shaded = {0};
+    const bool ran = node_run(&shade, (const Value *[NODE_MAX_INPUTS]){value}, &shaded)
+        && node_run(&color, (const Value *[NODE_MAX_INPUTS]){&shaded}, result);
+    value_free(NODE_SHADE, &shaded);
     return ran;
 }
 
@@ -70,21 +65,16 @@ static bool run_node(const Graph *graph, int index, Value *values)
         }
         const ValueType type = node_info(graph->nodes[source].kind)->output;
         inputs[i] = &values[source];
-        if (type != info->inputs[i]) {
+        // A part is an object too, so it needs no conversion.
+        if (type != info->inputs[i] && info->inputs[i] > VALUE_OBJECT) {
             ran = convert(&values[source], type, info->inputs[i], &converted[i]);
             inputs[i] = &converted[i];
         }
     }
     ran = ran && node_run(node, inputs, &values[index]);
-    // The kind of node that makes each type decides how it is freed.
-    static const NodeKind makers[] = {
-        [VALUE_OBJECT] = NODE_ASSEMBLE,
-        [VALUE_SHADED] = NODE_SHADE,
-        [VALUE_IMAGE] = NODE_COLOR,
-    };
     for (int i = 0; i < info->input_count; i++) {
         if (inputs[i] == &converted[i]) {
-            value_free(makers[info->inputs[i]], &converted[i]);
+            value_free(info->inputs[i] == VALUE_SHADED ? NODE_SHADE : NODE_COLOR, &converted[i]);
         }
     }
     return ran;
