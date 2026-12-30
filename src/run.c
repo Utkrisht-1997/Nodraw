@@ -33,6 +33,17 @@ static bool find_needed(const Graph *graph, int index, const int *order, bool *n
     return true;
 }
 
+// Every picture of a graph has the size that its Output node asks for.
+static double canvas_size(const Graph *graph)
+{
+    for (int i = 0; i < graph->count; i++) {
+        if (graph->nodes[i].kind == NODE_OUTPUT) {
+            return graph->nodes[i].settings[0];
+        }
+    }
+    return node_info(NODE_OUTPUT)->settings[0].start;
+}
+
 // Runs the nodes that were left out between two types: Shade, Color or both.
 // The caller must free the result with value_free, even after a failure.
 static bool convert(const Value *value, ValueType from, ValueType to, double canvas, Value *result)
@@ -112,12 +123,16 @@ static bool run_node(const Graph *graph, int index, int layer, Value *values)
         inputs[i] = &values[source];
         // A part is an object too, so it needs no conversion.
         if (type != info->inputs[i] && info->inputs[i] > VALUE_OBJECT) {
-            const double canvas = node_info(NODE_SHADE)->settings[0].start;
-            ran = convert(&values[source], type, info->inputs[i], canvas, &converted[i]);
+            ran = convert(&values[source], type, info->inputs[i], canvas_size(graph), &converted[i]);
             inputs[i] = &converted[i];
         }
     }
-    ran = ran && node_run(node, inputs, &values[index]);
+    Node sized = *node;
+    if (node->kind == NODE_SHADE) {
+        // It makes the pixels, so it needs a setting that belongs to Output.
+        sized.settings[0] = canvas_size(graph);
+    }
+    ran = ran && node_run(&sized, inputs, &values[index]);
     if (ran && node->kind == NODE_COMBINE) {
         hide_inputs(node, inputs, &values[index].object);
     }
@@ -141,9 +156,9 @@ bool graph_find_empty(const Graph *graph, int index, int *node, int *input)
         && !find_needed(graph, index, order, needed, node, input);
 }
 
-// Like graph_run, but also makes an image of an object, with this canvas size. Shows only
-// this layer, or all of them for NO_NODE.
-static bool run_result(const Graph *graph, int index, int layer, double canvas, Image *image)
+// Like graph_run, but also makes an image of an object. Shows only this layer, or all of
+// them for NO_NODE.
+static bool run_result(const Graph *graph, int index, int layer, Image *image)
 {
     *image = (Image){0};
     int order[GRAPH_MAX_NODES], empty, input;
@@ -172,7 +187,7 @@ static bool run_result(const Graph *graph, int index, int layer, double canvas, 
         if (layer != NO_NODE && type <= VALUE_OBJECT) {
             hide_other_layers(&values[index].object, layer);
         }
-        ran = convert(&values[index], type, VALUE_IMAGE, canvas, &converted);
+        ran = convert(&values[index], type, VALUE_IMAGE, canvas_size(graph), &converted);
         *image = converted.image;
     } else if (ran) {
         // The caller owns this image now, so it must not be freed below.
@@ -190,7 +205,7 @@ bool graph_run(const Graph *graph, int index, Image *image)
 {
     *image = (Image){0};
     return index >= 0 && index < graph->count && node_info(graph->nodes[index].kind)->output == VALUE_IMAGE
-        && run_result(graph, index, NO_NODE, 0, image);
+        && run_result(graph, index, NO_NODE, image);
 }
 
 // Tells whether this node has a result that can be shown and that no other node uses.
@@ -205,26 +220,14 @@ static bool is_loose(const Graph *graph, int index)
     return loose;
 }
 
-// Covers what was there before. Both pictures have the same middle.
+// Covers what was there before. Both pictures have the same size.
 static void put_image(Image *image, const Image *top)
 {
-    const int left = (image->width - top->width) / 2, above = (image->height - top->height) / 2;
     for (int i = 0; i < top->width * top->height; i++) {
         if (top->pixels[i].a > 0) {
-            image_set(image, left + i % top->width, above + i / top->width, top->pixels[i]);
+            image->pixels[i] = top->pixels[i];
         }
     }
-}
-
-// Objects have no size of their own, so they get the largest canvas of all Shade nodes.
-static double largest_canvas(const Graph *graph)
-{
-    double canvas = node_info(NODE_SHADE)->settings[0].start;
-    for (int i = 0; i < graph->count; i++) {
-        const Node *node = &graph->nodes[i];
-        canvas = node->kind == NODE_SHADE && node->settings[0] > canvas ? node->settings[0] : canvas;
-    }
-    return canvas;
 }
 
 // Marks the layers that the result shows, so not those that are only behind closed eyes.
@@ -279,17 +282,17 @@ int graph_layers(const Graph *graph, Layer *layers, int max)
 
 bool graph_run_layer(const Graph *graph, Layer layer, Image *image)
 {
-    return run_result(graph, layer.result, layer.node, largest_canvas(graph), image);
+    return run_result(graph, layer.result, layer.node, image);
 }
 
 bool graph_run_all(const Graph *graph, Image *image)
 {
-    const double canvas = largest_canvas(graph);
-    bool made = image_create(image, (int)canvas, (int)canvas);
+    const int canvas = (int)canvas_size(graph);
+    bool made = image_create(image, canvas, canvas);
     for (int i = 0; made && i < graph->count; i++) {
         if (is_loose(graph, i)) {
             Image one;
-            made = run_result(graph, i, NO_NODE, canvas, &one);
+            made = run_result(graph, i, NO_NODE, &one);
             if (made) {
                 put_image(image, &one);
             }

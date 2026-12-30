@@ -20,6 +20,7 @@ simpler nodes. Until now the sword parts were fixed in the code.
 | Can materials and surfaces be changed? | Yes: more built-in materials, own colours, and own surfaces drawn as a curve |
 | Can layers be saved separately? | Yes, each one as its own picture |
 | Can a game engine light the art itself? | Yes. Saving can add pictures with the surface, the height and the material, so that light and shadow follow the lamp |
+| Where is the size of the picture set? | In Output. It is the same for every view, and what doesn't fit is cut off |
 | What are layers for? | Order and complex shapes now, animating each layer later |
 | What is a layer? | Every shape is one. A Layer node turns everything that flows into it into one layer instead |
 | How are nodes told apart? | Every node has its own name, which can be changed. A Layer node names its layer |
@@ -209,6 +210,6 @@ if it is missed:
 
 | Question | Proposal | Decide before |
 |---|---|---|
-| Should the canvas grow if the object doesn't fit? | A choice in Output: fixed size, or grow to fit | Session 38 |
+| Should the canvas grow if the object doesn't fit? | The size is fixed for now. Growing can become a choice in Output | After the trial |
 | Can a node after Combine change just one layer? | Not at first. Put the node before Combine | Session 45 |
 | Can a node that was made be used in other files? | Later. First only inside the same file | After the trial |
