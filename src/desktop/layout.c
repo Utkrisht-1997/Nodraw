@@ -1,14 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "layout.h"
 
+#include "surface.h"
+
 #include <stddef.h>
 
 #define MARGIN 24
 #define COLUMN_GAP 38
 #define ROW_GAP 32
 
-int setting_count(NodeKind kind)
+int setting_count(const Node *node)
 {
+    const NodeKind kind = node->kind;
+    // The colors are only for the last palette, Custom.
+    if (kind == NODE_LAYER_PALETTE && node->settings[0] < node_info(kind)->settings[0].max) {
+        return 1;
+    }
+    // Only a round surface and a bevel have a size. The first choice keeps the surface.
+    if (kind == NODE_MATERIAL && node->settings[1] <= SURFACE_RIDGE + 1) {
+        return 2;
+    }
     int count = 0;
     while (count < NODE_MAX_SETTINGS && node_info(kind)->settings[count].name != NULL) {
         count++;
@@ -32,7 +43,7 @@ int dot_count(const Node *node)
 
 double box_height(const Node *node)
 {
-    return TITLE_HEIGHT + (dot_count(node) + setting_count(node->kind)) * ROW_HEIGHT + 10;
+    return TITLE_HEIGHT + (dot_count(node) + setting_count(node)) * ROW_HEIGHT + 10;
 }
 
 static int larger(int a, int b)

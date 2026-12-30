@@ -12,8 +12,9 @@
 
 // Below its title, a box has one row for every input dot and then one for every setting.
 // Combine always shows a free dot after its last connection, unless it is full.
+// Settings that do nothing right now are left out. They are always the last ones.
 int dot_count(const Node *node);
-int setting_count(NodeKind kind);
+int setting_count(const Node *node);
 double box_height(const Node *node);
 
 // Fills places with the top left corner of every node's box. Each node is to
