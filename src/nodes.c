@@ -507,6 +507,25 @@ static bool run_repeat(const double *settings, const Value *const *inputs, Value
     return copies > 0;
 }
 
+// Puts copies around a point, the first one above it. The settings are their number, distance and angle, and whether
+// they turn.
+static bool run_ring(const double *settings, const Value *const *inputs, Value *output)
+{
+    const Object *source = &inputs[0]->object;
+    const Point middle = inputs[1] != NULL ? inputs[1]->axis.point : (Point){0, 0};
+    const int copies = copy_object(source, (int)settings[0], &output->object);
+    for (int i = 0; i < copies; i++) {
+        Object copy = {output->object.layers + i * source->count, source->count};
+        const double degrees = settings[2] + 360.0 * i / settings[0];
+        const Point place = point_rotate((Point){0, -settings[1]}, (Point){0, 0}, degrees);
+        if (settings[3] == 0) {
+            rotate_layers(&copy, (double[]){0, 0, 0}, degrees);
+        }
+        move_object(&copy, middle.x + place.x, middle.y + place.y);
+    }
+    return copies > 0;
+}
+
 // How far a point is to the right of a line, if right is the direction away from it.
 static double distance_right(Point point, Point line, Point right)
 {
@@ -1094,6 +1113,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_MIRROR] = run_mirror,
     [NODE_TAPER] = run_taper,
     [NODE_REPEAT] = run_repeat,
+    [NODE_RING] = run_ring,
     [NODE_AXIS] = run_axis,
     [NODE_MATERIAL] = run_material,
     [NODE_EDGES] = run_edges,

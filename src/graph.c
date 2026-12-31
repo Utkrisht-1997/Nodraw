@@ -15,6 +15,7 @@ static const char *const bottom_edges[] = {"Bottom bends", "Bottom flat", NULL};
 static const char *const left_edges[] = {"Left bends", "Left flat", NULL};
 static const char *const noises[] = {"Shades", "Bumps", "Color", "Edges", NULL};
 static const char *const kinds[] = {"Single picture", "Tile", "Tile sideways", "Tile up and down", NULL};
+static const char *const turnings[] = {"Copies turn", "Copies stay upright", NULL};
 static const char *const directions[] = {"Left and right", "Up and down", NULL};
 
 // After the first choice, these have the same order as Material and SurfaceKind.
@@ -53,6 +54,8 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
         {{"Columns", 3, 1, 64}, {"Rows", 1, 1, 64}, {"Right", 16, -1024, 1024}, {"Down", 16, -1024, 1024},
             {"Shift", 0, -1024, 1024}, {"Scatter", 0, 0, 1024},
             {"Seed", 1, 0, 9999, NULL, false, false, "all the same"}}},
+    [NODE_RING] = {"Ring", VALUE_OBJECT, 2, {VALUE_OBJECT, VALUE_AXIS},
+        {{"Copies", 6, 1, 64}, {"Distance", 8, 0, 1024}, {"Degrees", 0, -360, 360}, {"Turning", 0, 0, 1, turnings}}},
     // At 0 degrees, the line goes straight up.
     [NODE_AXIS] = {"Axis", VALUE_AXIS, 0, {0},
         {{"Point right", 0, -1024, 1024}, {"Point down", 0, -1024, 1024}, {"Degrees", 0, -360, 360}}},
