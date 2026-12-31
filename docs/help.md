@@ -197,6 +197,8 @@ write word "Hi!"
 
 Single pixels that you paint yourself, for what no shape can do: a face, a scratch, a pattern. It goes on like any other shape, so it can move, bend or get light.
 
+A new one is shown alone. The finished picture comes back when you select another node. If you want to see it while you paint, choose it in the list below the picture.
+
 When you select it, the picture gets larger and has tools at its left. The colors are below it.
 
 | Tool | Key | What it does |
