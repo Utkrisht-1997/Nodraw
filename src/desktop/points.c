@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "points.h"
 
+#include "curve.h"
+
 #include <SDL3/SDL.h>
 #include <math.h>
 
@@ -72,6 +74,34 @@ static void draw_points(const Node *node, Line frame, Screen screen, int marked)
     }
 }
 
+// What the open menu is about: a point, or a place without one for -1.
+static struct {
+    int point;
+    Point place;
+} chosen;
+
+static bool show_menu(Node *node)
+{
+    bool changed = false;
+    if (!ImGui_BeginPopup("Points", 0)) {
+        return false;
+    }
+    if (chosen.point >= node->point_count) {
+        ImGui_CloseCurrentPopup();
+    } else if (chosen.point < 0) {
+        const bool room = node->point_count < NODE_MAX_POINTS;
+        changed = ImGui_MenuItemEx("Add a point here", NULL, false, room) && curve_add(node, chosen.place);
+    } else {
+        changed = ImGui_MenuItemBoolPtr("Sharp corner", NULL, &node->points[chosen.point].corner, true);
+        // A line needs two points.
+        if (ImGui_MenuItemEx("Remove this point", NULL, false, node->point_count > 2)) {
+            changed = curve_remove(node, chosen.point);
+        }
+    }
+    ImGui_EndPopup();
+    return changed;
+}
+
 bool points_show(Node *node, Line frame, Screen screen, bool *clicked)
 {
     const ImVec2 mouse = ImGui_GetIO()->MousePos;
@@ -93,7 +123,12 @@ bool points_show(Node *node, Line frame, Screen screen, bool *clicked)
             *place = next;
         }
     }
+    if (ImGui_IsItemHovered(0) && ImGui_IsMouseClicked(ImGuiMouseButton_Right)
+        && from_screen(frame, screen, mouse, &chosen.place)) {
+        chosen.point = under;
+        ImGui_OpenPopup("Points", 0);
+    }
     *clicked = *clicked && held.point < 0;
     draw_points(node, frame, screen, ImGui_IsItemActive() ? held.point : under);
-    return moved;
+    return show_menu(node) || moved;
 }

@@ -2,6 +2,7 @@
 #include "curve.h"
 
 #include <math.h>
+#include <string.h>
 
 #define CAP_POINTS 5
 
@@ -131,4 +132,49 @@ Part curve_part(const Node *node)
         part.surface.size = thickness / 2;
     }
     return part;
+}
+
+// How far this place is from a straight line between two points. Along says where: 0 or less at the first point, and 1
+// or more at the second.
+static double measure(Point from, Point to, Point place, double *along)
+{
+    const Point way = subtract(to, from), here = subtract(place, from);
+    const double square = way.x * way.x + way.y * way.y;
+    *along = square > 0 ? (here.x * way.x + here.y * way.y) / square : 0;
+    const double part = fmin(fmax(*along, 0), 1);
+    return hypot(here.x - way.x * part, here.y - way.y * part);
+}
+
+bool curve_add(Node *node, Point place)
+{
+    const int count = node->point_count;
+    if (count >= NODE_MAX_POINTS) {
+        return false;
+    }
+    const bool closed = node->settings[0] == 2;
+    int index = count;
+    double nearest = INFINITY;
+    for (int i = 0; i < count - !closed; i++) {
+        double along;
+        const double distance = measure(node->points[i].place, node->points[(i + 1) % count].place, place, &along);
+        if (distance < nearest) {
+            nearest = distance;
+            const bool before = !closed && i == 0 && along <= 0, after = !closed && i == count - 2 && along >= 1;
+            index = before ? 0 : after ? count : i + 1;
+        }
+    }
+    memmove(&node->points[index + 1], &node->points[index], (size_t)(count - index) * sizeof(CurvePoint));
+    node->points[index] = (CurvePoint){place, false};
+    node->point_count++;
+    return true;
+}
+
+bool curve_remove(Node *node, int index)
+{
+    if (node->point_count <= 2) {
+        return false;
+    }
+    node->point_count--;
+    memmove(&node->points[index], &node->points[index + 1], (size_t)(node->point_count - index) * sizeof(CurvePoint));
+    return true;
 }

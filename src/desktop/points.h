@@ -13,7 +13,8 @@ typedef struct {
 } Screen;
 
 // Shows the points of a Curve node over the picture, which must be the last item. Frame is what graph_find_marks says.
-// The mouse can drag them. Returns true if one has moved. Clicked becomes false if the click was for a point.
+// The mouse can drag them, and a right click adds or removes some. Returns true if something has changed. Clicked
+// becomes false if the click was for a point.
 bool points_show(Node *node, Line frame, Screen screen, bool *clicked);
 
 #endif

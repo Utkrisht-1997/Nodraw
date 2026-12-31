@@ -607,7 +607,8 @@ static bool show_picture(App *app, float height)
     }
     // Also moves on to the space below the picture.
     const bool clicked = ImGui_InvisibleButton("picture", (ImVec2){width, height}, 0);
-    ImGui_SetItemTooltip(app->large ? "Click to go back to the nodes" : "Click for a large view");
+    ImGui_SetItemTooltip("%s%s", app->large ? "Click to go back to the nodes" : "Click for a large view",
+        curve ? "\nDrag the points, or right-click to add and remove some" : "");
     const bool wanted = show_points(app, (Screen){{left, top}, zoom}, clicked);
     ImGui_PopClipRect();
     return wanted;
