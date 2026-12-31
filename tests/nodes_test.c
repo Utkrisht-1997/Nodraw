@@ -128,6 +128,14 @@ static void check_own_color(void)
     const Node gold = {NODE_MATERIAL, .settings = {2, 0, 4}};
     ran = ran && node_run(&gold, (const Value *[NODE_MAX_INPUTS]){&colored}, &golden);
     check(ran && golden.object.layers[0].own[0].a == 0, "a material after it replaces the color");
+    value_free(NODE_MATERIAL, &golden);
+
+    const Node own = {NODE_MATERIAL,
+        .settings = {MATERIAL_CUSTOM, 3, 6, [MATERIAL_COLORS] = 0xF08CB4, -1, -1, 0x00FF10, 50}};
+    ran = ran && node_run(&own, (const Value *[NODE_MAX_INPUTS]){&object}, &golden);
+    const Part *made = &golden.object.layers[0];
+    check(ran && memcmp(made->own, expected, sizeof(expected)) == 0 && made->shine == 0.5
+            && made->surface.kind == SURFACE_ROUND, "a custom material has the same colors, and a surface too");
     value_free(NODE_COLORIZE, &colored);
     value_free(NODE_MATERIAL, &golden);
 }
@@ -206,7 +214,8 @@ static void check_shades(void)
         }
     }
     check(brighter, "every material has four shades that get brighter");
-    check(node_info(NODE_MATERIAL)->settings[0].max == MATERIAL_COUNT, "every material can be chosen");
+    check(node_info(NODE_MATERIAL)->settings[0].max == MATERIAL_COUNT + 1
+            && MATERIAL_CUSTOM == MATERIAL_COUNT + 1, "every material can be chosen, and Custom");
 }
 
 // Puts four copies of an object below each other, then four copies of the result, and so on.

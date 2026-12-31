@@ -788,6 +788,33 @@ static double find_depth(const Part *layer)
     return depth;
 }
 
+static Color to_color(double value)
+{
+    const int number = (int)value;
+    return (Color){(uint8_t)(number >> 16), (uint8_t)(number >> 8), (uint8_t)number, 255};
+}
+
+// The settings are the color itself, then its darkest, dark and brightest shade, and its shine. A plain color only
+// has the first one.
+static void set_color(const double *settings, bool plain, Object *object)
+{
+    Color shades[PALETTE_SHADES];
+    color_shades(to_color(settings[0]), shades);
+    // Setting 0 is shade 2, the colour itself.
+    static const int places[] = {2, 0, 1, 3};
+    for (int i = 1; i < PALETTE_SHADES; i++) {
+        if (plain || settings[i] >= 0) {
+            shades[places[i]] = to_color(settings[plain ? 0 : i]);
+        }
+    }
+    for (int i = 0; i < object->count; i++) {
+        memcpy(object->layers[i].own, shades, sizeof(shades));
+        object->layers[i].gradient.steps = object->layers[i].painted = 0;
+        object->layers[i].custom = true;
+        object->layers[i].shine = plain ? 0 : settings[PALETTE_SHADES] / 100;
+    }
+}
+
 static bool run_material(const double *settings, const Value *const *inputs, Value *output)
 {
     Object *object = &output->object;
@@ -795,7 +822,11 @@ static bool run_material(const double *settings, const Value *const *inputs, Val
         return false;
     }
     // Choice 0 keeps what each layer has.
-    const int material = (int)settings[0] - 1, surface = (int)settings[1] - 1;
+    const bool custom = settings[0] == MATERIAL_CUSTOM;
+    if (custom) {
+        set_color(settings + MATERIAL_COLORS, false, object);
+    }
+    const int material = custom ? -1 : (int)settings[0] - 1, surface = (int)settings[1] - 1;
     for (int i = 0; i < object->count; i++) {
         if (material >= 0) {
             object->layers[i].material = (Material)material;
@@ -843,12 +874,6 @@ static bool run_edges(const double *settings, const Value *const *inputs, Value 
     return true;
 }
 
-static Color to_color(double value)
-{
-    const int number = (int)value;
-    return (Color){(uint8_t)(number >> 16), (uint8_t)(number >> 8), (uint8_t)number, 255};
-}
-
 static bool run_noise(const double *settings, const Value *const *inputs, Value *output)
 {
     Object *object = &output->object;
@@ -867,27 +892,6 @@ static bool run_noise(const double *settings, const Value *const *inputs, Value 
         }
     }
     return true;
-}
-
-// The settings are the color itself, then its darkest, dark and brightest shade, and its shine. A plain color only
-// has the first one.
-static void set_color(const double *settings, bool plain, Object *object)
-{
-    Color shades[PALETTE_SHADES];
-    color_shades(to_color(settings[0]), shades);
-    // Setting 0 is shade 2, the colour itself.
-    static const int places[] = {2, 0, 1, 3};
-    for (int i = 1; i < PALETTE_SHADES; i++) {
-        if (plain || settings[i] >= 0) {
-            shades[places[i]] = to_color(settings[plain ? 0 : i]);
-        }
-    }
-    for (int i = 0; i < object->count; i++) {
-        memcpy(object->layers[i].own, shades, sizeof(shades));
-        object->layers[i].gradient.steps = object->layers[i].painted = 0;
-        object->layers[i].custom = true;
-        object->layers[i].shine = plain ? 0 : settings[PALETTE_SHADES] / 100;
-    }
 }
 
 // Lines up every group with the pixels. Its layers don't have to be next to each other.

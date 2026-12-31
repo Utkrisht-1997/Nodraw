@@ -989,14 +989,14 @@ static bool delete_chosen(Editor *editor, Graph *graph, bool contents)
 static void show_outside_menu(Graph *graph, int index)
 {
     const Node *node = &graph->nodes[index];
-    if (count_showable(node) == 0 || !ImGui_BeginMenu("Show outside")) {
+    if (setting_count(node) == 0 || !ImGui_BeginMenu("Show outside")) {
         return;
     }
     // The normal color of a checkbox is too dark here.
     ImGui_PushStyleColor(ImGuiCol_FrameBg, RGB(58, 74, 110));
-    for (int i = 0; i < count_showable(node); i++) {
+    for (int i = 0; i < setting_count(node); i++) {
         bool shown = node->shown[i];
-        if (ImGui_Checkbox(node_info(node->kind)->settings[i].name, &shown)) {
+        if (setting_is_showable(node, i) && ImGui_Checkbox(node_info(node->kind)->settings[i].name, &shown)) {
             graph_show_setting(graph, &originals.graph, index, i, shown);
         }
     }
@@ -1018,7 +1018,8 @@ static bool show_vary_menu(Editor *editor, Graph *graph, int index)
     ImGui_PushStyleColor(ImGuiCol_FrameBg, RGB(58, 74, 110));
     bool changed = false;
     for (int i = 0; i < count; i++) {
-        changed = (variation_is_possible(before.kind, i) && show_range(graph, index, i)) || changed;
+        const bool possible = variation_is_possible(before.kind, i) && setting_is_used(&before, i);
+        changed = (possible && show_range(graph, index, i)) || changed;
     }
     ImGui_PopStyleColor();
     ImGui_EndMenu();

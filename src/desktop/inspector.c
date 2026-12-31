@@ -10,16 +10,22 @@ static bool show_own(Editor *editor, Graph *graph, int index)
 {
     const Node before = graph->nodes[index];
     bool changed = false;
-    for (int i = 0; i < count_showable(&graph->nodes[index]); i++) {
-        changed = show_setting(graph, index, i, false) || changed;
+    const bool material = graph->nodes[index].kind == NODE_MATERIAL;
+    for (int i = 0; i < NODE_MAX_SETTINGS; i++) {
+        // The colors of a material come before its surface.
+        const int colors = NODE_MAX_SETTINGS - MATERIAL_COLORS;
+        const int setting = !material || i == 0 ? i : i <= colors ? MATERIAL_COLORS + i - 1 : i - colors;
+        if (setting_is_showable(&graph->nodes[index], setting)) {
+            changed = show_setting(graph, index, setting, false) || changed;
+        }
     }
     // It comes after the settings of an animation, which are not always there.
     const int shades = 6;
-    if (graph->nodes[index].kind == NODE_OUTPUT && count_showable(&graph->nodes[index]) <= shades) {
+    if (graph->nodes[index].kind == NODE_OUTPUT && setting_count(&graph->nodes[index]) <= shades) {
         changed = show_setting(graph, index, shades, false) || changed;
     }
     // The curve takes the place of all the heights.
-    if (setting_count(&graph->nodes[index]) > count_showable(&graph->nodes[index])) {
+    if (material && setting_is_used(&graph->nodes[index], FIRST_HEIGHT)) {
         const float width = ImGui_GetContentRegionAvail().x;
         changed = show_curve(graph, index, width, SDL_min(width, 12 * ImGui_GetFontSize())) || changed;
     }

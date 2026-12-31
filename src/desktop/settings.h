@@ -4,7 +4,7 @@
 
 #include "graph.h"
 
-// The first of the four heights of Material, which are its last settings.
+// The first of the four heights of Material.
 #define FIRST_HEIGHT 3
 
 // Shows one setting of a node, with its name at the left, and the name of the node too if it is

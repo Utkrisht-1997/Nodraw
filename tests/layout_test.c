@@ -54,6 +54,10 @@ static void check_settings(void)
     check(right && setting_count(&graph.nodes[graph_add(&graph, NODE_POLYGON)]) == 5,
         "Material only has a size and heights for the surfaces that need them");
 
+    check(graph_set(&graph, material, 0, MATERIAL_CUSTOM) && graph_set(&graph, material, 1, 1)
+            && setting_count(look) == NODE_MAX_SETTINGS && !setting_is_used(look, 2) && !setting_is_used(look, 3)
+            && setting_is_showable(look, MATERIAL_COLORS), "a custom material has colors, but a flat one no size");
+
     const int axis = graph_add(&graph, NODE_AXIS), rotate = graph_add(&graph, NODE_ROTATE);
     const int mirror = graph_add(&graph, NODE_MIRROR);
     const Node *turned = &graph.nodes[rotate], *mirrored = &graph.nodes[mirror];

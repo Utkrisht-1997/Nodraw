@@ -9,7 +9,7 @@
 
 #define GRAPH_MAX_NODES 256
 #define NODE_MAX_INPUTS 32
-#define NODE_MAX_SETTINGS 7
+#define NODE_MAX_SETTINGS 12
 #define NODE_MAX_POINTS 24
 #define NODE_MAX_KEYS 48
 #define NODE_TEXT_SIZE 64
@@ -134,6 +134,9 @@ typedef struct {
     bool on;
     float from, to; // For a color, all that are between these two.
 } Range;
+
+// The choice of Material with its own colors, and the settings where these begin. They are the same as in Colorize.
+enum { MATERIAL_CUSTOM = 9, MATERIAL_COLORS = 7 };
 
 // Each input holds the index of the node connected to it, or NO_NODE.
 typedef struct {

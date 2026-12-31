@@ -21,13 +21,6 @@ int setting_count(const Node *node)
     if (kind == NODE_PAINT) {
         return 1;
     }
-    // Flat and ridge have no size, and only a custom surface has heights. Choice 0 has nothing.
-    if (kind == NODE_MATERIAL && node->settings[1] <= SURFACE_RIDGE + 1) {
-        return 2;
-    }
-    if (kind == NODE_MATERIAL && node->settings[1] <= SURFACE_BEVEL + 1) {
-        return 3;
-    }
     // Only spots have a color.
     if (kind == NODE_NOISE && node->settings[0] != 2) {
         return 5;
@@ -62,7 +55,22 @@ int setting_count(const Node *node)
     while (count < NODE_MAX_SETTINGS && node_info(kind)->settings[count].name != NULL) {
         count++;
     }
+    while (kind == NODE_MATERIAL && !setting_is_used(node, count - 1)) {
+        count--;
+    }
     return count;
+}
+
+bool setting_is_used(const Node *node, int setting)
+{
+    if (node->kind != NODE_MATERIAL) {
+        return setting < setting_count(node);
+    }
+    // Flat and ridge have no size, and only a custom surface has heights. Choice 0 has nothing.
+    return setting < 2                ? true
+        : setting >= MATERIAL_COLORS  ? node->settings[0] == MATERIAL_CUSTOM
+        : setting >= FIRST_HEIGHT     ? node->settings[1] > SURFACE_BEVEL + 1
+                                      : node->settings[1] > SURFACE_RIDGE + 1;
 }
 
 int dot_count(const Node *node)
@@ -121,10 +129,10 @@ int count_dots(const Graph *graph, int box)
     return count;
 }
 
-int count_showable(const Node *node)
+bool setting_is_showable(const Node *node, int setting)
 {
-    const int count = setting_count(node);
-    return node->kind == NODE_MATERIAL ? (count < FIRST_HEIGHT ? count : FIRST_HEIGHT) : count;
+    const bool height = node->kind == NODE_MATERIAL && setting >= FIRST_HEIGHT && setting < MATERIAL_COLORS;
+    return !height && setting_is_used(node, setting);
 }
 
 bool find_shown(const Graph *graph, int box, int number, int *node, int *setting)
@@ -133,7 +141,7 @@ bool find_shown(const Graph *graph, int box, int number, int *node, int *setting
         *node = i / NODE_MAX_SETTINGS;
         *setting = i % NODE_MAX_SETTINGS;
         const Node *owner = &graph->nodes[*node];
-        if (owner->group == box && *setting < count_showable(owner) && owner->shown[*setting] && number-- == 0) {
+        if (owner->group == box && owner->shown[*setting] && setting_is_showable(owner, *setting) && number-- == 0) {
             return true;
         }
     }
