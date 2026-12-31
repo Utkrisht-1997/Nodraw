@@ -502,12 +502,52 @@ static void check_points(void)
             "point_down 3\n%s", cases[i].end);
         Graph graph;
         ReadError error;
-        Point points[4] = {{0, 0}};
+        Line marks[4] = {{{0, 0}, {0, 0}}};
         right = graph_read(&graph, text, 0, &error) && right
-            && graph_find_points(&graph, 1, graph.count - 1, points, 4) == cases[i].count
-            && fabs(points[0].x - cases[i].first.x) < 0.01 && fabs(points[0].y - cases[i].first.y) < 0.01;
+            && graph_find_marks(&graph, 1, graph.count - 1, marks, 4) == cases[i].count
+            && fabs(marks[0].from.x - cases[i].first.x) < 0.01 && fabs(marks[0].from.y - cases[i].first.y) < 0.01;
     }
     check(right, "the point of Rotate stays with its object");
+}
+
+// The nodes behind Mirror move its line as well. Node 1 is the Axis, and node 2 is the Mirror.
+static void check_lines(void)
+{
+    static const struct {
+        const char *end;
+        int node, count;
+        Line first;
+    } cases[] = {
+        {"o = Output m", 1, 1, {{19, 14}, {20, 14}}},
+        {"o = Output m", 2, 1, {{19, 14}, {20, 14}}},
+        {"o = Output m", 0, 0, {{0, 0}, {0, 0}}},
+        {"n = Move m right 4 down 2\ns = Scale n size 200\no = Output s", 1, 1, {{30, 16}, {32, 16}}},
+        {"s = Rotate m degrees 90\no = Output s", 2, 1, {{18, 19}, {18, 20}}},
+        {"n = Mirror a\nc = Combine m n\no = Output c", 2, 1, {{19, 14}, {20, 14}}},
+        {"b = Mirror a x\nn = Move b down 9\nc = Combine m n\no = Output c", 1, 2, {{19, 14}, {20, 14}}},
+        {"b = Mirror a x\nn = Move b down 9\nc = Combine m n\no = Output c", 2, 1, {{19, 14}, {20, 14}}},
+        // Without a visible object, it is where its settings say.
+        {"o = Output a", 1, 1, {{19, 14}, {20, 14}}},
+        {"o = Output a", 2, 0, {{0, 0}, {0, 0}}},
+    };
+    bool right = true;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        char text[320];
+        snprintf(text, sizeof(text), "a = Rectangle width 9 height 9\nx = Axis point_right 3 point_down -2 "
+            "degrees 90\nm = Mirror a x\n%s", cases[i].end);
+        Graph graph;
+        ReadError error;
+        Line marks[4] = {{{0, 0}, {0, 0}}};
+        const Line *first = &cases[i].first;
+        const bool same = graph_read(&graph, text, 0, &error)
+            && graph_find_marks(&graph, cases[i].node, graph.count - 1, marks, 4) == cases[i].count
+            && fabs(marks[0].from.x - first->from.x) < 0.01 && fabs(marks[0].from.y - first->from.y) < 0.01
+            && fabs(marks[0].to.x - first->to.x) < 0.01 && fabs(marks[0].to.y - first->to.y) < 0.01;
+        printf("line %d: (%g, %g) to (%g, %g)\n", (int)i, marks[0].from.x, marks[0].from.y, marks[0].to.x,
+            marks[0].to.y);
+        right = right && same;
+    }
+    check(right, "the line of an Axis stays with its object");
 }
 
 // Turning by one degree may only move the picture a little, or it shakes.
@@ -863,6 +903,7 @@ int main(void)
     check_rotate();
     check_axis();
     check_points();
+    check_lines();
     check_smooth();
     check_crown_surface();
     check_one_layer("Shade", "light From_right", "light From_bottom");

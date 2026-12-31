@@ -163,7 +163,8 @@ static void swap_axes(Object *object)
         for (int j = 0; j < shape->count; j++) {
             shape->points[j] = (Point){shape->points[j].y, shape->points[j].x};
         }
-        shape->mark = (Point){shape->mark.y, shape->mark.x};
+        shape->mark.from = (Point){shape->mark.from.y, shape->mark.from.x};
+        shape->mark.to = (Point){shape->mark.to.y, shape->mark.to.x};
     }
 }
 
@@ -407,7 +408,8 @@ static bool run_scale(const double *settings, const Value *const *inputs, Value 
         for (int j = 0; j < shape->count; j++) {
             shape->points[j] = (Point){shape->points[j].x * wider, shape->points[j].y * higher};
         }
-        shape->mark = (Point){shape->mark.x * wider, shape->mark.y * higher};
+        shape->mark.from = (Point){shape->mark.from.x * wider, shape->mark.from.y * higher};
+        shape->mark.to = (Point){shape->mark.to.x * wider, shape->mark.to.y * higher};
         // Otherwise a larger ball would become flat in the middle.
         if (before > 0) {
             object->layers[i].surface.size *= narrow_side(&object->layers[i]) / before;
@@ -430,7 +432,8 @@ static bool run_mirror(const double *settings, const Value *const *inputs, Value
         for (int j = 0; j < shape->count; j++) {
             shape->points[j] = (Point){shape->points[j].x * x_sign, shape->points[j].y * -x_sign};
         }
-        shape->mark = (Point){shape->mark.x * x_sign, shape->mark.y * -x_sign};
+        shape->mark.from = (Point){shape->mark.from.x * x_sign, shape->mark.from.y * -x_sign};
+        shape->mark.to = (Point){shape->mark.to.x * x_sign, shape->mark.to.y * -x_sign};
         object->layers[i].turned *= -1;
     }
     if (inputs[1] == NULL) {
@@ -478,7 +481,8 @@ static Point taper_point(const Taper *taper, Point point)
 
 static Shape taper_shape(const Taper *taper, const Shape *old)
 {
-    Shape shape = {.thickness = old->thickness, .mark = taper_point(taper, old->mark), .marked = old->marked};
+    const Line mark = {taper_point(taper, old->mark.from), taper_point(taper, old->mark.to)};
+    Shape shape = {.thickness = old->thickness, .mark = mark, .marked = old->marked};
     // A side that crosses the start needs a corner there, or it could not bend.
     int room = SHAPE_MAX_POINTS - old->count;
     for (int i = 0; i < old->count; i++) {
@@ -757,16 +761,18 @@ bool object_shade(const Object *object, int canvas, ShadedImage *shaded)
     return created;
 }
 
-int object_marks(const Object *object, int canvas, Point *marks, int count, int max)
+int object_marks(const Object *object, int canvas, Line *marks, int count, int max)
 {
     for (int i = 0; i < object->count; i++) {
         const Shape *shape = &object->layers[i].shape;
         // Without lining up with the pixels, or it would jump at 0 and 90 degrees.
-        const Point mark = point_move(shape->mark, canvas / 2.0, canvas / 2.0);
+        const Line mark = {point_move(shape->mark.from, canvas / 2.0, canvas / 2.0),
+            point_move(shape->mark.to, canvas / 2.0, canvas / 2.0)};
         bool wanted = shape->marked && shape->count > 0 && !object->layers[i].hidden && count < max;
         // Every layer of an object has the same mark.
         for (int j = 0; j < count; j++) {
-            wanted = wanted && hypot(mark.x - marks[j].x, mark.y - marks[j].y) > 0.5;
+            wanted = wanted && (hypot(mark.from.x - marks[j].from.x, mark.from.y - marks[j].from.y) > 0.5
+                || hypot(mark.to.x - marks[j].to.x, mark.to.y - marks[j].to.y) > 0.5);
         }
         if (wanted) {
             marks[count++] = mark;

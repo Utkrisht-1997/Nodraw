@@ -7,6 +7,11 @@ typedef struct {
     double x, y;
 } Point;
 
+// Goes through both points, without an end. If they are the same, it is only a point.
+typedef struct {
+    Point from, to;
+} Line;
+
 Point point_move(Point point, double right, double down);
 
 // Turns clockwise on screen, because y grows downwards.

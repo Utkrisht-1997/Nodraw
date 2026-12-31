@@ -37,7 +37,7 @@ static SDL_Texture *make_texture(SDL_Renderer *renderer, const Image *image)
 }
 
 #define MAX_LAYERS 64
-#define MAX_POINTS 32
+#define MAX_MARKS 32
 
 typedef enum {
     SHOW_OUTPUT,
@@ -59,8 +59,8 @@ typedef struct {
     char names[MAX_LAYERS][2 * NODE_NAME_SIZE + 2];
     int layer_count;
     // Where the selected Rotate node turns, in pixels of the picture, and for which node this was found.
-    Point points[MAX_POINTS];
-    int point_count, pointed;
+    Line marks[MAX_MARKS];
+    int mark_count, marked;
     SDL_Texture *before; // The picture without that turn. NULL if no Rotate node is selected.
     bool running;
     char name[128];   // Of the open file, for the title.
@@ -133,27 +133,28 @@ static bool update_picture(App *app)
     }
     SDL_DestroyTexture(app->picture);
     app->picture = texture;
-    app->pointed = NO_NODE;
+    app->marked = NO_NODE;
     return app->shown != SHOW_SEPARATE || update_layers(app);
 }
 
 // Only if something has changed, because it runs the whole graph.
-static void update_points(App *app)
+static void update_marks(App *app)
 {
     const int node = app->editor.selected;
-    if (node == app->pointed && node != NO_NODE) {
+    if (node == app->marked && node != NO_NODE) {
         return;
     }
-    app->pointed = node;
-    app->point_count = node == NO_NODE || app->graph.nodes[node].kind != NODE_ROTATE ? 0
-        : graph_find_points(&app->graph, node, app->shown != SHOW_OUTPUT ? NO_NODE : graph_output(&app->graph),
-            app->points, MAX_POINTS);
+    app->marked = node;
+    const NodeKind kind = node == NO_NODE ? NODE_OUTPUT : app->graph.nodes[node].kind;
+    app->mark_count = kind != NODE_ROTATE && kind != NODE_MIRROR && kind != NODE_AXIS ? 0
+        : graph_find_marks(&app->graph, node, app->shown != SHOW_OUTPUT ? NO_NODE : graph_output(&app->graph),
+            app->marks, MAX_MARKS);
     SDL_DestroyTexture(app->before);
     app->before = NULL;
     // Too big for the stack on Windows.
     static Graph straight;
     Image image;
-    if (app->point_count > 0) {
+    if (app->mark_count > 0 && kind == NODE_ROTATE) {
         straight = app->graph;
         straight.nodes[node].settings[0] = 0;
         if (run_shown(app, &straight, &image)) {
@@ -415,6 +416,21 @@ static void draw_point(float x, float y)
     }
 }
 
+// Longer than any picture, on both sides of the first place.
+static void draw_line(ImVec2 from, ImVec2 to)
+{
+    const float x = to.x - from.x, y = to.y - from.y, length = SDL_sqrtf(x * x + y * y);
+    // Scale or Taper can make it so short that it has no direction.
+    if (length < 0.001f) {
+        return;
+    }
+    const float right = x / length * 20000.0f, down = y / length * 20000.0f;
+    for (int i = 0; i < 2; i++) {
+        ImDrawList_AddLineEx(ImGui_GetWindowDrawList(), (ImVec2){from.x - right, from.y - down},
+            (ImVec2){from.x + right, from.y + down}, i == 0 ? 0xFF000000u : 0xFFFFFFFFu, i == 0 ? 3.0f : 1.0f, 0);
+    }
+}
+
 static void show_picture(const App *app)
 {
     // Whole pixels of the screen, or the picture's pixels would get different sizes.
@@ -430,8 +446,11 @@ static void show_picture(const App *app)
     draw_picture(app->picture, moving ? app->before : NULL, left, top, zoom, app->brightness);
     // A point outside of the picture must not cover the buttons.
     ImGui_PushClipRect(corner, (ImVec2){corner.x + width, corner.y + height}, true);
-    for (int i = 0; i < app->point_count; i++) {
-        draw_point(left + (float)app->points[i].x * zoom, top + (float)app->points[i].y * zoom);
+    for (int i = 0; i < app->mark_count; i++) {
+        const Line mark = app->marks[i];
+        const ImVec2 from = {left + (float)mark.from.x * zoom, top + (float)mark.from.y * zoom};
+        draw_line(from, (ImVec2){left + (float)mark.to.x * zoom, top + (float)mark.to.y * zoom});
+        draw_point(from.x, from.y);
     }
     ImGui_PopClipRect();
     // Moves on to the space below the picture.
@@ -532,7 +551,7 @@ static void draw(App *app)
     if (show_nodes(&app->editor, &app->graph, width - panel) && !update_picture(app)) {
         app->editor.message = "The picture can't be made.";
     }
-    update_points(app);
+    update_marks(app);
     show_panel(app, panel);
     eyedropper_show();
     // A whole drag is one step. Without the mouse, a change is remembered when it gets quiet.

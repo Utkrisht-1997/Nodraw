@@ -30,10 +30,10 @@ int graph_layers(const Graph *graph, Layer *layers, int max);
 // The caller must free the image with image_free.
 bool graph_run_layer(const Graph *graph, Layer layer, Image *image);
 
-// Finds where the point that a Rotate node turns around is in the picture of this result, or in that of
-// graph_run_all for NO_NODE. If its object is used more than once, there are several. Returns how many there are,
-// but never more than max.
-int graph_find_points(const Graph *graph, int rotate, int result, Point *points, int max);
+// Finds where the point of a Rotate node, or the line of an Axis or a Mirror, is in the picture of this result, or in
+// that of graph_run_all for NO_NODE. If it is used more than once, there are several. An Axis without any use is
+// where its settings say. Returns how many there are, but never more than max.
+int graph_find_marks(const Graph *graph, int index, int result, Line *marks, int max);
 
 // Finds an empty input that keeps this node from running, its own or one of a node
 // it depends on. Returns false if every needed input is connected.

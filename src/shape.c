@@ -79,7 +79,8 @@ Shape shape_move(Shape shape, double right, double down)
     for (int i = 0; i < shape.count; i++) {
         shape.points[i] = point_move(shape.points[i], right, down);
     }
-    shape.mark = point_move(shape.mark, right, down);
+    shape.mark.from = point_move(shape.mark.from, right, down);
+    shape.mark.to = point_move(shape.mark.to, right, down);
     return shape;
 }
 
@@ -88,6 +89,7 @@ Shape shape_rotate(Shape shape, Point center, double degrees)
     for (int i = 0; i < shape.count; i++) {
         shape.points[i] = point_rotate(shape.points[i], center, degrees);
     }
-    shape.mark = point_rotate(shape.mark, center, degrees);
+    shape.mark.from = point_rotate(shape.mark.from, center, degrees);
+    shape.mark.to = point_rotate(shape.mark.to, center, degrees);
     return shape;
 }
