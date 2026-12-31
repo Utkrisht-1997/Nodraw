@@ -570,6 +570,45 @@ static bool is_near(Color color, int r, int g, int b)
     return color.a == 255 && abs(color.r - r) <= 1 && abs(color.g - g) <= 1 && abs(color.b - b) <= 1;
 }
 
+// Gives the brightest place of the height map in pixels.
+static double find_height(const char *text)
+{
+    static Graph graph;
+    ReadError error;
+    Image heights = {0};
+    int highest = 0;
+    if (graph_read(&graph, text, 0, &error) && graph_run_as(&graph, graph_output(&graph), DRAW_HEIGHTS, &heights)) {
+        for (int i = 0; i < heights.width * heights.height; i++) {
+            highest = heights.pixels[i].r > highest ? heights.pixels[i].r : highest;
+        }
+    }
+    image_free(&heights);
+    return highest * 32 / 255.0;
+}
+
+static void check_heights(void)
+{
+    static const char *const shadows[] = {"0", "2"};
+    for (int i = 0; i < 2; i++) {
+        double heights[2];
+        for (int j = 0; j < 2; j++) {
+            char text[256];
+            snprintf(text, sizeof(text), "a = Ellipse width 12 height 12\nm = Material a surface Round size 6\n"
+                "r = Move m right %d\ns = Shade r shadows %s\nk = Combine m s\no = Output k\n", j == 0 ? 11 : 1,
+                shadows[i]);
+            heights[j] = find_height(text);
+        }
+        printf("two balls: %.1f beside each other, %.1f above each other\n", heights[0], heights[1]);
+        check(heights[0] > 6.5 && heights[0] < 9 && heights[1] > heights[0] + 1, "a ball slides down until it touches");
+    }
+    // The slanted plate is only high where the hole is, so the flat one lies low.
+    const double hole = find_height("p = Rectangle width 20 height 20\nf = Material p surface Flat\n"
+        "g = Material p surface Bevel size 10\nh = Rectangle width 16 height 16\nb = Combine g f\nc = Cut b h\n"
+        "o = Output c\n");
+    printf("two plates with a hole: %.1f\n", hole);
+    check(hole > 2 && hole < 3, "what is cut out lifts nothing");
+}
+
 static void check_light(void)
 {
     // A slanted edge goes up by 45 degrees, so it is halfway between its side and the viewer: 127.5 + 127.5 * 0.707.
@@ -578,9 +617,9 @@ static void check_light(void)
         "s = Shade f shadows 3\nk = Combine c s\nl = Outline k color 1056816\no = Output l\n";
     static Graph graph;
     ReadError error;
-    Image images[3] = {0};
+    Image images[DRAWING_COUNT] = {0};
     bool ran = graph_read(&graph, text, 0, &error);
-    for (int i = 0; ran && i < 3; i++) {
+    for (int i = 0; ran && i < DRAWING_COUNT; i++) {
         ran = graph_run_as(&graph, graph_output(&graph), (Drawing)i, &images[i]);
     }
     if (!ran) {
@@ -599,11 +638,19 @@ static void check_light(void)
         const int x = i % 32, y = i / 32;
         const bool inside = x >= 6 && x < 26 && y >= 6 && y < 26, front = x >= 14 && x < 18 && y >= 14 && y < 18;
         plain = plain && (!inside || front || is_near(images[DRAW_COLORS].pixels[i], 128, 64, 32));
-        same = same && images[0].pixels[i].a == images[1].pixels[i].a && images[0].pixels[i].a == images[2].pixels[i].a;
+        for (int j = 1; j < DRAWING_COUNT; j++) {
+            same = same && images[0].pixels[i].a == images[j].pixels[i].a;
+        }
     }
+    // White is 32 pixels high. The first row is half a pixel deep, so it is 1 + 0.5 high. The middle is 1 + 4 high,
+    // and the flat square lies on top of it.
+    const Image *heights = &images[DRAW_HEIGHTS];
+    check(ran && is_near(image_get(heights, 6, 16), 12, 12, 12) && is_near(image_get(heights, 11, 16), 40, 40, 40)
+        && is_near(image_get(heights, 16, 16), 48, 48, 48) && is_near(image_get(heights, 5, 16), 0, 0, 0),
+        "what is in front starts at the height of what it covers");
     check(plain, "the colors have neither light nor shadow");
     check(same, "all of them fill the same pixels");
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < DRAWING_COUNT; i++) {
         image_free(&images[i]);
     }
 }
@@ -1093,6 +1140,7 @@ int main(void)
     check_rotate_3d();
     check_stacks();
     check_light();
+    check_heights();
     check_points();
     check_lines();
     check_smooth();

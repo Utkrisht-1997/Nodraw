@@ -5,6 +5,7 @@
 #include "run.h"
 
 #define MAX_LAYERS 64
+#define LIGHT_PICTURES 3
 
 // Letters outside of ASCII stay. Everything else could mean something in a path.
 static void make_plain(char *name)
@@ -103,19 +104,19 @@ int save_layers(SDL_Window *window, const Graph *graph, int result, const char *
 
 int save_light(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name)
 {
-    static const char *const names[] = {"color", "normal"};
-    static const Drawing drawings[] = {DRAW_COLORS, DRAW_NORMALS};
-    Image images[2] = {0};
-    char *paths[2] = {0};
+    static const char *const names[LIGHT_PICTURES] = {"color", "normal", "height"};
+    static const Drawing drawings[LIGHT_PICTURES] = {DRAW_COLORS, DRAW_NORMALS, DRAW_HEIGHTS};
+    Image images[LIGHT_PICTURES] = {0};
+    char *paths[LIGHT_PICTURES] = {0};
     bool made = true;
-    for (int i = 0; made && i < 2; i++) {
+    for (int i = 0; made && i < LIGHT_PICTURES; i++) {
         made = graph_run_as(graph, result, drawings[i], &images[i]);
     }
-    for (int i = 0; made && i < 2; i++) {
+    for (int i = 0; made && i < LIGHT_PICTURES; i++) {
         if (has_pixels(&images[i])) {
             SDL_asprintf(&paths[i], "%s/%s_%s.png", folder, name, names[i]);
         }
     }
-    const int saved = save_all(window, images, paths, 2);
+    const int saved = save_all(window, images, paths, LIGHT_PICTURES);
     return made ? saved : fail();
 }

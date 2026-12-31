@@ -169,11 +169,39 @@ void shaded_free(ShadedImage *shaded)
     *shaded = (ShadedImage){0};
 }
 
+static double height_at(const Part *part, Point point)
+{
+    // What is cut out must not lift anything.
+    for (const Hole *hole = part->surface.holes; hole != NULL; hole = hole->next) {
+        if (shape_contains(hole->shape, point)) {
+            return 0;
+        }
+    }
+    // Without any thickness, a flat part would not stick out from what is behind it.
+    return 1 + fmax(0, surface_height(part->surface, &part->shape, point));
+}
+
+// How far to lift the part, so that it lies on what it covers without going through it.
+static double find_below(const ShadedImage *shaded, const Part *part)
+{
+    double below = 0;
+    for (int i = 0; i < shaded->width * shaded->height; i++) {
+        const Point middle = {i % shaded->width + 0.5, i / shaded->width + 0.5};
+        // Where nothing sticks out more than this, the exact height doesn't matter.
+        if (shaded->pixels[i].height > below && shape_contains(&part->shape, middle)) {
+            const double own = height_at(part, middle);
+            below = own > 0 ? fmax(below, shaded->pixels[i].height + 1 - own) : below;
+        }
+    }
+    return below;
+}
+
 void part_shade(ShadedImage *shaded, const Part *part, Light light)
 {
     if (part->hidden) {
         return;
     }
+    const double below = find_below(shaded, part);
     for (int y = 0; y < shaded->height; y++) {
         for (int x = 0; x < shaded->width; x++) {
             const Point middle = {x + 0.5, y + 0.5};
@@ -184,6 +212,7 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
                 pixel->shadow_x = (light.x < 0) - (light.x > 0);
                 pixel->shadow_y = (light.y < 0) - (light.y > 0);
                 pixel->facing = shade_facing(part->surface, &part->shape, middle);
+                pixel->height = below + height_at(part, middle);
                 memcpy(pixel->own, part->own, sizeof(pixel->own));
             }
         }
@@ -210,13 +239,21 @@ static void throw_shadow(ShadedImage *shaded, const ShadedPixel *from, int x, in
 void shaded_cover(ShadedImage *shaded, const ShadedImage *front)
 {
     const int count = shaded->width * shaded->height;
+    double below = 0;
     for (int i = 0; i < count; i++) {
+        // The line is part of the front, but it would lift a ball as if that were a box.
+        if (front->pixels[i].filled && !front->pixels[i].line && shaded->pixels[i].filled) {
+            below = fmax(below, shaded->pixels[i].height + 1 - front->pixels[i].height);
+        }
         if (front->pixels[i].filled && (front->pixels[i].shadow_x != 0 || front->pixels[i].shadow_y != 0)) {
             throw_shadow(shaded, &front->pixels[i], i % shaded->width, i / shaded->width);
         }
     }
     for (int i = 0; i < count; i++) {
-        shaded->pixels[i] = front->pixels[i].filled ? front->pixels[i] : shaded->pixels[i];
+        if (front->pixels[i].filled) {
+            shaded->pixels[i] = front->pixels[i];
+            shaded->pixels[i].height += below;
+        }
     }
 }
 
@@ -307,6 +344,12 @@ static Color to_normal(Light facing)
         to_direction(facing.z / length), 255};
 }
 
+static Color to_height(double height, int width)
+{
+    const uint8_t gray = to_channel(255 * height / width);
+    return (Color){gray, gray, gray, 255};
+}
+
 void shaded_draw(const ShadedImage *shaded, const Palette *palette, Drawing drawing, Image *image)
 {
     for (int i = 0; i < shaded->width * shaded->height; i++) {
@@ -316,7 +359,9 @@ void shaded_draw(const ShadedImage *shaded, const Palette *palette, Drawing draw
         const Color color = pixel->own[step].a > 0 ? pixel->own[step] : palette->colors[pixel->material][step];
         if (pixel->filled) {
             image_set(image, i % shaded->width, i / shaded->width,
-                drawing == DRAW_NORMALS ? to_normal(pixel->facing) : color);
+                drawing == DRAW_NORMALS       ? to_normal(pixel->facing)
+                    : drawing == DRAW_HEIGHTS ? to_height(pixel->height, shaded->width)
+                                              : color);
         }
     }
 }
