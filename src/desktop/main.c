@@ -527,6 +527,23 @@ static void draw_line(ImVec2 from, ImVec2 to)
     }
 }
 
+// How many times the picture is shown next to and below itself.
+typedef struct {
+    int across, down;
+} Tile;
+
+static Tile find_tile(const App *app)
+{
+    Tile tile = {1, 1};
+    for (int i = 0; i < app->graph.count; i++) {
+        if (app->graph.nodes[i].kind == NODE_OUTPUT) {
+            const int kind = (int)app->graph.nodes[i].settings[2];
+            tile = (Tile){kind == 1 || kind == 2 ? 3 : 1, kind == 1 || kind == 3 ? 3 : 1};
+        }
+    }
+    return tile;
+}
+
 // Returns true when the user clicks on it.
 static bool show_picture(const App *app, float height)
 {
@@ -534,12 +551,22 @@ static bool show_picture(const App *app, float height)
     const float scale = ImGui_GetIO()->DisplayFramebufferScale.x;
     const ImVec2 corner = ImGui_GetCursorScreenPos();
     const float width = ImGui_GetContentRegionAvail().x;
-    const View view = view_fit((int)(width * scale), (int)(height * scale), app->picture->w, app->picture->h);
-    const float left = SDL_floorf(corner.x) + view.left / scale, top = SDL_floorf(corner.y) + view.top / scale;
+    // A tile is shown with others around it, so that you see how they fit.
+    const Tile tile = find_tile(app);
+    const View view = view_fit((int)(width * scale), (int)(height * scale), app->picture->w * tile.across,
+        app->picture->h * tile.down);
     const float zoom = (float)view.zoom / scale;
+    const float right = (float)app->picture->w * zoom, down = (float)app->picture->h * zoom;
+    // Of the one in the middle.
+    const float left = SDL_floorf(corner.x) + view.left / scale + right * (float)(tile.across / 2);
+    const float top = SDL_floorf(corner.y) + view.top / scale + down * (float)(tile.down / 2);
     // While a slider in a box moves, it explains why the object goes where it goes. The panel has a slider too.
     const bool moving = ImGui_IsAnyItemActive() && ImGui_GetIO()->MouseClickedPos[0].x < ImGui_GetWindowPos().x;
-    draw_picture(app->picture, moving ? app->before : NULL, left, top, zoom, app->brightness);
+    for (int i = 0; i < tile.across * tile.down; i++) {
+        const float x = left + right * (float)(i % tile.across - tile.across / 2);
+        const float y = top + down * (float)(i / tile.across - tile.down / 2);
+        draw_picture(app->picture, moving ? app->before : NULL, x, y, zoom, app->brightness);
+    }
     // A point outside of the picture must not cover the buttons.
     ImGui_PushClipRect(corner, (ImVec2){corner.x + width, corner.y + height}, true);
     for (int i = 0; i < app->mark_count; i++) {
