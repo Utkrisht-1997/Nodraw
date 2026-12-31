@@ -26,9 +26,9 @@ bool node_run(const Node *node, const Value *const inputs[NODE_MAX_INPUTS], Valu
 // The caller must free them with shaded_free, even after a failure.
 bool object_shade(const Object *object, int canvas, ShadedImage *shaded);
 
-// Makes the finished pixels of an object, without an outline. Returns false if memory runs out.
+// Makes the pixels of an object, without an outline. Returns false if memory runs out.
 // The caller must free them with image_free, even after a failure.
-bool object_draw(const Object *object, int canvas, Image *image);
+bool object_draw(const Object *object, int canvas, Drawing drawing, Image *image);
 
 // Adds where the marks of the visible layers are in the picture to the ones that are already in there. Returns
 // how many there are now, but never more than max.

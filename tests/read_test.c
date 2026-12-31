@@ -565,6 +565,49 @@ static void check_stacks(void)
     }
 }
 
+static bool is_near(Color color, int r, int g, int b)
+{
+    return color.a == 255 && abs(color.r - r) <= 1 && abs(color.g - g) <= 1 && abs(color.b - b) <= 1;
+}
+
+static void check_light(void)
+{
+    // A slanted edge goes up by 45 degrees, so it is halfway between its side and the viewer: 127.5 + 127.5 * 0.707.
+    static const char *const text = "b = Rectangle width 20 height 20\nm = Material b surface Bevel size 4\n"
+        "c = Colorize m palette Custom color 8405024\na = Rectangle width 4 height 4\nf = Material a surface Flat\n"
+        "s = Shade f shadows 3\nk = Combine c s\nl = Outline k color 1056816\no = Output l\n";
+    static Graph graph;
+    ReadError error;
+    Image images[3] = {0};
+    bool ran = graph_read(&graph, text, 0, &error);
+    for (int i = 0; ran && i < 3; i++) {
+        ran = graph_run_as(&graph, graph_output(&graph), (Drawing)i, &images[i]);
+    }
+    if (!ran) {
+        printf("%d: %s\n", error.line, error.message);
+    }
+    check(ran, "a picture can be made for a game with its own light");
+    const Image *normals = &images[DRAW_NORMALS];
+    check(ran && is_near(image_get(normals, 7, 16), 37, 128, 218) && is_near(image_get(normals, 24, 16), 218, 128, 218)
+        && is_near(image_get(normals, 16, 7), 128, 218, 218) && is_near(image_get(normals, 16, 24), 128, 37, 218),
+        "each edge faces its own side, and up is green");
+    check(ran && is_near(image_get(normals, 12, 12), 128, 128, 255)
+        && is_near(image_get(normals, 5, 16), 128, 128, 255),
+        "the flat middle and the outline face the viewer");
+    bool plain = ran, same = ran;
+    for (int i = 0; ran && i < 32 * 32; i++) {
+        const int x = i % 32, y = i / 32;
+        const bool inside = x >= 6 && x < 26 && y >= 6 && y < 26, front = x >= 14 && x < 18 && y >= 14 && y < 18;
+        plain = plain && (!inside || front || is_near(images[DRAW_COLORS].pixels[i], 128, 64, 32));
+        same = same && images[0].pixels[i].a == images[1].pixels[i].a && images[0].pixels[i].a == images[2].pixels[i].a;
+    }
+    check(plain, "the colors have neither light nor shadow");
+    check(same, "all of them fill the same pixels");
+    for (int i = 0; i < 3; i++) {
+        image_free(&images[i]);
+    }
+}
+
 static void check_rotate_3d(void)
 {
     static const struct {
@@ -1049,6 +1092,7 @@ int main(void)
     check_axis();
     check_rotate_3d();
     check_stacks();
+    check_light();
     check_points();
     check_lines();
     check_smooth();

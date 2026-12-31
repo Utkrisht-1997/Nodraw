@@ -20,7 +20,7 @@ static Light dome_direction(Surface surface, Point point)
     return (Light){facing.x / length, facing.y / length, 1 / length};
 }
 
-int shade_step(Surface surface, const Shape *shape, Point point, Light light, int steps)
+Light shade_facing(Surface surface, const Shape *shape, Point point)
 {
     // Compare the height a little to each side to find how steep the surface is.
     const double gap = 0.01;
@@ -40,6 +40,12 @@ int shade_step(Surface surface, const Shape *shape, Point point, Light light, in
         facing.y = own * facing.y + share * dome.y;
         facing.z = own * facing.z + share * dome.z;
     }
+    return facing;
+}
+
+int shade_step(Surface surface, const Shape *shape, Point point, Light light, int steps)
+{
+    const Light facing = shade_facing(surface, shape, point);
     const double facing_length = sqrt(facing.x * facing.x + facing.y * facing.y + facing.z * facing.z);
     const double light_length = sqrt(light.x * light.x + light.y * light.y + light.z * light.z);
     if (light_length == 0 || facing_length == 0) {
