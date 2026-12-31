@@ -13,6 +13,12 @@ typedef struct {
 // times smaller.
 View view_fit(int window_width, int window_height, int picture_width, int picture_height);
 
+// Makes the picture larger, or smaller with a negative direction. The point under the mouse stays where it is.
+View view_zoom(View view, double mouse_x, double mouse_y, int direction);
+
+// Moves the picture back if it is so far outside that it would be lost.
+View view_keep_inside(View view, int window_width, int window_height, int picture_width, int picture_height);
+
 // Which part of the node drawing is visible. (left, top) is the point in the
 // corner of the window. With a zoom of 2, everything has twice its normal size.
 typedef struct {

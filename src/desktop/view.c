@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "view.h"
 
+#include <stdbool.h>
+
 #define MIN_ZOOM 0.1
 #define MAX_ZOOM 4
+#define MAX_PICTURE_ZOOM 128
 
 View view_fit(int window_width, int window_height, int picture_width, int picture_height)
 {
@@ -20,6 +23,40 @@ View view_fit(int window_width, int window_height, int picture_width, int pictur
         .top = (int)(window_height - picture_height * zoom) / 2,
         .zoom = zoom,
     };
+}
+
+static int nearest(double number)
+{
+    return (int)(number < 0 ? number - 0.5 : number + 0.5);
+}
+
+View view_zoom(View view, double mouse_x, double mouse_y, int direction)
+{
+    // Below 1, it is how many times smaller the picture is. That is a whole number too.
+    const bool small = view.zoom < 1 || (view.zoom < 2 && direction < 0);
+    const int number = (int)((small ? 1 / view.zoom : view.zoom) + 0.5), step = number / 4 > 1 ? number / 4 : 1;
+    int next = (direction > 0) == small ? number - step : number + step;
+    next = next < 1 ? 1 : next > MAX_PICTURE_ZOOM ? MAX_PICTURE_ZOOM : next;
+    const double zoom = small ? 1.0 / next : next;
+    return (View){
+        .left = nearest(mouse_x - (mouse_x - view.left) * zoom / view.zoom),
+        .top = nearest(mouse_y - (mouse_y - view.top) * zoom / view.zoom),
+        .zoom = zoom,
+    };
+}
+
+static int keep_between(int value, int low, int high)
+{
+    return value < low ? low : value > high ? high : value;
+}
+
+View view_keep_inside(View view, int window_width, int window_height, int picture_width, int picture_height)
+{
+    // This much of it can always be seen.
+    const int rest = 32;
+    view.left = keep_between(view.left, rest - (int)(picture_width * view.zoom), window_width - rest);
+    view.top = keep_between(view.top, rest - (int)(picture_height * view.zoom), window_height - rest);
+    return view;
 }
 
 Camera camera_fit(double left, double top, double width, double height, double window_width, double window_height)

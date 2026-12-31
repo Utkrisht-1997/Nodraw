@@ -63,6 +63,8 @@ typedef struct {
     int seen;  // The node that is in the picture because of that, or NO_NODE for the output.
     Panel panel; // How the picture can be stretched. Only used if it is a panel.
     int brightness;
+    View view; // Where the picture is in its window.
+    bool fits; // As long as this is true, the whole picture is visible.
     Shown shown;
     // One picture for each layer, but only for SHOW_SEPARATE.
     SDL_Texture *layers[MAX_LAYERS];
@@ -181,6 +183,8 @@ static bool update_picture(App *app)
     if (texture == NULL) {
         return false;
     }
+    app->fits = app->fits || app->picture == NULL || app->picture->w != texture->w
+        || app->picture->h != texture->h;
     SDL_DestroyTexture(app->picture);
     app->picture = texture;
     free_frames(app);
@@ -290,7 +294,7 @@ static bool reset(App *app)
     app->graph = app->start;
     app->playing = false;
     app->records = true;
-    app->small_pictures = true;
+    app->fits = true;
     go_to_frame(app, 0);
     editor_arrange(&app->editor, &app->graph, &app->start_originals);
     return update_picture(app);
@@ -468,6 +472,7 @@ static void open_file(App *app, const char *path)
     }
     app->start = app->graph;
     app->frame = 0;
+    app->fits = true;
     app->start_originals = originals;
     editor_arrange(&app->editor, &app->graph, &app->start_originals);
     set_file(app, open_file_name(path), ours ? path : NULL);
@@ -813,6 +818,46 @@ static void show_paint(App *app, Screen screen, int index)
     }
 }
 
+// The wheel zooms, and holding it moves. The picture, which must be the last item, begins at this corner.
+static void move_view(App *app, ImVec2 corner, float scale)
+{
+    const ImGuiIO *io = ImGui_GetIO();
+    static bool held;
+    held = ImGui_IsMouseDown(ImGuiMouseButton_Middle)
+        && (held || (ImGui_IsItemHovered(0) && ImGui_IsMouseClicked(ImGuiMouseButton_Middle)));
+    if (ImGui_IsItemHovered(0) && io->MouseWheel != 0) {
+        app->view = view_zoom(app->view, (io->MousePos.x - corner.x) * scale, (io->MousePos.y - corner.y) * scale,
+            io->MouseWheel > 0 ? 1 : -1);
+        app->fits = false;
+    }
+    if (held && (io->MouseDelta.x != 0 || io->MouseDelta.y != 0)) {
+        app->view.left += (int)SDL_roundf(io->MouseDelta.x * scale);
+        app->view.top += (int)SDL_roundf(io->MouseDelta.y * scale);
+        app->fits = false;
+    }
+}
+
+// The buttons for the zoom. They keep the middle of the window where it is.
+static void show_zoom(App *app, float width, float height)
+{
+    const float scale = ImGui_GetIO()->DisplayFramebufferScale.x;
+    const float size = ImGui_GetFrameHeight();
+    int direction = ImGui_ButtonEx("-", (ImVec2){size, size}) ? -1 : 0;
+    ImGui_SameLine();
+    ImGui_Text("%.0f%%", 100 * app->view.zoom);
+    // The number must not move the other buttons.
+    ImGui_SameLineEx(ImGui_GetStyle()->WindowPadding.x + size + 4 * ImGui_GetFontSize(), 0);
+    direction = ImGui_ButtonEx("+", (ImVec2){size, size}) ? 1 : direction;
+    ImGui_SameLine();
+    if (ImGui_Button("Fit")) {
+        app->fits = true;
+    }
+    if (direction != 0) {
+        app->view = view_zoom(app->view, width * scale / 2, height * scale / 2, direction);
+        app->fits = false;
+    }
+}
+
 static void show_picture(App *app, float height)
 {
     // Whole pixels of the screen, or the picture's pixels would get different sizes.
@@ -822,8 +867,11 @@ static void show_picture(App *app, float height)
     SDL_Texture *picture = find_picture(app);
     // A tile is shown with others around it, so that you see how they fit.
     const Tile tile = find_tile(app);
-    const View view = view_fit((int)(width * scale), (int)(height * scale), app->picture->w * tile.across,
-        app->picture->h * tile.down);
+    const int across = app->picture->w * tile.across, below = app->picture->h * tile.down;
+    const int room = (int)(width * scale), room_down = (int)(height * scale);
+    app->view = app->fits ? view_fit(room, room_down, across, below)
+                          : view_keep_inside(app->view, room, room_down, across, below);
+    const View view = app->view;
     const float zoom = (float)view.zoom / scale;
     const float right = (float)app->picture->w * zoom, down = (float)app->picture->h * zoom;
     // Of the one in the middle.
@@ -831,13 +879,13 @@ static void show_picture(App *app, float height)
     const float top = SDL_floorf(corner.y) + view.top / scale + down * (float)(tile.down / 2);
     // While a slider in a box moves, it explains why the object goes where it goes.
     const bool moving = ImGui_IsAnyItemActive() && !ImGui_IsWindowFocused(0);
+    // Nothing of it must cover the buttons.
+    ImGui_PushClipRect(corner, (ImVec2){corner.x + width, corner.y + height}, true);
     for (int i = 0; i < tile.across * tile.down; i++) {
         const float x = left + right * (float)(i % tile.across - tile.across / 2);
         const float y = top + down * (float)(i / tile.across - tile.down / 2);
         draw_picture(picture, moving ? app->before : NULL, x, y, zoom, app->brightness);
     }
-    // A point outside of the picture must not cover the buttons.
-    ImGui_PushClipRect(corner, (ImVec2){corner.x + width, corner.y + height}, true);
     const bool curve = app->marked != NO_NODE && app->graph.nodes[app->marked].kind == NODE_CURVE;
     const int paint = find_canvas_node(app);
     for (int i = 0; i < app->mark_count && !curve && paint == NO_NODE && !app->playing; i++) {
@@ -848,6 +896,7 @@ static void show_picture(App *app, float height)
     }
     // Also moves on to the space below the picture.
     const bool clicked = ImGui_InvisibleButton("picture", (ImVec2){width, height}, 0);
+    move_view(app, corner, scale);
     if (paint != NO_NODE) {
         show_paint(app, (Screen){{left, top}, zoom}, paint);
         ImGui_PopClipRect();
@@ -977,8 +1026,11 @@ static void show_picture_window(App *app)
     const bool paints = find_canvas_node(app) != NO_NODE;
     const float line = ImGui_GetFrameHeightWithSpacing();
     const bool stretches = animation_timing(&app->graph).states;
-    const float rest = (paints ? 6.5f * line : 0) + (stretches ? 3 * line : 0) + (app->note[0] != '\0' ? line : 0);
-    show_picture(app, SDL_max(ImGui_GetContentRegionAvail().y - rest, line));
+    const float rest = (paints ? 6.5f * line : 0) + (stretches ? 3 * line : 0) + (app->note[0] != '\0' ? 2 : 1) * line;
+    const ImVec2 room = ImGui_GetContentRegionAvail();
+    const float height = SDL_max(room.y - rest, line);
+    show_picture(app, height);
+    show_zoom(app, room.x, height);
     if (stretches) {
         show_stretched(app);
     }
@@ -1090,7 +1142,7 @@ int main(int argc, char **argv)
     }
 
     // Too big for the stack on Windows.
-    static App app;
+    static App app = {.small_pictures = true};
     const SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     const SDL_Point size = window_size();
     bool opened = false;
