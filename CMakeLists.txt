@@ -10,12 +10,12 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
-# Warnings and memory checks, shared by all our code.
 # A graph takes almost 300 kB, and Windows only gives a program 1 MB for its stack. 8 MB is usual on Linux.
 if(MSVC)
   add_link_options(/STACK:8388608)
 endif()
 
+# Warnings and memory checks, shared by all our code.
 add_library(options INTERFACE)
 
 add_library(engine STATIC
