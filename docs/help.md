@@ -31,7 +31,8 @@ The easiest way to learn is to choose something under File > New from an example
 | Double click on the empty area | Show all nodes |
 | Wheel | Zoom, for the nodes and the picture |
 | Hold the wheel and move | Move the nodes or the picture |
-| Ctrl and a click on a number in the Inspector | Type it |
+| Drag a number in the Inspector to the left or right | Make it smaller or larger |
+| Click on a number | Type it |
 | Delete | Delete the selected nodes |
 | F1 | Help for the selected node |
 | Ctrl+N, Ctrl+O, Ctrl+S | New, open, save. The last files are under File > Open recent |

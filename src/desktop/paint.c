@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "paint.h"
 
+#include "number.h"
 #include "painting.h"
 
 #include <SDL3/SDL.h>
@@ -125,7 +126,9 @@ bool paint_show_tools(void)
     ImGui_Spacing();
     show_own_color();
     ImGui_SetNextItemWidth(PAINT_TOOLS_WIDTH * ImGui_GetFontSize());
-    ImGui_SliderIntEx("##size", &brush.size, 1, 8, "Size %d", ImGuiSliderFlags_AlwaysClamp);
+    double size = brush.size;
+    show_number("##size", &(NumberInfo){1, 8, 8, "Size %.0f", NULL, false}, &size);
+    brush.size = (int)size;
     ImGui_Spacing();
     const bool opens = show_switch("Open PNG...", false, "Makes a painting of a picture that you have already. "
                                                          "It replaces this one");

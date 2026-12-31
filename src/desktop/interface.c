@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "interface.h"
 
+#include "number.h"
 #include "windows.h"
 
 #include <backends/dcimgui_impl_sdl3.h>
@@ -28,6 +29,8 @@ bool interface_start(SDL_Window *window, SDL_Renderer *renderer)
     ImGui_GetIO()->ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     // A drag inside of a window is for the nodes or the picture.
     ImGui_GetIO()->ConfigWindowsMoveFromTitleBarOnly = true;
+    // A click on a number without moving the mouse lets the user type.
+    ImGui_GetIO()->ConfigDragClickToInputText = true;
     windows_start();
 
     // SDL's software renderer leaves gaps in ready-made round corners.
@@ -80,6 +83,7 @@ void interface_begin(void)
     cImGui_ImplSDL3_NewFrame();
     windows_prepare();
     ImGui_NewFrame();
+    number_let_go();
 }
 
 void interface_draw(SDL_Renderer *renderer)

@@ -4,14 +4,15 @@
 #include "animation.h"
 
 #include "eyedropper.h"
+#include "number.h"
 #include "part.h"
 #include "variation.h"
 
 #include <SDL3/SDL.h>
 #include <dcimgui.h>
 
-// Where sliders end, because 1 to 256 is hard to aim at. 0 means at the real limit.
-static const double slider_ends[NODE_KIND_COUNT][NODE_MAX_SETTINGS] = {
+// How far each number mostly goes, because it would change too fast otherwise. 0 means to the real limit.
+static const double usual_ends[NODE_KIND_COUNT][NODE_MAX_SETTINGS] = {
     [NODE_RECTANGLE] = {64, 64, 10},
     [NODE_ELLIPSE] = {64, 64, 10},
     [NODE_POLYGON] = {64, 64, 0, 0, 10},
@@ -60,7 +61,7 @@ static Color find_middle(const double *settings)
 
 static bool show_color(const SettingInfo *info, Color color, double *value)
 {
-    // A button that looks like a slider, with the color at its left end.
+    // A button that looks like a number, with the color at its left end.
     const ImVec2 corner = ImGui_GetCursorScreenPos();
     const float height = ImGui_GetFrameHeight();
     ImGui_PushStyleColorImVec4(ImGuiCol_Button, *ImGui_GetStyleColorVec4(ImGuiCol_FrameBg));
@@ -106,20 +107,12 @@ static bool show_color(const SettingInfo *info, Color color, double *value)
     return changed;
 }
 
-static bool show_slider(const SettingInfo *info, double end, double *value)
+static NumberInfo find_number(const SettingInfo *info, double usual)
 {
-    const double high = end > 0 ? end : info->max;
-    const double low = SDL_max(info->min, -high);
     // Settings from 0 to 1 need decimals. The others are pixels or degrees.
-    const char *format = info->percent ? "%.0f%%" : info->max <= 1 ? "%.2f" : "%.0f";
-    if (*value == 0 && info->zero != NULL) {
-        format = info->zero;
-    }
-    float number = (float)*value;
-    const bool changed = ImGui_SliderFloatEx("##slider", &number, (float)low, (float)high, format, 0);
-    // A typed number can be outside the slider, but not outside the real limits.
-    *value = SDL_clamp((double)number, info->min, info->max);
-    return changed;
+    const bool decimals = info->max <= 1;
+    return (NumberInfo){info->min, info->max, usual > 0 ? usual : info->max,
+        info->percent ? "%.0f%%" : decimals ? "%.2f" : "%.0f", info->zero, decimals};
 }
 
 // The name is in a column at the left. A long one is cut off, but the mouse shows all of it.
@@ -165,9 +158,10 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
         ImGui_PopID();
         return typed;
     }
+    const NumberInfo number = find_number(info, usual_ends[kind][setting]);
     const bool moved = info->choices != NULL ? show_choice(info, &value)
         : info->color ? show_color(info, color, &value)
-                      : show_slider(info, slider_ends[kind][setting], &value);
+                      : show_number("##number", &number, &value);
     if (kind == NODE_ROTATE && setting > 0 && ImGui_IsItemActive()) {
         ImGui_SetTooltip("Turns the pale object, which is at 0 degrees, around the cross");
     }
@@ -218,22 +212,19 @@ bool show_range(Graph *graph, int index, int setting)
         ImGui_SameLine();
         changed = show_color_end("##to", &range->to) || changed;
     } else if (range->on) {
-        const double end = slider_ends[node->kind][setting];
-        const float high = (float)(end > 0 ? end : info->max), low = (float)SDL_max(info->min, -high);
-        const char *format = info->percent ? "%.0f%%" : info->max <= 1 ? "%.2f" : "%.0f";
+        const NumberInfo number = find_number(info, usual_ends[node->kind][setting]);
+        double from = range->from, to = range->to;
         ImGui_SameLineEx(ImGui_GetFontSize() * 7, -1);
         ImGui_SetNextItemWidth(ImGui_GetFontSize() * 6);
-        const bool lower = ImGui_SliderFloatEx("##from", &range->from, low, high, format, ImGuiSliderFlags_AlwaysClamp);
+        const bool lower = show_number("##from", &number, &from);
         ImGui_SameLine();
         ImGui_TextUnformatted("to");
         ImGui_SameLine();
         ImGui_SetNextItemWidth(ImGui_GetFontSize() * 6);
-        const bool higher = ImGui_SliderFloatEx("##to", &range->to, low, high, format, ImGuiSliderFlags_AlwaysClamp);
-        // Only settings from 0 to 1 have decimals. One end pushes the other one.
-        range->from = info->max <= 1 ? range->from : SDL_roundf(range->from);
-        range->to = info->max <= 1 ? range->to : SDL_roundf(range->to);
-        range->from = higher ? SDL_min(range->from, range->to) : range->from;
-        range->to = lower ? SDL_max(range->from, range->to) : range->to;
+        const bool higher = show_number("##to", &number, &to);
+        // One end pushes the other one.
+        range->from = (float)(higher ? SDL_min(from, to) : from);
+        range->to = (float)(lower ? SDL_max(from, to) : to);
         changed = lower || higher || changed;
     }
     ImGui_PopID();
