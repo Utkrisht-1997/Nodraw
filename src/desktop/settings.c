@@ -143,6 +143,12 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
     // What moves in an animation is red.
     const bool keys = key_find(&graph->nodes[index], setting, 0) != NULL;
     ImGui_PushStyleColor(ImGuiCol_FrameBg, keys ? IM_COL32(110, 35, 45, 255) : ImGui_GetColorU32(ImGuiCol_FrameBg));
+    if (info->text) {
+        const bool typed = ImGui_InputText("##text", graph->nodes[index].text, NODE_TEXT_SIZE, 0);
+        ImGui_PopStyleColor();
+        ImGui_PopID();
+        return typed;
+    }
     const bool moved = info->choices != NULL ? show_choice(info, &value)
         : info->color ? show_color(info, color, &value)
                       : show_slider(info, slider_ends[kind][setting], &value);

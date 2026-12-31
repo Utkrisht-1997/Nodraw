@@ -49,6 +49,7 @@ typedef struct {
     bool hidden; // Takes up its space, but is not drawn.
     int group;   // Layers with the same number line up with the pixels together.
     bool exact;    // Its points were placed by hand, so it never lines up with the pixels.
+    bool letter;   // Even single pixels of it stay.
     double turned; // By how many degrees. Mirroring changes the sign.
     bool attached; // Follows the parts of its group that are not attached.
     int light;     // A choice of the Shade node. 0 is from the top left.
@@ -101,6 +102,7 @@ typedef struct {
     double shine;
     bool line;                 // Part of an outline.
     bool shadowed;             // Already darker, because something is in the way of the light.
+    bool letter;               // The same as in Part.
     int shadow;                // The same as in Part, and which way it falls: -1, 0 or 1.
     int shadow_x, shadow_y;
     Light facing;              // Which way the surface faces. All 0 for an outline.

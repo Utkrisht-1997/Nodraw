@@ -12,6 +12,7 @@
 #define NODE_MAX_SETTINGS 7
 #define NODE_MAX_POINTS 24
 #define NODE_MAX_KEYS 48
+#define NODE_TEXT_SIZE 64
 // The Kind of Output for a panel or a button.
 #define KIND_PANEL 4
 #define NO_NODE (-1)
@@ -31,6 +32,7 @@ typedef enum {
     NODE_ELLIPSE,
     NODE_POLYGON,
     NODE_CURVE,
+    NODE_TEXT,
     NODE_COMBINE,
     NODE_CUT,
     NODE_LAYER,
@@ -68,6 +70,7 @@ typedef struct {
     bool color;
     bool percent;
     const char *zero; // Shown instead of the number 0, unless it is NULL.
+    bool text; // The value is what is written in the node, and not a number.
 } SettingInfo;
 
 typedef struct {
@@ -129,6 +132,7 @@ typedef struct {
     double settings[NODE_MAX_SETTINGS];
     CurvePoint points[NODE_MAX_POINTS]; // Only used by Curve, which always has at least two.
     int point_count;
+    char text[NODE_TEXT_SIZE]; // Only used by Text.
     Key keys[NODE_MAX_KEYS]; // The settings above are always their values at the frame that is shown.
     int key_count;
     bool hidden; // Its eye is closed, so it is not drawn but keeps its place.

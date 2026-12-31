@@ -41,6 +41,8 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
             {"Thickness", 0, 0, 32, NULL, false, false, "full"}, {"Width", 4, 1, 256},
             {"End width", 4, 0, 256, NULL, false, false, "pointed"}}},
     // All its inputs are parts, because VALUE_PART is 0.
+    [NODE_TEXT] = {"Text", VALUE_PART, 0, {0},
+        {{"Text", .text = true}, {"Size", 1, 1, 16}, {"Spacing", 1, 0, 16}}},
     [NODE_COMBINE] = {"Combine", VALUE_OBJECT, NODE_MAX_INPUTS, {VALUE_PART}},
     // The second one may be empty, so that the picture stays while you are still connecting.
     [NODE_CUT] = {"Cut", VALUE_OBJECT, 2, {VALUE_OBJECT, VALUE_PART}},
@@ -198,6 +200,9 @@ int graph_add(Graph *graph, NodeKind kind)
         node->points[1].place = (Point){0, -5};
         node->points[2].place = (Point){9, 5};
         node->point_count = 3;
+    }
+    if (kind == NODE_TEXT) {
+        snprintf(node->text, sizeof(node->text), "Text");
     }
     graph->count++;
     snprintf(node->name, sizeof(node->name), "%s", node_info(kind)->name);
@@ -514,6 +519,9 @@ static bool is_same_value(const Node *a, const Node *b, int setting)
         }
         return same;
     }
+    if (setting < NODE_MAX_SETTINGS && node_info(a->kind)->settings[setting].text) {
+        return strcmp(a->text, b->text) == 0;
+    }
     return setting == OWN_EYE ? a->hidden == b->hidden : a->settings[setting] == b->settings[setting];
 }
 
@@ -524,6 +532,8 @@ static void copy_value(Node *to, const Node *from, int setting)
         to->point_count = from->point_count;
     } else if (setting == OWN_EYE) {
         to->hidden = from->hidden;
+    } else if (node_info(from->kind)->settings[setting].text) {
+        memcpy(to->text, from->text, sizeof(to->text));
     } else {
         to->settings[setting] = from->settings[setting];
     }
