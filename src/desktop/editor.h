@@ -47,6 +47,8 @@ typedef struct {
     char typed[NODE_NAME_SIZE];
     // Where the menu for adding a node was opened.
     Point menu;
+    // Becomes true when the user wants another drawing as a node there. The answer is editor_add_drawing.
+    bool wants_drawing;
     // Why the last connection was refused, or empty.
     char reason[160];
     // Anything else the user should know, or empty.
@@ -68,6 +70,10 @@ void editor_restore(Editor *editor, const Graph *graph, const Graph *saved, int 
 // and connect them, move the view and zoom. A right
 // click adds or deletes a node. A frame selects several. Returns true if the graph changed.
 bool show_nodes(Editor *editor, Graph *graph, float width);
+
+// Adds a whole drawing as one box with this name, where the menu was, and puts it into "My nodes". Changes the other
+// graph. Returns false if that isn't possible. The user then sees why.
+bool editor_add_drawing(Editor *editor, Graph *graph, Graph *other, const char *name);
 
 // After a node inside of the open box was changed somewhere else, its original or its copies may have to follow.
 void editor_changed(Editor *editor, Graph *graph, int node, const Node *before);

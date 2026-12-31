@@ -561,6 +561,29 @@ static void handle_shortcut(App *app, const SDL_KeyboardEvent *key)
     }
 }
 
+// Adds another drawing as one node, with the name of its file.
+static void use_drawing_file(App *app, const char *path)
+{
+    // Too big for the stack on Windows.
+    static Graph other, originals;
+    bool ours;
+    if (!open_graph(path, &other, &originals, &ours)) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "This file can't be opened", SDL_GetError(), app->window);
+        return;
+    }
+    char name[NODE_NAME_SIZE];
+    SDL_strlcpy(name, open_file_name(path), sizeof(name));
+    for (int i = 0; name[i] != '\0'; i++) {
+        const char letter = name[i];
+        name[i] = letter == '.' ? '\0' : letter == '_' || letter == '-' ? ' ' : letter;
+    }
+    name[0] = (char)SDL_toupper((unsigned char)name[0]);
+    if (editor_add_drawing(&app->editor, &app->graph, &other, name)) {
+        show_change(app);
+        remember(app);
+    }
+}
+
 static bool is_png(const char *path)
 {
     const char *ending = SDL_strrchr(open_file_name(path), '.');
@@ -617,6 +640,8 @@ static void handle_event(App *app, const SDL_Event *event)
         } else if (event->user.code == ANSWER_LAYERS || event->user.code == ANSWER_LIGHT
             || event->user.code == ANSWER_VARIATIONS) {
             save_pictures(app, (Answer)event->user.code, event->user.data1);
+        } else if (event->user.code == ANSWER_DRAWING) {
+            use_drawing_file(app, event->user.data1);
         } else if (event->user.code == ANSWER_PAINTING) {
             use_painting_file(app, event->user.data1);
         } else if (event->user.code == ANSWER_COLORS || event->user.code == ANSWER_SAVE_COLORS) {
@@ -952,7 +977,7 @@ static void show_panel(App *app, float width)
     }
     ImGui_SameLine();
     if (ImGui_Button("Open...")) {
-        open_ask(app->window);
+        open_ask(app->window, ANSWER_OPEN);
     }
     ImGui_SameLine();
     if (ImGui_Button("Save...")) {
@@ -1033,6 +1058,10 @@ static void draw(App *app)
         show_large(app, width - panel);
     } else if (show_nodes(&app->editor, &app->graph, width - panel)) {
         show_change(app);
+    }
+    if (app->editor.wants_drawing) {
+        app->editor.wants_drawing = false;
+        open_ask(app->window, ANSWER_DRAWING);
     }
     update_marks(app);
     show_panel(app, panel);
