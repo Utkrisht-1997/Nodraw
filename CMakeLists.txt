@@ -72,8 +72,8 @@ FetchContent_MakeAvailable(SDL3)
 
 # Buttons and sliders. third_party/dear_bindings lets us use this C++ library from C.
 FetchContent_Declare(imgui
-  URL https://github.com/ocornut/imgui/archive/refs/tags/v1.93.1.tar.gz
-  URL_HASH SHA256=ab054563b427b32d3096a1bd975813d355aaabecfeb537f13cfda9d1dedfe2af)
+  URL https://github.com/ocornut/imgui/archive/refs/tags/v1.93.1-docking.tar.gz
+  URL_HASH SHA256=055a0b9023905e7ad9c0852706a7b19ca4cc8a34e56f4b25732edb9d8efda961)
 FetchContent_MakeAvailable(imgui)
 set(bindings ${CMAKE_SOURCE_DIR}/third_party/dear_bindings)
 add_library(imgui STATIC
