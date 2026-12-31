@@ -37,6 +37,7 @@ static SDL_Texture *make_texture(SDL_Renderer *renderer, const Image *image)
 }
 
 #define MAX_LAYERS 64
+#define MAX_POINTS 32
 
 typedef enum {
     SHOW_OUTPUT,
@@ -57,6 +58,9 @@ typedef struct {
     SDL_Texture *layers[MAX_LAYERS];
     char names[MAX_LAYERS][2 * NODE_NAME_SIZE + 2];
     int layer_count;
+    // Where the selected Rotate node turns, in pixels of the picture, and for which node this was found.
+    Point points[MAX_POINTS];
+    int point_count, pointed;
     bool running;
     char name[128];   // Of the open file, for the title.
     char *path;       // Where Ctrl+S saves. NULL if it has to ask.
@@ -123,7 +127,21 @@ static bool update_picture(App *app)
     }
     SDL_DestroyTexture(app->picture);
     app->picture = texture;
+    app->pointed = NO_NODE;
     return app->shown != SHOW_SEPARATE || update_layers(app);
+}
+
+// Only if something has changed, because it runs the whole graph.
+static void update_points(App *app)
+{
+    const int node = app->editor.selected;
+    if (node == app->pointed && node != NO_NODE) {
+        return;
+    }
+    app->pointed = node;
+    app->point_count = node == NO_NODE || app->graph.nodes[node].kind != NODE_ROTATE ? 0
+        : graph_find_points(&app->graph, node, app->shown != SHOW_OUTPUT ? NO_NODE : graph_output(&app->graph),
+            app->points, MAX_POINTS);
 }
 
 static bool reset(App *app)
@@ -361,6 +379,19 @@ static void draw_picture(SDL_Texture *picture, float left, float top, float zoom
     ImDrawList_AddCallback(list, platform->DrawCallback_SetSamplerLinear);
 }
 
+// White on black, so that it can be seen on every color.
+static void draw_point(float x, float y)
+{
+    ImDrawList *list = ImGui_GetWindowDrawList();
+    const float size = ImGui_GetFontSize() / 2;
+    for (int i = 0; i < 2; i++) {
+        const ImU32 color = i == 0 ? 0xFF000000u : 0xFFFFFFFFu;
+        const float thick = i == 0 ? 4.0f : 2.0f, end = size + thick / 2;
+        ImDrawList_AddLineEx(list, (ImVec2){x - end, y}, (ImVec2){x + end, y}, color, thick, 0);
+        ImDrawList_AddLineEx(list, (ImVec2){x, y - end}, (ImVec2){x, y + end}, color, thick, 0);
+    }
+}
+
 static void show_picture(const App *app)
 {
     // Whole pixels of the screen, or the picture's pixels would get different sizes.
@@ -369,8 +400,15 @@ static void show_picture(const App *app)
     const float width = ImGui_GetContentRegionAvail().x;
     const float height = SDL_min(width, ImGui_GetIO()->DisplaySize.y / 2);
     const View view = view_fit((int)(width * scale), (int)(height * scale), app->picture->w, app->picture->h);
-    draw_picture(app->picture, SDL_floorf(corner.x) + view.left / scale, SDL_floorf(corner.y) + view.top / scale,
-        view.zoom / scale, app->brightness);
+    const float left = SDL_floorf(corner.x) + view.left / scale, top = SDL_floorf(corner.y) + view.top / scale;
+    const float zoom = view.zoom / scale;
+    draw_picture(app->picture, left, top, zoom, app->brightness);
+    // A point outside of the picture must not cover the buttons.
+    ImGui_PushClipRect(corner, (ImVec2){corner.x + width, corner.y + height}, true);
+    for (int i = 0; i < app->point_count; i++) {
+        draw_point(left + (float)app->points[i].x * zoom, top + (float)app->points[i].y * zoom);
+    }
+    ImGui_PopClipRect();
     // Moves on to the space below the picture.
     ImGui_Dummy((ImVec2){width, height});
 }
@@ -469,6 +507,7 @@ static void draw(App *app)
     if (show_nodes(&app->editor, &app->graph, width - panel) && !update_picture(app)) {
         app->editor.message = "The picture can't be made.";
     }
+    update_points(app);
     show_panel(app, panel);
     eyedropper_show();
     // A whole drag is one step. Without the mouse, a change is remembered when it gets quiet.

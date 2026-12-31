@@ -76,8 +76,22 @@ static void hide_other_layers(Object *object, int layer)
     }
 }
 
-// Shows only this layer, or all of them for NO_NODE.
-static bool run_node(const Graph *graph, int index, int layer, Value *values)
+// The points of one Rotate node that were found so far.
+typedef struct {
+    int rotate;
+    Point *points;
+    int count, max;
+} Search;
+
+static void find_marks(const Graph *graph, const Object *object, Search *search)
+{
+    if (search != NULL) {
+        search->count = object_marks(object, (int)canvas_size(graph), search->points, search->count, search->max);
+    }
+}
+
+// Shows only this layer, or all of them for NO_NODE. Search can be NULL.
+static bool run_node(const Graph *graph, int index, int layer, Value *values, Search *search)
 {
     const Node *node = &graph->nodes[index];
     const NodeInfo *info = node_info(node->kind);
@@ -98,11 +112,16 @@ static bool run_node(const Graph *graph, int index, int layer, Value *values)
         if (type != VALUE_IMAGE && info->inputs[i] == VALUE_IMAGE) {
             ran = object_draw(&values[source].object, (int)canvas_size(graph), &drawn[i].image);
             inputs[i] = &drawn[i];
+            find_marks(graph, &values[source].object, search);
         }
     }
     ran = ran && node_run(node, inputs, &values[index]);
     if (ran && node->kind == NODE_COMBINE) {
         hide_inputs(node, inputs, &values[index].object);
+    }
+    for (int i = 0; ran && search != NULL && search->rotate == index && i < values[index].object.count; i++) {
+        values[index].object.layers[i].shape.mark = (Point){node->settings[1], node->settings[2]};
+        values[index].object.layers[i].shape.marked = true;
     }
     const bool starts_layer = node->kind == NODE_LAYER || is_shape(graph, index);
     for (int i = 0; ran && starts_layer && i < values[index].object.count; i++) {
@@ -123,8 +142,8 @@ bool graph_find_empty(const Graph *graph, int index, int *node, int *input)
 }
 
 // Like graph_run, but also makes an image of an object. Shows only this layer, or all of
-// them for NO_NODE.
-static bool run_result(const Graph *graph, int index, int layer, Image *image)
+// them for NO_NODE. Search can be NULL.
+static bool run_result(const Graph *graph, int index, int layer, Image *image, Search *search)
 {
     *image = (Image){0};
     int order[GRAPH_MAX_NODES], empty, input;
@@ -141,7 +160,7 @@ static bool run_result(const Graph *graph, int index, int layer, Image *image)
     bool ran = true;
     for (int i = 0; ran && i < graph->count; i++) {
         if (needed[order[i]]) {
-            ran = run_node(graph, order[i], layer, values);
+            ran = run_node(graph, order[i], layer, values, search);
             if (ran && graph->nodes[order[i]].hidden) {
                 hide_value(graph->nodes[order[i]].kind, &values[order[i]]);
             }
@@ -155,6 +174,7 @@ static bool run_result(const Graph *graph, int index, int layer, Image *image)
         }
         ran = object_draw(&values[index].object, (int)canvas_size(graph), &drawn);
         *image = drawn;
+        find_marks(graph, &values[index].object, search);
     } else if (ran) {
         // The caller owns this image now, so it must not be freed below.
         *image = values[index].image;
@@ -171,7 +191,7 @@ bool graph_run(const Graph *graph, int index, Image *image)
 {
     *image = (Image){0};
     return index >= 0 && index < graph->count && node_info(graph->nodes[index].kind)->output == VALUE_IMAGE
-        && run_result(graph, index, NO_NODE, image);
+        && run_result(graph, index, NO_NODE, image, NULL);
 }
 
 // Tells whether this node has a result that can be shown and that no other node uses.
@@ -253,7 +273,7 @@ int graph_layers(const Graph *graph, Layer *layers, int max)
 
 bool graph_run_layer(const Graph *graph, Layer layer, Image *image)
 {
-    return run_result(graph, layer.result, layer.node, image);
+    return run_result(graph, layer.result, layer.node, image, NULL);
 }
 
 bool graph_run_all(const Graph *graph, Image *image)
@@ -263,7 +283,7 @@ bool graph_run_all(const Graph *graph, Image *image)
     for (int i = 0; made && i < graph->count; i++) {
         if (is_loose(graph, i)) {
             Image one;
-            made = run_result(graph, i, NO_NODE, &one);
+            made = run_result(graph, i, NO_NODE, &one, NULL);
             if (made) {
                 put_image(image, &one);
             }
@@ -274,4 +294,19 @@ bool graph_run_all(const Graph *graph, Image *image)
         image_free(image);
     }
     return made;
+}
+
+int graph_find_points(const Graph *graph, int rotate, int result, Point *points, int max)
+{
+    Search search = {rotate, points, 0, max};
+    int node, input;
+    for (int i = 0; i < graph->count; i++) {
+        const bool shown = i == result && !graph_find_empty(graph, i, &node, &input);
+        Image unused = {0};
+        if (shown || (result == NO_NODE && is_loose(graph, i))) {
+            run_result(graph, i, NO_NODE, &unused, &search);
+        }
+        image_free(&unused);
+    }
+    return search.count;
 }

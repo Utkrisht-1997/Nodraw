@@ -4,6 +4,7 @@
 
 #include "graph.h"
 #include "image.h"
+#include "point.h"
 
 // Runs one node, after every node it needs, and gives its image. Returns false
 // if it doesn't make an image, a needed input is empty, or memory runs out.
@@ -28,6 +29,11 @@ int graph_layers(const Graph *graph, Layer *layers, int max);
 // Gives the result with only this layer, in its place. Returns false if memory runs out.
 // The caller must free the image with image_free.
 bool graph_run_layer(const Graph *graph, Layer layer, Image *image);
+
+// Finds where the point that a Rotate node turns around is in the picture of this result, or in that of
+// graph_run_all for NO_NODE. If its object is used more than once, there are several. Returns how many there are,
+// but never more than max.
+int graph_find_points(const Graph *graph, int rotate, int result, Point *points, int max);
 
 // Finds an empty input that keeps this node from running, its own or one of a node
 // it depends on. Returns false if every needed input is connected.

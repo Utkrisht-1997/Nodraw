@@ -772,6 +772,9 @@ static int handle_mouse(Editor *editor, const Graph *graph, ImVec2 mouse)
         // The mouse is on a slider in a box, which handles it. In front, the box also has room to grow.
         if (node != NO_NODE && ImGui_IsMouseClicked(ImGuiMouseButton_Left)) {
             editor->front = node;
+            if (!editor->chosen[node]) {
+                select_only(editor, node);
+            }
         }
         return node;
     }

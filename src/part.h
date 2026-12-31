@@ -35,6 +35,7 @@ typedef struct {
     Color own[PALETTE_SHADES];
     bool hidden; // Takes up its space, but is not drawn.
     int group;   // Layers with the same number line up with the pixels together.
+    double turned; // By how many degrees. Mirroring changes the sign.
     bool attached; // Follows the parts of its group that are not attached.
     int light;     // A choice of the Shade node. 0 is from the top left.
     // Layers with the same number, if it isn't 0, are lit as one. Together is how much, from 0 to 1.
@@ -55,8 +56,8 @@ typedef struct {
 // Makes four shades of one colour, from darkest to brightest. The third is the colour itself.
 void color_shades(Color color, Color shades[PALETTE_SHADES]);
 
-// Puts (0, 0) within a pixel of center. Every part lines up with the pixels, so that it looks
-// the same wherever it lands.
+// Puts (0, 0) within a pixel of center. Every straight part lines up with the pixels, so that it looks
+// the same wherever it lands. Turned ones stay exactly where they are.
 void parts_place(Part *parts, int count, Point center);
 
 // Any number of parts, from back to front.
