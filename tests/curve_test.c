@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "curve.h"
 #include "read.h"
 #include "run.h"
 #include "write.h"
@@ -140,8 +141,31 @@ static void check_copies(void)
         "a change of the original doesn't reach it anymore");
 }
 
+static void check_changes(void)
+{
+    static Graph graph;
+    ReadError error;
+    Node *node = &graph.nodes[0];
+    check(graph_read(&graph, "c = Curve\npoints c 0 0 10 0 corner 10 10\n", 0, &error), "three points can be read");
+    check(curve_add(node, (Point){5, 1}) && node->points[1].place.x == 5 && node->points[2].corner,
+        "a new point goes between its neighbors");
+    check(curve_add(node, (Point){-4, 0}) && node->points[0].place.x == -4 && curve_add(node, (Point){10, 14})
+            && node->points[5].place.y == 14, "or in front of the first, or behind the last");
+    node->settings[0] = 2;
+    check(curve_add(node, (Point){2, 8}) && node->points[6].place.x == 2 && node->point_count == 7,
+        "a filled shape has a side from the last to the first");
+    check(curve_remove(node, 0) && node->points[0].place.x == 0 && node->point_count == 6, "a point can be removed");
+    while (curve_add(node, (Point){1, 1})) {
+    }
+    check(node->point_count == NODE_MAX_POINTS, "there is room for 24");
+    while (curve_remove(node, node->point_count - 1)) {
+    }
+    check(node->point_count == 2, "two always stay");
+}
+
 int main(void)
 {
+    check_changes();
     check_places();
     check_copies();
     check_lines();
