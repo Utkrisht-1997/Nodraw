@@ -80,8 +80,8 @@ Choice variations_show(Variations *variations, SDL_Renderer *renderer, const Gra
     uint32_t *seed)
 {
     Choice choice = CHOICE_NONE;
-    ImGui_SetNextWindowPos((ImVec2){0, 0}, ImGuiCond_Always);
-    ImGui_SetNextWindowSize((ImVec2){width, ImGui_GetIO()->DisplaySize.y}, ImGuiCond_Always);
+    ImGui_SetNextWindowPos(ImGui_GetMainViewport()->WorkPos, ImGuiCond_Always);
+    ImGui_SetNextWindowSize((ImVec2){width, ImGui_GetMainViewport()->WorkSize.y}, ImGuiCond_Always);
     ImGui_Begin("Variations", NULL, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
     if (ImGui_Button("Back") || ImGui_IsKeyPressed(ImGuiKey_Escape)) {
         choice = CHOICE_CLOSE;

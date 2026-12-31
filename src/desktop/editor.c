@@ -43,8 +43,8 @@ static void show_dot(ImDrawList *list, ImVec2 place, float u, ValueType type)
 static ImVec2 on_screen(const Editor *editor, Point place, float u)
 {
     return (ImVec2){
-        SDL_roundf((float)(place.x - editor->camera.left) * u),
-        SDL_roundf((float)(place.y - editor->camera.top) * u),
+        SDL_roundf((float)editor->corner.x + (float)(place.x - editor->camera.left) * u),
+        SDL_roundf((float)editor->corner.y + (float)(place.y - editor->camera.top) * u),
     };
 }
 
@@ -1364,7 +1364,7 @@ static void show_way_out(Editor *editor, const Graph *graph, float normal)
     }
     const bool escape = ImGui_IsKeyPressed(ImGuiKey_Escape) && editor->renamed == NO_NODE
         && !ImGui_GetIO()->WantTextInput && !editor->had_menu;
-    ImGui_SetCursorScreenPos((ImVec2){12 * normal, 12 * normal});
+    ImGui_SetCursorPos((ImVec2){12 * normal, 12 * normal});
     const bool leaves = ImGui_Button("Back") || escape;
     ImGui_SameLine();
     ImGui_Text("Inside of %s", graph->nodes[editor->inside].name);
@@ -1405,8 +1405,10 @@ void editor_changed(Editor *editor, Graph *graph, int node, const Node *before)
 
 bool show_nodes(Editor *editor, Graph *graph, float width)
 {
-    const float height = ImGui_GetIO()->DisplaySize.y;
-    ImGui_SetNextWindowPos((ImVec2){0, 0}, ImGuiCond_Always);
+    const ImVec2 corner = ImGui_GetMainViewport()->WorkPos;
+    const float height = ImGui_GetMainViewport()->WorkSize.y;
+    editor->corner = (Point){corner.x, corner.y};
+    ImGui_SetNextWindowPos(corner, ImGuiCond_Always);
     ImGui_SetNextWindowSize((ImVec2){width, height}, ImGuiCond_Always);
     ImGui_Begin("Nodes", NULL, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground
             | ImGuiWindowFlags_NoScrollWithMouse);
@@ -1416,7 +1418,8 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
     }
     // Keeping the mouse inside means that no box can get lost outside.
     const ImVec2 mouse = ImGui_GetIO()->MousePos;
-    const ImVec2 inside = {SDL_clamp(mouse.x, 0, width) / normal, SDL_clamp(mouse.y, 0, height) / normal};
+    const ImVec2 inside = {SDL_clamp(mouse.x - corner.x, 0, width) / normal,
+        SDL_clamp(mouse.y - corner.y, 0, height) / normal};
     bool changed = editor->dragged == NO_NODE && connect_nodes(editor, graph, under_mouse(editor, inside));
     int highlighted = editor->source == NO_NODE ? handle_mouse(editor, graph, inside) : NO_NODE;
     if (change_node(editor, graph, under_mouse(editor, inside))) {
@@ -1468,12 +1471,13 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
     changed = show_attach_menu(editor, graph, list, u) || changed;
     if (editor->source != NO_NODE) {
         show_fitting_inputs(list, editor, graph, u);
-        show_new_line(list, editor, graph, (ImVec2){inside.x * normal, inside.y * normal}, u);
+        show_new_line(list, editor, graph, (ImVec2){corner.x + inside.x * normal, corner.y + inside.y * normal},
+            u);
     } else if (ImGui_IsWindowHovered(0) && editor->dragged == NO_NODE && !editor->framing) {
         show_usable_dot(list, editor, graph, under_mouse(editor, inside), u);
     }
-    show_message(list, editor, graph, (ImVec2){12 * normal, height - 54 * normal}, u);
-    ImDrawList_AddText(list, (ImVec2){12 * normal, height - 28 * normal}, RGB(120, 120, 135),
+    show_message(list, editor, graph, (ImVec2){corner.x + 12 * normal, corner.y + height - 54 * normal}, u);
+    ImDrawList_AddText(list, (ImVec2){corner.x + 12 * normal, corner.y + height - 28 * normal}, RGB(120, 120, 135),
         "Right-click: add, rename or delete    Drag: select    Wheel: zoom    Hold the wheel and drag: move    "
         "Double-click: show all");
     // Escape closes a menu before the next frame, so by then it can't be asked whether there was one.

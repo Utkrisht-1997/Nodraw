@@ -9,6 +9,8 @@ typedef struct {
     // The top left corner of every node's box, in the order of the graph.
     Point places[GRAPH_MAX_NODES];
     Camera camera;
+    // Where the area with the nodes begins, in the window of Nodraw.
+    Point corner;
     // As long as this is true, the camera shows all nodes.
     bool fitted;
     // The Group whose inside is shown, or NO_NODE for everything outside of groups.
