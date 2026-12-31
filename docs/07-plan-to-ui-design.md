@@ -37,7 +37,7 @@ with pixel art. Nothing is built or prepared for them before that.
 | 60 | Boxes in other files, and looking inside a chain | Use your own nodes in every drawing |
 | 61 | Examples | A small scene in Godot where everything comes from Nodraw |
 
-**All of these are done.** The next step is the design of the interface.
+**All of these are done.** The [interface](08-interface-plan.md) comes next.
 
 ## Rules for new nodes
 
