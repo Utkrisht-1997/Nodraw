@@ -96,7 +96,9 @@ To make your own, open New palette. Choose the Color. Nodraw makes the other thr
 
 Colors is about the whole picture. It is a list of colors, and the picture only uses these. That makes different drawings fit together.
 
-Open palette takes a .hex file with colors, for example from the website Lospec. Save palette makes such a file. From picture makes a list of all colors that are in the picture now. Remove all allows every color again.
+Click on one of the ready ones to use it. You can change it afterwards: click on a color for another one, right-click on it to remove it, or add one with Add color. To keep them for all of your drawings, write a name below My colors, and click on Keep.
+
+Open takes a .hex file with colors, for example from the website Lospec. Save makes such a file. From picture makes a list of all colors that are in the picture now. Remove all allows every color again.
 
 ## Variations
 

@@ -7,6 +7,7 @@ static const struct {
     const char *folder, *ending;
 } places[LIBRARY_COUNT] = {
     [LIBRARY_PALETTES] = {"palettes", ".txt"},
+    [LIBRARY_COLORS] = {"colors", ".hex"},
 };
 
 // The names belong to this list. NULL means that it has to be read again.

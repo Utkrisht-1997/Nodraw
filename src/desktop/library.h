@@ -6,7 +6,8 @@
 
 // Small texts that the user keeps for every drawing, each with a name. They are files in the folder for settings.
 typedef enum {
-    LIBRARY_PALETTES,
+    LIBRARY_PALETTES, // For Colorize.
+    LIBRARY_COLORS,   // For the whole picture.
     LIBRARY_COUNT,
 } Library;
 
