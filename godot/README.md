@@ -46,6 +46,18 @@ also saves a scene that ends with `_animation.tscn`.
 Don't change the scene itself, because saving again from Nodraw replaces it. For collisions, put it into a scene of your
 own, such as a **CharacterBody2D**.
 
+## Panels and buttons of any size
+
+Choose **Panel** as the kind of the Output. **Save picture...** then also saves a file that ends with `.tres`.
+
+| Frames | What it is in Godot | How to use it |
+|---|---|---|
+| 1 | A **StyleBoxTexture** | Select a **PanelContainer**, and drag the file to **Theme Overrides > Styles > Panel** |
+| 2 to 4 | A **Theme** with all states of a button | Select a **Button**, and drag the file to **Theme** |
+
+If it looks blurred, set **Texture > Filter** of the node to **Nearest**. For the whole project, there is
+**Rendering > Textures > Default Texture Filter** in the project settings.
+
 ## Paint with a tileset
 
 If your drawing ends with a **Tileset** node, **Save for game light...** also saves a file that ends with

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "pictures.h"
 
+#include "animation.h"
 #include "open.h"
+#include "panel.h"
 #include "run.h"
-#include "sheet.h"
 #include "tileset.h"
 
 #define MAX_LAYERS 64
@@ -136,6 +137,25 @@ static bool save_animation(const Graph *graph, Sheet sheet, const char *folder, 
     return saved;
 }
 
+bool save_panel(const Graph *graph, const Image *image, Sheet sheet, const char *picture_path)
+{
+    const Timing timing = animation_timing(graph);
+    if (!timing.states) {
+        return true;
+    }
+    const int width = image->width / sheet.columns, height = image->height / sheet.rows;
+    const Panel panel = panel_find(image, sheet, timing.frames, width, height);
+    const char *picture = open_file_name(picture_path);
+    const char *end = SDL_strrchr(picture, '.');
+    const int length = (int)(end == NULL ? (size_t)SDL_strlen(picture_path) : (size_t)(end - picture_path));
+    char *path = NULL, text[4096];
+    SDL_asprintf(&path, "%.*s.tres", length, picture_path);
+    const int size = panel_write(panel, sheet, timing.frames, width, height, picture, text, sizeof(text));
+    const bool saved = path != NULL && size < (int)sizeof(text) && SDL_SaveFile(path, text, (size_t)size);
+    SDL_free(path);
+    return saved;
+}
+
 int save_light(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name)
 {
     static const char *const names[LIGHT_PICTURES] = {"color", "normal", "height", "specular"};
@@ -160,7 +180,7 @@ int save_light(SDL_Window *window, const Graph *graph, int result, const char *f
         && !save_tileset(output, folder, name)) {
         return -1;
     }
-    const bool moves = sheet.columns * sheet.rows > 1;
+    const bool moves = !animation_timing(graph).states && sheet.columns * sheet.rows > 1;
     if (made && moves && saved == LIGHT_PICTURES && !save_animation(graph, sheet, folder, name)) {
         return -1;
     }

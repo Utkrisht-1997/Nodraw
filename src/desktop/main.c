@@ -5,6 +5,7 @@
 #include "history.h"
 #include "interface.h"
 #include "open.h"
+#include "panel.h"
 #include "pictures.h"
 #include "points.h"
 #include "read.h"
@@ -58,6 +59,7 @@ typedef struct {
     Graph graph, start, start_originals;
     Editor editor;
     SDL_Texture *picture;
+    Panel panel; // How the picture can be stretched. Only used if it is a panel.
     int brightness;
     Shown shown;
     // One picture for each layer, but only for SHOW_SEPARATE.
@@ -159,6 +161,7 @@ static bool update_picture(App *app)
         return false;
     }
     SDL_Texture *texture = make_texture(app->renderer, &image);
+    app->panel = panel_find(&image, (Sheet){1, 1}, 1, image.width, image.height);
     image_free(&image);
     if (texture == NULL) {
         return false;
@@ -400,6 +403,9 @@ static void save_finished_picture(App *app, const char *path)
     Sheet sheet;
     if (sheet_draw(&app->graph, graph_output(&app->graph), DRAW_FINISHED, &image, &sheet)) {
         saved = save_picture(path, &image);
+        if (saved != NULL && !save_panel(&app->graph, &image, sheet, saved)) {
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Only the picture was saved", SDL_GetError(), app->window);
+        }
     } else {
         SDL_SetError("The picture can't be made.");
     }
@@ -751,9 +757,43 @@ static void show_view_switch(App *app)
     ImGui_PopStyleVar();
 }
 
+// Shows a panel as wide as it fits, in the way that Godot will stretch it.
+static void show_stretched(App *app)
+{
+    const Panel panel = app->panel;
+    SDL_Texture *picture = find_picture(app);
+    const float zoom = 2, width = ImGui_GetContentRegionAvail().x;
+    const float least = (float)(panel.margin_top + panel.margin_bottom + 2) * zoom;
+    const float height = SDL_max(ImGui_GetFrameHeight() * 2, least);
+    const ImVec2 corner = ImGui_GetCursorScreenPos();
+    // Where the pieces begin and end, in the window and in the picture.
+    const float x[] = {0, (float)panel.margin_left * zoom, width - (float)panel.margin_right * zoom, width};
+    const float y[] = {0, (float)panel.margin_top * zoom, height - (float)panel.margin_bottom * zoom, height};
+    const int u[] = {0, panel.margin_left, panel.width - panel.margin_right, panel.width};
+    const int v[] = {0, panel.margin_top, panel.height - panel.margin_bottom, panel.height};
+    const float across = 1 / (float)picture->w, down = 1 / (float)picture->h;
+    ImDrawList *list = ImGui_GetWindowDrawList();
+    const ImTextureRef texture = {._TexID = (ImTextureID)(uintptr_t)picture};
+    ImDrawList_AddCallback(list, ImGui_GetPlatformIO()->DrawCallback_SetSamplerNearest);
+    for (int i = 0; i < 9; i++) {
+        const int a = i % 3, b = i / 3;
+        ImDrawList_AddImageEx(list, texture, (ImVec2){corner.x + x[a], corner.y + y[b]},
+            (ImVec2){corner.x + x[a + 1], corner.y + y[b + 1]},
+            (ImVec2){(float)(panel.left + u[a]) * across, (float)(panel.top + v[b]) * down},
+            (ImVec2){(float)(panel.left + u[a + 1]) * across, (float)(panel.top + v[b + 1]) * down},
+            0xFFFFFFFFu);
+    }
+    ImDrawList_AddCallback(list, ImGui_GetPlatformIO()->DrawCallback_SetSamplerLinear);
+    ImGui_Dummy((ImVec2){width, height});
+}
+
 static void show_time(App *app)
 {
+    static const char *const states[MAX_STATES] = {"Normal", "Mouse over it", "Pressed", "Disabled"};
     const Timing timing = animation_timing(&app->graph);
+    if (timing.states) {
+        show_stretched(app);
+    }
     if (timing.frames == 1) {
         return;
     }
@@ -763,9 +803,14 @@ static void show_time(App *app)
     }
     ImGui_SameLine();
     ImGui_Checkbox("Record", &app->records);
-    ImGui_SetItemTooltip("What you change belongs to this frame only.\nNodraw makes the frames in between.");
+    ImGui_SetItemTooltip("%s", timing.states ? "What you change belongs to this state only."
+            : "What you change belongs to this frame only.\nNodraw makes the frames in between.");
     ImGui_SameLine();
-    ImGui_Text("Frame %d of %d", app->frame + 1, timing.frames);
+    if (timing.states) {
+        ImGui_Text("%s", states[app->frame]);
+    } else {
+        ImGui_Text("Frame %d of %d", app->frame + 1, timing.frames);
+    }
     int frame = app->frame;
     if (timeline_show(&app->graph, app->editor.selected, timing, find_frame(app), &frame, &app->editor.message)) {
         app->playing = app->playing && frame == app->frame;
