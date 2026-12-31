@@ -50,8 +50,31 @@ stay as it is.
 
 | Setting | What it does |
 |---|---|
+| **Own Shades** | The light chooses one of the shades that the picture has in Nodraw. Without it, the light makes one color darker |
+| **Glints** | Lets steel, gold and glass glint, which they don't in Nodraw |
 | **Shadows** | What sticks out throws a shadow on what is behind it |
-| **Shades** | How many clear steps the light has. 0 makes it smooth |
+| **Shades** | How many clear steps the light has. 0 makes it smooth. Only without **Own Shades** |
+
+### The same colors as in Nodraw
+
+The colors are exactly the same if there is one white light with an **Energy** of 1, and the **CanvasModulate** is black:
+
+| Setting of the DirectionalLight2D | The light of Nodraw from the top left |
+|---|---|
+| **Rotation** | -45 |
+| **Height** | 0.41 |
+
+With other values, the light comes from another side, and the colors stay. What makes everything brighter is a second
+light or a brighter CanvasModulate, because Godot adds them up. For a night, make the CanvasModulate dark blue and turn the
+sun off.
+
+A few pixels can differ, because Godot finds more shadows inside of a picture than Nodraw draws. Without **Shadows**,
+almost none do.
+
+Was your picture saved by an older Nodraw? Then export it again. A map for a tileset stays as it is, so delete the file
+that ends with `_map.tscn` first, but only if you haven't painted in that file itself.
+
+### Glints
 
 The specular map lets steel, gold and glass glint. Without this shader, Godot only uses it if **Specular > Shininess**
 is less than 1, such as 0.99.

@@ -250,6 +250,7 @@ ExportInfo export_part(const Graph *graph, int result, ExportPart part)
         {"Normal map", "_normal.png", "Tells the light of a game which way each pixel looks"},
         {"Height map", "_height.png", "Tells a game how far each pixel sticks out, for shadows"},
         {"Shine map", "_specular.png", "Tells a game how strongly each pixel glints"},
+        {"All shades", "_shades.png", "All shades of every pixel, so that a game has the same colors as here"},
         {"Scene for Godot", "_scene.tscn", "Everything put together for Godot 4. Drag it into your own scene"},
     };
     const int kind = find_kind(graph, result);
@@ -286,7 +287,7 @@ static bool save_for_godot(const Graph *graph, int result, const Image *shaded, 
 int save_export(SDL_Window *window, const Graph *graph, int result, const bool wanted[EXPORT_COUNT],
     const char *folder, const char *name, int *font_size)
 {
-    static const Drawing drawings[EXPORT_GODOT] = {DRAW_FINISHED, DRAW_COLORS, DRAW_NORMALS, DRAW_HEIGHTS,
+    static const Drawing drawings[EXPORT_SHADES] = {DRAW_FINISHED, DRAW_COLORS, DRAW_NORMALS, DRAW_HEIGHTS,
         DRAW_GLINTS};
     *font_size = 0;
     if (find_kind(graph, result) == KIND_FONT) {
@@ -302,7 +303,8 @@ int save_export(SDL_Window *window, const Graph *graph, int result, const bool w
         // What is for Godot needs its pictures: the shaded one for a panel, and the others for a scene.
         const bool needed = godot && (find_kind(graph, result) == KIND_PANEL || i != EXPORT_SHADED);
         if (info.name != NULL && (wanted[i] || needed)) {
-            made = sheet_draw(graph, result, drawings[i], &images[i], &any);
+            made = i == EXPORT_SHADES ? sheet_draw_shades(graph, result, &images[i])
+                : sheet_draw(graph, result, drawings[i], &images[i], &any);
             SDL_asprintf(&paths[i], "%s/%s%s", folder, name, info.ending);
         }
     }

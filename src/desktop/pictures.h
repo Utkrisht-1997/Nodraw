@@ -19,6 +19,7 @@ typedef enum {
     EXPORT_NORMALS,
     EXPORT_HEIGHTS,
     EXPORT_SHINE,
+    EXPORT_SHADES,
     EXPORT_GODOT,
     EXPORT_COUNT,
 } ExportPart;

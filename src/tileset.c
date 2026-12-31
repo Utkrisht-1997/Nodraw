@@ -209,12 +209,15 @@ int tileset_write_map(const char *name, int shades, char *text, size_t size)
     return add(text, size, 0, "[gd_scene format=3]\n\n"
         "[ext_resource type=\"TileSet\" path=\"%s_tileset.tres\" id=\"tileset\"]\n"
         "[ext_resource type=\"Texture2D\" path=\"%s_height.png\" id=\"height\"]\n"
+        "[ext_resource type=\"Texture2D\" path=\"%s_shades.png\" id=\"shades\"]\n"
         "[ext_resource type=\"Shader\" path=\"" SHEET_SHADER "\" id=\"shader\"]\n\n"
         "[sub_resource type=\"ShaderMaterial\" id=\"material\"]\nshader = ExtResource(\"shader\")\n"
         "shader_parameter/height_map = ExtResource(\"height\")\n"
+        "shader_parameter/shade_map = ExtResource(\"shades\")\n"
+        "shader_parameter/own_shades = true\nshader_parameter/glints = false\n"
         "shader_parameter/frames = Vector2i(%d, %d)\n"
         "shader_parameter/shadows = true\nshader_parameter/shades = %d\n\n"
         "[node name=\"Map\" type=\"TileMapLayer\"]\ntexture_filter = 1\nmaterial = SubResource(\"material\")\n"
-        "tile_set = ExtResource(\"tileset\")\n", name, name, TILESET_COLUMNS, TILESET_ROWS,
-        shades);
+        "tile_set = ExtResource(\"tileset\")\n", name, name, name, TILESET_COLUMNS,
+        TILESET_ROWS, shades);
 }

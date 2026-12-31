@@ -107,10 +107,12 @@ File > Export saves everything you tick into a folder.
 | What | For what |
 |---|---|
 | Shaded picture | The picture as you see it. For every engine |
-| Colors, directions, heights, shine | For Godot 4, so that the lamps of your game light the picture |
+| Colors, directions, heights, shine, all shades | For Godot 4, so that the lamps of your game light the picture |
 | Scene for Godot | A ready scene with all of these. Drag it into your own |
 
 For an animation, all frames are next to each other in one file. For a tileset, a panel or a font, there is a ready file for Godot too.
+
+The picture in Godot has the same colors as here. The lamps of your game only choose which shade each pixel has. To see it exactly as here, set the Color of the CanvasModulate to black, and give a DirectionalLight2D an Energy of 1, a Rotation of -45 and a Height of 0.41.
 
 If the lamps of your game do the light, the shading from Nodraw isn't in the picture for the colors, so nothing is lit twice. File > Export layers saves each layer as its own file.
 
