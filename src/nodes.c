@@ -375,18 +375,24 @@ static bool line_up(Object *object, const Object *source, const double *settings
     return made;
 }
 
-static bool run_rotate(const double *settings, const Value *const *inputs, Value *output)
+// The settings are the degrees and the point.
+static bool turn_object(const Object *source, const double *settings, Object *output)
 {
-    const Object *source = &inputs[0]->object;
-    if (!object_create(&output->object, source->layers, source->count)) {
+    if (!object_create(output, source->layers, source->count)) {
         return false;
     }
-    rotate_layers(&output->object, settings, settings[0]);
+    rotate_layers(output, settings, settings[0]);
     // Turned shapes only line up with the pixels at 0, 45, 90 and so on. In between, they get there evenly, because
     // doing it at every angle would make them shake.
     const double before = floor(settings[0] / 45) * 45, share = (settings[0] - before) / 45;
-    return share == 0 || (line_up(&output->object, source, settings, before, 1 - share)
-        && line_up(&output->object, source, settings, before + 45, share));
+    return share == 0 || (line_up(output, source, settings, before, 1 - share)
+        && line_up(output, source, settings, before + 45, share));
+}
+
+static bool run_rotate(const double *settings, const Value *const *inputs, Value *output)
+{
+    const Point point = inputs[1] != NULL ? inputs[1]->axis.point : (Point){settings[1], settings[2]};
+    return turn_object(&inputs[0]->object, (double[]){settings[0], point.x, point.y}, &output->object);
 }
 
 static double narrow_side(const Part *layer)
@@ -441,11 +447,10 @@ static bool run_mirror(const double *settings, const Value *const *inputs, Value
     }
     // Any other line gives the same as an upright one through its point, and then turning by twice its angle.
     const Axis axis = inputs[1]->axis;
-    Value upright = *output;
-    move_object(&upright.object, 2 * axis.point.x, 0);
-    const Value *turned = &upright;
-    const bool made = run_rotate((double[]){2 * axis.degrees, axis.point.x, axis.point.y}, &turned, output);
-    value_free(NODE_MIRROR, &upright);
+    Object upright = *object;
+    move_object(&upright, 2 * axis.point.x, 0);
+    const bool made = turn_object(&upright, (double[]){2 * axis.degrees, axis.point.x, axis.point.y}, object);
+    object_free(&upright);
     return made;
 }
 

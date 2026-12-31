@@ -413,9 +413,16 @@ static void check_edges(void)
 static void check_rotate(void)
 {
     Image around = {0}, moved = {0}, middle = {0};
-    const bool ran = draw("b = Rotate l degrees 70 point_right -5 point_down 3\no = Output b", &around)
+    bool ran = draw("b = Rotate l degrees 70 point_right -5 point_down 3\no = Output b", &around)
         && draw("m = Move l right 5 down -3\nb = Rotate m degrees 70\nn = Move b right -5 down 3\no = Output n", &moved)
         && draw("b = Rotate l degrees 70\no = Output b", &middle);
+    Image shared = {0};
+    // The sliders of Rotate and the angle of the Axis must not matter.
+    ran = draw("x = Axis point_right -5 point_down 3 degrees 20\nb = Rotate l x degrees 70 point_right 9 "
+        "point_down 9\no = Output b", &shared) && ran;
+    check(ran && count_changes(&around, &shared, false) + count_changes(&around, &shared, true) == 0,
+        "Rotate can turn around the point of an Axis");
+    image_free(&shared);
     check(ran && count_changes(&around, &moved, false) + count_changes(&around, &moved, true) == 0
             && count_changes(&around, &middle, false) + count_changes(&around, &middle, true) > 0,
         "Rotate can turn around any point");
@@ -526,6 +533,9 @@ static void check_lines(void)
         {"n = Mirror a\nc = Combine m n\no = Output c", 2, 1, {{19, 14}, {20, 14}}},
         {"b = Mirror a x\nn = Move b down 9\nc = Combine m n\no = Output c", 1, 2, {{19, 14}, {20, 14}}},
         {"b = Mirror a x\nn = Move b down 9\nc = Combine m n\no = Output c", 2, 1, {{19, 14}, {20, 14}}},
+        // A selected Rotate has only a cross, but its selected Axis has a line.
+        {"r = Rotate a x degrees 30\no = Output r", 3, 1, {{19, 14}, {19, 14}}},
+        {"r = Rotate a x degrees 30\nn = Move r down 5\no = Output n", 1, 1, {{19, 19}, {20, 19}}},
         // Without a visible object, it is where its settings say.
         {"o = Output a", 1, 1, {{19, 14}, {20, 14}}},
         {"o = Output a", 2, 0, {{0, 0}, {0, 0}}},
@@ -751,7 +761,7 @@ static void check_free(void)
         snprintf(line, sizeof(line), "a = Ellipse\n%s", places[i]);
         check_error(line, 2, "\"place\" needs a node above this line and two numbers after it");
     }
-    check_error("a = Rotate ? ?", 1, "there is one ? too many for Rotate");
+    check_error("a = Rotate ? ? ?", 1, "there is one ? too many for Rotate");
     static const char *const hides[] = {"hide", "hide c", "hide a 1", "hide b 2", "hide b 4", "hide b 0", "hide b 1 1"};
     static const char *const attaches[] = {"attach b 1 above 1", "attach b 1 above 2", "attach a 1 above 1",
         "attach b 1 over 3", "attach b 1 above 3 distance", "attach b 1 above 3 5"};

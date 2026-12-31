@@ -154,13 +154,19 @@ static void update_marks(App *app)
     // Too big for the stack on Windows.
     static Graph straight;
     Image image;
-    if (app->mark_count > 0 && kind == NODE_ROTATE) {
-        straight = app->graph;
-        straight.nodes[node].settings[0] = 0;
-        if (run_shown(app, &straight, &image)) {
-            app->before = make_texture(app->renderer, &image);
-            image_free(&image);
+    bool turns = false;
+    straight = app->graph;
+    // Moving an axis moves what turns around it, so that needs a pale copy too.
+    for (int i = 0; i < straight.count && app->mark_count > 0; i++) {
+        Node *user = &straight.nodes[i];
+        if (user->kind == NODE_ROTATE && (i == node || user->inputs[1] == node)) {
+            user->settings[0] = 0;
+            turns = true;
         }
+    }
+    if (turns && run_shown(app, &straight, &image)) {
+        app->before = make_texture(app->renderer, &image);
+        image_free(&image);
     }
 }
 

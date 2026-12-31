@@ -51,6 +51,13 @@ static void check_settings(void)
     }
     check(right && setting_count(&graph.nodes[graph_add(&graph, NODE_POLYGON)]) == 5,
         "Material only has a size and heights for the surfaces that need them");
+
+    const int axis = graph_add(&graph, NODE_AXIS), rotate = graph_add(&graph, NODE_ROTATE);
+    const int mirror = graph_add(&graph, NODE_MIRROR);
+    const Node *turned = &graph.nodes[rotate], *mirrored = &graph.nodes[mirror];
+    check(setting_count(turned) == 3 && setting_count(mirrored) == 1 && graph_connect(&graph, axis, rotate, 1)
+            && graph_connect(&graph, axis, mirror, 1) && setting_count(turned) == 1 && setting_count(mirrored) == 0,
+        "an Axis takes the place of the settings it decides");
 }
 
 // Group 1 uses ball 0 twice, in two columns of its own. Move 5 uses the group.
