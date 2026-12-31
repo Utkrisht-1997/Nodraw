@@ -3,6 +3,8 @@
 shader_type canvas_item;
 
 uniform sampler2D height_map : hint_default_black, filter_nearest, repeat_disable;
+// How many frames of an animation or tiles are next to each other, and how many rows there are.
+uniform ivec2 frames = ivec2(1, 1);
 uniform bool shadows = true;
 // How many clear steps the light has, as in pixel art. 0 makes it smooth.
 uniform int shades : hint_range(0, 8) = 4;
@@ -34,12 +36,15 @@ bool is_in_shadow(vec2 uv, vec3 light) {
 	direction = normalize(direction);
 	float rise = light.z / length(light.xy);
 	vec2 start = floor(uv * size) + 0.5;
+	// The next frame must not throw a shadow on this one.
+	vec2 frame = size / vec2(frames);
+	vec2 first = floor(start / frame) * frame;
 	// The picture has only 256 different heights, so small differences mean nothing.
 	float gap = 0.25 + size.x / 255.0;
 	for (int i = 1; i < 256; i++) {
 		vec2 pixel = start + direction * float(i);
 		float ray = height + gap + rise * float(i);
-		if (ray > size.x || any(lessThan(pixel, vec2(0.0))) || any(greaterThan(pixel, size))) {
+		if (ray > size.x || any(lessThan(pixel, first)) || any(greaterThan(pixel, first + frame))) {
 			return false;
 		}
 		vec4 other = texture(height_map, pixel / size);

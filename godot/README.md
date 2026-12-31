@@ -14,17 +14,18 @@ names start with that of your file, so rename them.
 
 ## Use it in your own game
 
-1. In Nodraw, click **Save for game light...** and choose the folder of your Godot project.
-2. Copy `nodraw_light.gdshader` into the same project.
-3. Add a **Sprite2D**. For **Texture**, choose **New CanvasTexture** and click on it. Drag the color picture to
-   **Diffuse > Texture**, the normal picture to **Normal Map > Texture**, and the specular picture to
-   **Specular > Texture**.
-4. In the Sprite2D, set **Texture > Filter** to **Nearest**.
-5. In the Sprite2D, for **Material > Material**, choose **New ShaderMaterial** and click on it. Drag
-   `nodraw_light.gdshader` to **Shader**, and the height picture to **Shader Parameters > Height Map**.
-6. Add a **DirectionalLight2D** or a **PointLight2D**, and give it some **Height**. Without height, the light comes
+1. In Nodraw, click **Save for game light...** and choose a folder of your Godot project.
+2. In Godot, drag the scene from there into your own one. Its name ends with `_scene.tscn`, or with `_animation.tscn` if
+   your drawing has several frames.
+3. Add a **DirectionalLight2D** or a **PointLight2D**, and give it some **Height**. Without height, the light comes
    exactly from the side.
-7. Add a **CanvasModulate** with a dark color, or the scene is already bright without the light.
+4. Add a **CanvasModulate** with a dark color, or the scene is already bright without the light.
+
+Nodraw also puts `nodraw_light.gdshader` into that folder. All pictures in the folder use it. If you change it, it stays
+like that, because Nodraw never replaces it.
+
+To change these settings, select the picture in its scene, and open **Material > Shader Parameters**. **Frames** has to
+stay as it is.
 
 | Setting | What it does |
 |---|---|
@@ -36,8 +37,8 @@ is less than 1, such as 0.99.
 
 ## Play an animation
 
-If your drawing has several **Frames**, **Save for game light...** saves them next to each other in each picture. It
-also saves a scene that ends with `_animation.tscn`.
+If your drawing has several **Frames**, **Save for game light...** saves them next to each other in each picture.
+The scene then ends with `_animation.tscn`.
 
 1. Drag that scene into your own one. It plays on its own. To change the speed in a script, set `speed_scale` of its
    **AnimationPlayer**.

@@ -8,6 +8,9 @@
 
 #include <stddef.h>
 
+// The file with the light for Godot, which must be in the same folder as the scene.
+#define SHEET_SHADER "nodraw_light.gdshader"
+
 // How many frames are next to each other in a sheet, and how many rows there are.
 typedef struct {
     int columns, rows;
@@ -17,8 +20,9 @@ typedef struct {
 // can't be made or memory runs out. The caller must free the image with image_free.
 bool sheet_draw(const Graph *graph, int result, Drawing drawing, Image *image, Sheet *sheet);
 
-// Writes a scene for Godot 4 that plays the animation. It uses the pictures for game light with this name, in the same
-// folder. Returns the length, which is size or more if there was not enough room.
+// Writes a scene for Godot 4 that shows the picture in the light of the game, or plays the animation. It uses the
+// pictures for game light with this name, in the same folder. Returns the length, which is size or more if there was
+// not enough room.
 int sheet_write(const Graph *graph, Sheet sheet, const char *name, char *text, size_t size);
 
 #endif

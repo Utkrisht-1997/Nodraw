@@ -113,6 +113,17 @@ add_executable(nodraw-desktop WIN32
   src/desktop/settings.c src/desktop/timeline.c src/desktop/variations.c src/desktop/view.c src/desktop/picture.c src/desktop/paint.c src/desktop/palette.c ${CMAKE_BINARY_DIR}/font.c
   ${CMAKE_BINARY_DIR}/start_sword.c)
 target_link_libraries(nodraw-desktop PRIVATE engine imgui)
+
+# The shader for Godot becomes a text in the program. A change to it runs CMake again.
+set(shader ${CMAKE_SOURCE_DIR}/godot/nodraw_light.gdshader)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${shader})
+file(READ ${shader} NODRAW_GODOT_SHADER)
+string(REPLACE "\r" "" NODRAW_GODOT_SHADER "${NODRAW_GODOT_SHADER}")
+string(REPLACE "\\" "\\\\" NODRAW_GODOT_SHADER "${NODRAW_GODOT_SHADER}")
+string(REPLACE "\"" "\\\"" NODRAW_GODOT_SHADER "${NODRAW_GODOT_SHADER}")
+string(REPLACE "\n" "\\n\" \\\n    \"" NODRAW_GODOT_SHADER "${NODRAW_GODOT_SHADER}")
+configure_file(src/desktop/godot.h.in ${CMAKE_BINARY_DIR}/generated/godot.h @ONLY)
+target_include_directories(nodraw-desktop PRIVATE ${CMAKE_BINARY_DIR}/generated)
 target_compile_definitions(nodraw-desktop PRIVATE NODRAW_VERSION="${NODRAW_VERSION}")
 
 enable_testing()
