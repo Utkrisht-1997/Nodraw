@@ -8,6 +8,8 @@ lower  = Move bite right -5 down 10
 bites  = Combine upper lower
 head   = Cut steel bites
 place  = Move head right 4 down -5
-both   = Combine handle place
+# Raised is only for the light of a game. There, the head throws a shadow on the handle.
+above  = Shade place raised 4
+both   = Combine handle above
 axe    = Move both right -3 down 0
 image  = Outline axe

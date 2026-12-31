@@ -3,6 +3,17 @@
 `nodraw_light.gdshader` lets a lamp in your game light a picture from Nodraw, with shadows inside of the picture and
 the clear shades of pixel art.
 
+## Try the example
+
+Open `project.godot` in this folder with Godot 4, and press F5. Move the lamp with the mouse, and turn the pictures with
+the arrow keys.
+
+To see your own picture there, click **Save for game light...** in Nodraw and choose the folder `example`. As long as
+your drawing isn't saved as a file, the names start with `picture`, and it takes the place of the sword. Otherwise the
+names start with that of your file, so rename them.
+
+## Use it in your own game
+
 1. In Nodraw, click **Save for game light...** and choose the folder of your Godot project.
 2. Copy `nodraw_light.gdshader` into the same project.
 3. Add a **Sprite2D**. For **Texture**, choose **New CanvasTexture** and click on it. Drag the color picture to
@@ -23,5 +34,5 @@ the clear shades of pixel art.
 The specular map lets steel, gold and glass glint. Without this shader, Godot only uses it if **Specular > Shininess**
 is less than 1, such as 0.99.
 
-The shader has no conditions ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)), so you can use it in any
-game. The rest of Nodraw is under the GPL.
+The shader and the example have no conditions ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)), so you can
+use them in any game. The rest of Nodraw is under the GPL.

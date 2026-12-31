@@ -61,3 +61,9 @@ dkms.conf
 /build/
 /out/
 /.vs/
+
+# Godot makes these again when it opens the project.
+.godot/
+*.import
+*.gdshader.uid
+*.gd.uid
