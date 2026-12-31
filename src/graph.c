@@ -14,6 +14,7 @@ static const char *const right_edges[] = {"Right bends", "Right flat", NULL};
 static const char *const bottom_edges[] = {"Bottom bends", "Bottom flat", NULL};
 static const char *const left_edges[] = {"Left bends", "Left flat", NULL};
 static const char *const noises[] = {"Shades", "Bumps", "Color", "Edges", NULL};
+static const char *const kinds[] = {"Single picture", "Tile", "Tile sideways", "Tile up and down", NULL};
 static const char *const directions[] = {"Left and right", "Up and down", NULL};
 
 // After the first choice, these have the same order as Material and SurfaceKind.
@@ -70,7 +71,8 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
         {{"Light", 0, 0, 8, lights}, {"Together", 0, 0, 100, NULL, false, true},
             {"Shadows", 0, 0, 16}, {"Raised", 0, 0, 32}}},
     [NODE_OUTLINE] = {"Outline", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Color", 0x181425, 0, 0xFFFFFF, NULL, true}}},
-    [NODE_OUTPUT] = {"Output", VALUE_IMAGE, 1, {VALUE_IMAGE}, {{"Width", 32, 8, 1024}, {"Height", 32, 8, 1024}}},
+    [NODE_OUTPUT] = {"Output", VALUE_IMAGE, 1, {VALUE_IMAGE},
+        {{"Width", 32, 8, 1024}, {"Height", 32, 8, 1024}, {"Kind", 0, 0, 3, kinds}}},
     [NODE_GROUP] = {"Group", VALUE_OBJECT, 0, {0}},
 };
 

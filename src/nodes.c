@@ -781,7 +781,7 @@ static bool shade_layers(Part *layers, int count, const Hole *holes, ShadedImage
 static bool cut_out(Part *layers, int count, ShadedImage *shaded)
 {
     ShadedImage hole;
-    const bool made = shaded_create(&hole, shaded->width, shaded->height) && shade_layers(layers, count, NULL, &hole)
+    const bool made = shaded_create_like(&hole, shaded) && shade_layers(layers, count, NULL, &hole)
         && shaded_clean(&hole);
     for (int i = 0; made && i < shaded->width * shaded->height; i++) {
         shaded->pixels[i] = hole.pixels[i].filled ? (ShadedPixel){0} : shaded->pixels[i];
@@ -807,7 +807,7 @@ static bool shade_layers(Part *layers, int count, const Hole *holes, ShadedImage
         }
         if (end == i) {
             ShadedImage front;
-            if (!shaded_create(&front, shaded->width, shaded->height)) {
+            if (!shaded_create_like(&front, shaded)) {
                 return false;
             }
             layers[i].surface.holes = holes;
@@ -825,7 +825,7 @@ static bool shade_layers(Part *layers, int count, const Hole *holes, ShadedImage
             }
         }
         ShadedImage inside;
-        const bool made = shaded_create(&inside, shaded->width, shaded->height)
+        const bool made = shaded_create_like(&inside, shaded)
             && shade_layers(&layers[i], end - i - cutters, inner, &inside)
             && (cutters > 0 ? cut_out(&layers[end - cutters], cutters, &inside)
                             : shaded_clean(&inside) && shaded_outline(&inside, layers[end].line));
@@ -870,6 +870,32 @@ static void place_domes(Object *object)
     }
 }
 
+// Makes the patches a little wider or narrower, so that a whole number of them fits into the length.
+static int fit_patches(double *size, double length)
+{
+    const double count = fmax(1, round(length / *size));
+    *size = length / count;
+    return (int)count;
+}
+
+// Lets noise start again where the canvas does. This works if it isn't turned, or by 90 degrees.
+static void repeat_noise(Noise *noise, const Shape *shape, Canvas canvas)
+{
+    const Point *guides = shape->guides;
+    const double right = hypot(guides[GRAIN_RIGHT].x - guides[GRAIN].x, guides[GRAIN_RIGHT].y - guides[GRAIN].y);
+    const double down = hypot(guides[GRAIN_DOWN].x - guides[GRAIN].x, guides[GRAIN_DOWN].y - guides[GRAIN].y);
+    const bool lies = fabs(guides[GRAIN_RIGHT].x - guides[GRAIN].x) < right / 2;
+    if (noise->amount == 0 || right == 0 || down == 0) {
+        return;
+    }
+    if (lies ? canvas.down : canvas.across) {
+        noise->columns = fit_patches(&noise->width, (lies ? canvas.height : canvas.width) / right);
+    }
+    if (lies ? canvas.across : canvas.down) {
+        noise->rows = fit_patches(&noise->height, (lies ? canvas.width : canvas.height) / down);
+    }
+}
+
 bool object_shade(const Object *object, Canvas canvas, ShadedImage *shaded)
 {
     // A copy, because other nodes may use the same object.
@@ -879,9 +905,15 @@ bool object_shade(const Object *object, Canvas canvas, ShadedImage *shaded)
     }
     bool created = place_groups(&placed, (Point){canvas.width / 2.0, canvas.height / 2.0})
         && shaded_create(shaded, canvas.width, canvas.height);
+    shaded->across = canvas.across;
+    shaded->down = canvas.down;
     place_domes(&placed);
     for (int i = 0; created && i < placed.count; i++) {
         Part *part = &placed.layers[i];
+        repeat_noise(&part->patches, &part->shape, canvas);
+        repeat_noise(&part->spots, &part->shape, canvas);
+        repeat_noise(&part->surface.bumps, &part->shape, canvas);
+        repeat_noise(&part->shape.rough, &part->shape, canvas);
         // A color of its own doesn't follow the palette.
         if (part->palette != NULL && part->own[0].a == 0) {
             memcpy(part->own, part->palette->colors[part->material], sizeof(part->own));
