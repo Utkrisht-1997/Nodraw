@@ -4,6 +4,7 @@
 #include "editor.h"
 #include "export.h"
 #include "eyedropper.h"
+#include "help_example.h"
 #include "help_window.h"
 #include "history.h"
 #include "inspector.h"
@@ -1197,7 +1198,7 @@ static void show_window(App *app, WindowKind window)
             show_change(app);
         }
         break;
-    case WINDOW_HELP: help_window_show(); break;
+    case WINDOW_HELP: help_window_show(app->renderer); break;
     case WINDOW_COUNT: break;
     }
 }
@@ -1319,6 +1320,7 @@ int main(int argc, char **argv)
     SDL_DestroyTexture(app.before);
     free_frames(&app);
     previews_clear(&app.previews);
+    help_example_clear();
     free_layers(&app);
     SDL_DestroyRenderer(app.renderer);
     SDL_DestroyWindow(app.window);

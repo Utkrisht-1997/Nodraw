@@ -2,9 +2,9 @@
 #include "help_window.h"
 
 #include "help.h"
+#include "help_example.h"
 #include "windows.h"
 
-#include <SDL3/SDL.h>
 #include <dcimgui.h>
 
 static int current;
@@ -99,7 +99,7 @@ static void show_page(const HelpPage *page)
     }
 }
 
-void help_window_show(void)
+void help_window_show(SDL_Renderer *renderer)
 {
     const HelpPage *pages;
     const int count = help_pages(&pages);
@@ -114,12 +114,14 @@ void help_window_show(void)
     }
     ImGui_EndChild();
     ImGui_SameLine();
-    if (goes_up) {
+    const bool is_new = goes_up;
+    if (is_new) {
         ImGui_SetNextWindowScroll((ImVec2){0, 0});
         goes_up = false;
     }
     if (ImGui_BeginChild("page", (ImVec2){0, 0}, ImGuiChildFlags_Borders, 0)) {
         show_page(&pages[current]);
+        help_example_show(renderer, &pages[current], is_new);
     }
     ImGui_EndChild();
 }
