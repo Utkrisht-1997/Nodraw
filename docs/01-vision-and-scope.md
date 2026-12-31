@@ -169,6 +169,7 @@ sword, the interface doesn't matter.
 | 2026-12-29 | First release goal: a usable sword in 30 minutes | Clear and testable |
 | 2026-12-29 | GPL version 3 or later for the program | Anyone may modify it, but versions they distribute must be open source too. Selling is allowed on those terms |
 | 2026-12-29 | CC0 (no restrictions) for starter graphs and palettes (proposed) | Exported art may contain parts of them |
+| 2026-12-31 | CC0 for the Godot shader (proposed) | It becomes a part of the game, and under the GPL a closed game could not use it |
 | 2026-12-29 | Art made with the program may be used commercially | Users must be able to sell their games |
 | 2026-12-29 | Claude writes, owner reviews | The project is also for learning C |
 | 2026-12-29 | Every line we write is reviewed before merging | Owner would rather have delays than unreviewed code |
