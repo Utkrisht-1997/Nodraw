@@ -41,7 +41,7 @@ static const char *find_end(const char *path)
 
 static void show_parts(Export *export, const Graph *graph, int result)
 {
-    // The scene for Godot shows these four.
+    // The scene for Godot shows these five.
     const bool needed = export->wanted[EXPORT_GODOT] && export_part(graph, result, EXPORT_COLORS).name != NULL;
     const float right = ImGui_GetFontSize() * 13;
     for (int i = 0; i < EXPORT_COUNT; i++) {
@@ -49,7 +49,7 @@ static void show_parts(Export *export, const Graph *graph, int result)
         if (info.name == NULL) {
             continue;
         }
-        const bool fixed = needed && i >= EXPORT_COLORS && i <= EXPORT_SHINE;
+        const bool fixed = needed && i >= EXPORT_COLORS && i <= EXPORT_SHADES;
         bool ticked = export->wanted[i] || fixed;
         ImGui_BeginDisabled(fixed);
         if (ImGui_Checkbox(info.name, &ticked)) {

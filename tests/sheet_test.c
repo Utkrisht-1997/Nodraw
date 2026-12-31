@@ -92,7 +92,8 @@ int main(void)
             && sheet.columns == 1 && sheet.rows == 1, "a single picture stays as it is");
     image_free(&image);
     check(sheet_write(&graph, sheet, "box", text, sizeof(text)) < (int)sizeof(text)
-            && strstr(text, "box_height.png") != NULL && strstr(text, "Animation") == NULL, "it has a scene too");
+            && strstr(text, "box_height.png") != NULL && strstr(text, "box_shades.png") != NULL
+            && strstr(text, "Animation") == NULL, "it has a scene too");
     char foot[20];
     snprintf(foot, sizeof(foot), "foot = %d\n", sheet.foot);
     check(sheet.foot > 16 && strstr(text, foot) != NULL, "and it knows where the ground is");

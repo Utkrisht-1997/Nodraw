@@ -136,16 +136,19 @@ int sheet_write(const Graph *graph, Sheet sheet, const char *name, char *text, s
         "[ext_resource type=\"Texture2D\" path=\"%s_normal.png\" id=\"normal\"]\n"
         "[ext_resource type=\"Texture2D\" path=\"%s_specular.png\" id=\"specular\"]\n"
         "[ext_resource type=\"Texture2D\" path=\"%s_height.png\" id=\"height\"]\n"
+        "[ext_resource type=\"Texture2D\" path=\"%s_shades.png\" id=\"shades\"]\n"
         "[ext_resource type=\"Shader\" path=\"" SHEET_SHADER "\" id=\"shader\"]\n"
         "[ext_resource type=\"Script\" path=\"" SHEET_SCRIPT "\" id=\"script\"]\n\n"
         "[sub_resource type=\"CanvasTexture\" id=\"light\"]\n"
         "diffuse_texture = ExtResource(\"color\")\n"
         "normal_texture = ExtResource(\"normal\")\n"
-        "specular_texture = ExtResource(\"specular\")\n\n", name, name, name, name);
+        "specular_texture = ExtResource(\"specular\")\n\n", name, name, name, name, name);
     length = add(text, size, length,
         "[sub_resource type=\"ShaderMaterial\" id=\"material\"]\n"
         "shader = ExtResource(\"shader\")\n"
         "shader_parameter/height_map = ExtResource(\"height\")\n"
+        "shader_parameter/shade_map = ExtResource(\"shades\")\n"
+        "shader_parameter/own_shades = true\nshader_parameter/glints = false\n"
         "shader_parameter/frames = Vector2i(%d, %d)\n"
         "shader_parameter/shadows = true\nshader_parameter/shades = %d\n\n",
         sheet.columns, sheet.rows, sheet_shades(graph));
