@@ -445,6 +445,56 @@ bool graph_run_node(const Graph *graph, int index, Image *image)
     return run_result(graph, result, (Look){NO_NODE, false, DRAW_FINISHED}, image, NULL);
 }
 
+static bool draw_value(const Graph *graph, ValueType type, const Value *value, Image *image)
+{
+    if (type == VALUE_AXIS) {
+        return true;
+    }
+    const bool ready = type == VALUE_IMAGE;
+    if (ready ? !image_create(image, value->image.width, value->image.height)
+              : !object_draw(&value->object, find_canvas(graph), DRAW_FINISHED, image)) {
+        return false;
+    }
+    if (ready) {
+        memcpy(image->pixels, value->image.pixels, (size_t)image->width * image->height * sizeof(Color));
+    }
+    colors_limit(graph, image);
+    return true;
+}
+
+bool graph_run_every(const Graph *graph, Image *images)
+{
+    int order[GRAPH_MAX_NODES];
+    bool runs[GRAPH_MAX_NODES] = {false};
+    memset(images, 0, (size_t)graph->count * sizeof(Image));
+    // Too big for the stack. Starting at zero makes every value safe to free.
+    Value *values = calloc((size_t)graph->count + 1, sizeof(Value));
+    bool ran = values != NULL && graph_order(graph, order);
+    for (int i = 0; ran && i < graph->count; i++) {
+        const int index = order[i];
+        const Node *node = &graph->nodes[index];
+        const NodeInfo *info = node_info(node->kind);
+        runs[index] = node->kind != NODE_GROUP;
+        for (int j = 0; j < info->input_count; j++) {
+            const bool needed = info->inputs[j] != VALUE_PART && info->inputs[j] != VALUE_AXIS;
+            runs[index] = runs[index] && (node->inputs[j] == NO_NODE ? !needed : runs[node->inputs[j]]);
+        }
+        if (!runs[index]) {
+            continue;
+        }
+        ran = run_node(graph, index, (Look){NO_NODE, false, DRAW_FINISHED}, values, NULL);
+        if (ran && node->hidden) {
+            hide_value(node->kind, &values[index]);
+        }
+        ran = ran && draw_value(graph, info->output, &values[index], &images[index]);
+    }
+    for (int i = 0; values != NULL && i < graph->count; i++) {
+        value_free(graph->nodes[i].kind, &values[i]);
+    }
+    free(values);
+    return ran;
+}
+
 int graph_find_marks(const Graph *graph, int index, int result, Line *marks, int max)
 {
     Search search = {index, marks, 0, max};

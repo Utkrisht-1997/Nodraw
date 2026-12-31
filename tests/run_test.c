@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "png.h"
+#include "read.h"
 #include "run.h"
 
 #include <stdio.h>
@@ -192,6 +193,32 @@ static void check_one_node(void)
     check(graph_run_node(&graph, shape, &one) && same_image(&one, &alone), "a node shows only what it gives");
     image_free(&one);
     image_free(&alone);
+}
+
+// All of them at once must be the same as one after the other.
+static void check_every_node(void)
+{
+    const char *text = "ball = Ellipse\nbox = Group\n  round = Material ball surface Round\nend\n"
+        "hat = Rectangle\nhide hat\nboth = Combine box hat\nlines = Outline both\n"
+        "axis = Axis\nturned = Rotate ball axis\no = Output lines width 20\n";
+    static Graph graph;
+    static Image every[GRAPH_MAX_NODES];
+    ReadError error;
+    bool same = graph_read(&graph, text, 0, &error);
+    // The first one has an empty input, so the second one has nothing to move.
+    const int empty = graph_add(&graph, NODE_ROTATE), after = graph_add(&graph, NODE_MOVE);
+    same = same && graph_connect(&graph, empty, after, 0) && graph_run_every(&graph, every);
+    int drawn = 0;
+    for (int i = 0; i < graph.count; i++) {
+        Image one = {0};
+        same = same && graph_run_node(&graph, i, &one);
+        same = same && (every[i].pixels != NULL ? same_image(&one, &every[i])
+                : graph.nodes[i].kind == NODE_GROUP || count_pixels(&one) == 0);
+        drawn += every[i].pixels != NULL;
+        image_free(&one);
+        image_free(&every[i]);
+    }
+    check(same && drawn == 7, "all nodes at once give the same as each one alone");
 }
 
 static void check_all_layers(void)
@@ -1159,6 +1186,7 @@ int main(void)
     check_left_out_nodes();
     check_single_parts();
     check_one_node();
+    check_every_node();
     check_all_layers();
     check_hidden_parts();
     check_combine();

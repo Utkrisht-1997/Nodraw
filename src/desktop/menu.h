@@ -26,8 +26,8 @@ typedef struct {
 } MenuState;
 
 // Shows the menu bar at the top of the window. Returns what the user has chosen in it. The menu View changes the
-// windows and the brightness behind the picture itself.
-Command menu_show(MenuState state, int *brightness);
+// windows, whether nodes have small pictures, and the brightness behind the large one itself.
+Command menu_show(MenuState state, bool *small_pictures, int *brightness);
 
 // Finds what this key does, or COMMAND_NONE.
 Command menu_find_key(const SDL_KeyboardEvent *key);

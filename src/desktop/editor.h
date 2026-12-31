@@ -5,7 +5,11 @@
 #include "layout.h"
 #include "view.h"
 
+#include <SDL3/SDL.h>
+
 typedef struct {
+    // The small pictures in the nodes, or NULL. They belong to someone else.
+    SDL_Texture *const *pictures;
     // The top left corner of every node's box, in the order of the graph.
     Point places[GRAPH_MAX_NODES];
     Camera camera;

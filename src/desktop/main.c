@@ -15,6 +15,7 @@
 #include "picture.h"
 #include "pictures.h"
 #include "points.h"
+#include "previews.h"
 #include "read.h"
 #include "run.h"
 #include "sheet.h"
@@ -76,6 +77,8 @@ typedef struct {
     bool records; // Changes belong to this frame only.
     Uint64 play_start;               // In milliseconds.
     SDL_Texture *frames[MAX_FRAMES]; // Those that were played since the last change. The others are NULL.
+    Previews previews;
+    bool small_pictures; // Whether the nodes show them.
     Variations variations;
     SDL_Texture *before; // The picture without that turn. NULL if no Rotate node is selected.
     bool running;
@@ -181,6 +184,7 @@ static bool update_picture(App *app)
     SDL_DestroyTexture(app->picture);
     app->picture = texture;
     free_frames(app);
+    app->previews.old = true;
     app->note[0] = '\0';
     app->marked = NO_NODE;
     app->seen = find_seen(app);
@@ -286,6 +290,7 @@ static bool reset(App *app)
     app->graph = app->start;
     app->playing = false;
     app->records = true;
+    app->small_pictures = true;
     go_to_frame(app, 0);
     editor_arrange(&app->editor, &app->graph, &app->start_originals);
     return update_picture(app);
@@ -1006,6 +1011,11 @@ static void show_window(App *app, WindowKind window)
 {
     switch (window) {
     case WINDOW_NODES:
+        layout_set_pictures(app->small_pictures);
+        if (app->small_pictures) {
+            previews_update(&app->previews, app->renderer, &app->graph);
+        }
+        app->editor.pictures = app->previews.pictures;
         if (show_nodes(&app->editor, &app->graph)) {
             show_change(app);
         }
@@ -1029,7 +1039,7 @@ static void draw(App *app)
     undo_or_redo(app);
     editor_watch(&app->graph);
     const MenuState state = {history_can_go(&app->history, -1), history_can_go(&app->history, 1)};
-    run_command(app, menu_show(state, &app->brightness));
+    run_command(app, menu_show(state, &app->small_pictures, &app->brightness));
     windows_show_space();
     for (int i = 0; i < WINDOW_COUNT; i++) {
         // Without an animation, there is more room for the rest.
@@ -1137,6 +1147,7 @@ int main(int argc, char **argv)
     SDL_DestroyTexture(app.picture);
     SDL_DestroyTexture(app.before);
     free_frames(&app);
+    previews_clear(&app.previews);
     free_layers(&app);
     SDL_DestroyRenderer(app.renderer);
     SDL_DestroyWindow(app.window);

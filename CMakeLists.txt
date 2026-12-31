@@ -110,9 +110,9 @@ file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/start_sword.c CONTENT
 add_executable(nodraw-desktop WIN32
   src/desktop/editor.c src/desktop/export.c src/desktop/eyedropper.c src/desktop/inspector.c src/desktop/interface.c
   src/desktop/layout.c src/desktop/main.c src/desktop/menu.c src/desktop/open.c src/desktop/paint.c
-  src/desktop/palette.c src/desktop/picture.c src/desktop/pictures.c src/desktop/points.c src/desktop/settings.c
-  src/desktop/timeline.c src/desktop/variations.c src/desktop/view.c src/desktop/windows.c ${CMAKE_BINARY_DIR}/font.c
-  ${CMAKE_BINARY_DIR}/start_sword.c)
+  src/desktop/palette.c src/desktop/picture.c src/desktop/pictures.c src/desktop/points.c src/desktop/previews.c
+  src/desktop/settings.c src/desktop/timeline.c src/desktop/variations.c src/desktop/view.c src/desktop/windows.c
+  ${CMAKE_BINARY_DIR}/font.c ${CMAKE_BINARY_DIR}/start_sword.c)
 target_link_libraries(nodraw-desktop PRIVATE engine imgui)
 
 # The files for Godot become texts in the program. A change to one of them runs CMake again.
