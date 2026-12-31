@@ -13,6 +13,38 @@ SDL_Texture *make_texture(SDL_Renderer *renderer, const Image *image)
     return texture;
 }
 
+static SDL_Texture **dropped;
+static int dropped_count, dropped_room;
+
+void drop_texture(SDL_Texture *texture)
+{
+    if (texture == NULL) {
+        return;
+    }
+    if (dropped_count == dropped_room) {
+        const int room = dropped_room + 64;
+        SDL_Texture **larger = SDL_realloc(dropped, (size_t)room * sizeof(*dropped));
+        if (larger == NULL) {
+            // A blink is better than keeping it forever.
+            SDL_DestroyTexture(texture);
+            return;
+        }
+        dropped = larger;
+        dropped_room = room;
+    }
+    dropped[dropped_count++] = texture;
+}
+
+void free_dropped_textures(void)
+{
+    for (int i = 0; i < dropped_count; i++) {
+        SDL_DestroyTexture(dropped[i]);
+    }
+    SDL_free(dropped);
+    dropped = NULL;
+    dropped_count = dropped_room = 0;
+}
+
 void draw_picture(SDL_Texture *picture, SDL_Texture *before, float left, float top, float zoom, int brightness)
 {
     ImDrawList *list = ImGui_GetWindowDrawList();

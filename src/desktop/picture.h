@@ -6,8 +6,14 @@
 
 #include <SDL3/SDL.h>
 
-// Returns NULL if there is no memory for it. Free it with SDL_DestroyTexture.
+// Returns NULL if there is no memory for it. Free it with drop_texture.
 SDL_Texture *make_texture(SDL_Renderer *renderer, const Image *image);
+
+// Use this instead of SDL_DestroyTexture, because the current frame may still have to draw it. NULL is fine.
+void drop_texture(SDL_Texture *texture);
+
+// Frees all of these. Must be called when the frame is on the screen.
+void free_dropped_textures(void);
 
 // Draws a picture into the current window, on squares that show where it is empty. Before is a pale one behind it, or
 // NULL. Zoom is the size of a pixel.
