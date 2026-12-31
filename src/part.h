@@ -19,6 +19,7 @@ typedef enum {
 } Material;
 
 #define PALETTE_SHADES 4
+#define FINE_SHADES 8
 #define GRADIENT_MAX_STEPS 16
 
 // Colors that change from one place to another, in clear steps. Without any steps, there is no gradient.
@@ -92,7 +93,7 @@ typedef struct {
 bool object_create(Object *object, const Part *parts, int count);
 void object_free(Object *object);
 
-// Step goes from 0 (darkest) to PALETTE_SHADES - 1 (brightest).
+// Step goes from 0 (darkest) to the number of shades of the picture - 1 (brightest).
 typedef struct {
     bool filled;
     Material material;
@@ -116,12 +117,13 @@ typedef struct {
 typedef struct {
     int width, height;
     bool across, down; // What leaves on one side comes in at the other, so that the picture can be repeated.
+    bool fine; // Has FINE_SHADES instead of PALETTE_SHADES. The others are in between.
 } Canvas;
 
 // A picture that is shaded but has no colours yet. Pixels are stored in rows.
 typedef struct {
     int width, height;
-    bool across, down; // The same as in Canvas.
+    bool across, down, fine; // The same as in Canvas.
     ShadedPixel *pixels;
 } ShadedImage;
 

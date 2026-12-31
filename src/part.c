@@ -168,6 +168,7 @@ bool shaded_create_like(ShadedImage *shaded, const ShadedImage *other)
     const bool made = shaded_create(shaded, other->width, other->height);
     shaded->across = other->across;
     shaded->down = other->down;
+    shaded->fine = other->fine;
     return made;
 }
 
@@ -278,9 +279,15 @@ static int find_gradient_step(const Part *part, int x, int y)
     return (int)fmin(fmax(step, 0), gradient->steps - 1);
 }
 
-static int limit_step(int step)
+static int limit_step(int step, int steps)
 {
-    return step < 0 ? 0 : step >= PALETTE_SHADES ? PALETTE_SHADES - 1 : step;
+    return step < 0 ? 0 : step >= steps ? steps - 1 : step;
+}
+
+// One shade of the palette darker or brighter is this many steps.
+static int palette_step(const ShadedImage *shaded)
+{
+    return shaded->fine ? FINE_SHADES / PALETTE_SHADES : 1;
 }
 
 void part_shade(ShadedImage *shaded, const Part *part, Light light)
@@ -290,15 +297,17 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
     }
     const Range range = find_range(shaded, &part->shape);
     const double below = find_below(shaded, part, range);
+    const int steps = shaded->fine ? FINE_SHADES : PALETTE_SHADES;
     for (int y = range.top; y < range.bottom; y++) {
         for (int x = range.left; x < range.right; x++) {
             const Point middle = {x + 0.5, y + 0.5};
             if (shape_contains(&part->shape, middle)) {
                 const Light facing = shade_facing(part->surface, &part->shape, middle);
-                const int step = shade_step(facing, light, PALETTE_SHADES);
+                const int step = shade_step(facing, light, steps);
                 ShadedPixel *pixel = &shaded->pixels[find_pixel(shaded, x, y)];
                 const int patch = find_patch(part, middle);
-                *pixel = (ShadedPixel){true, part->material, limit_step(step + patch), patch,
+                const int patched = limit_step(step + patch * palette_step(shaded), steps);
+                *pixel = (ShadedPixel){true, part->material, patched, patch,
                     .shadow = part->shadow, .crown = part->crown, .raised = part->raised,
                     .custom = part->custom, .shine = part->shine, .letter = part->letter};
                 pixel->shadow_x = (light.x < 0) - (light.x > 0);
@@ -340,7 +349,7 @@ static void throw_shadow(ShadedImage *shaded, const ShadedPixel *from, int x, in
         // Two shadows on the same place are not darker than one.
         if (pixel->filled && !pixel->shadowed) {
             pixel->shadowed = true;
-            pixel->step -= pixel->step > 0;
+            pixel->step = (int)fmax(pixel->step - palette_step(shaded), 0);
         }
     }
 }
@@ -490,15 +499,29 @@ static Color to_glint(const ShadedPixel *pixel, Color brightest)
         to_channel(255 * focus)};
 }
 
+// All four shades of the palette are among the fine ones, and the color itself is in the lit half.
+static Color find_fine_shade(const Color shades[PALETTE_SHADES], int step)
+{
+    static const double places[FINE_SHADES] = {0, 0.5, 1, 1.5, 2, 2.33, 2.67, 3};
+    const int first = (int)places[step];
+    const Color a = shades[first], b = shades[first < PALETTE_SHADES - 1 ? first + 1 : first];
+    const double part = places[step] - first;
+    return (Color){to_channel(a.r + (b.r - a.r) * part), to_channel(a.g + (b.g - a.g) * part),
+        to_channel(a.b + (b.b - a.b) * part), 255};
+}
+
 void shaded_draw(const ShadedImage *shaded, const Palette *palette, Drawing drawing, Image *image)
 {
     for (int i = 0; i < shaded->width * shaded->height; i++) {
         const ShadedPixel *pixel = &shaded->pixels[i];
         // Shade 2 is the color itself.
+        const bool fine = shaded->fine && drawing == DRAW_FINISHED;
         const int step = drawing == DRAW_COLORS ? 2 + pixel->patch
             : drawing == DRAW_GLINTS            ? PALETTE_SHADES - 1
                                                 : pixel->step;
-        const Color color = pixel->own[step].a > 0 ? pixel->own[step] : palette->colors[pixel->material][step];
+        const Color *shades = pixel->own[0].a > 0 ? pixel->own : palette->colors[pixel->material];
+        // For the drawings without colors, a fine step can be too large.
+        const Color color = fine ? find_fine_shade(shades, step) : shades[limit_step(step, PALETTE_SHADES)];
         if (pixel->filled) {
             image_set(image, i % shaded->width, i / shaded->width,
                 drawing == DRAW_NORMALS       ? to_normal(pixel->facing)
