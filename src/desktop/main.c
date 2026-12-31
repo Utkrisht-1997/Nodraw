@@ -12,6 +12,7 @@
 #include "interface.h"
 #include "menu.h"
 #include "open.h"
+#include "materials.h"
 #include "paint.h"
 #include "palette.h"
 #include "panel.h"
@@ -774,16 +775,25 @@ static void show_colors(App *app)
     }
 }
 
-// The shades of one thing, and the colors of the whole picture.
+// The shades of one thing, materials, and the colors of the whole picture.
 static void show_palettes(App *app)
 {
     if (!ImGui_BeginTabBar("palettes", 0)) {
         return;
     }
-    if (ImGui_BeginTabItem("For Colorize", NULL, 0)) {
+    if (ImGui_BeginTabItem("Palettes", NULL, 0)) {
         const int index = app->editor.selected;
         const Node before = app->graph.nodes[index != NO_NODE ? index : 0];
         if (shades_show(&app->graph, index)) {
+            editor_changed(&app->editor, &app->graph, index, &before);
+            show_change(app);
+        }
+        ImGui_EndTabItem();
+    }
+    if (ImGui_BeginTabItem("Materials", NULL, 0)) {
+        const int index = app->editor.selected;
+        const Node before = app->graph.nodes[index != NO_NODE ? index : 0];
+        if (materials_show(&app->graph, index)) {
             editor_changed(&app->editor, &app->graph, index, &before);
             show_change(app);
         }
@@ -1333,6 +1343,7 @@ int main(int argc, char **argv)
     bool opened = false;
     if (SDL_CreateWindowAndRenderer("Nodraw " NODRAW_VERSION, size.x, size.y, flags, &app.window, &app.renderer)) {
         SDL_SetRenderVSync(app.renderer, 1);
+        materials_start(app.renderer);
         opened = make_first_sword(&app) && interface_start(app.window, app.renderer);
     }
     if (opened) {
@@ -1387,6 +1398,7 @@ int main(int argc, char **argv)
     variations_clear(&app.variations);
     previews_clear(&app.previews);
     help_example_clear();
+    materials_clear();
     free_layers(&app);
     free_dropped_textures();
     SDL_DestroyRenderer(app.renderer);

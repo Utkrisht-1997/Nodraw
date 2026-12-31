@@ -5,6 +5,7 @@
 
 #include "eyedropper.h"
 #include "number.h"
+#include "materials.h"
 #include "part.h"
 #include "shades.h"
 #include "variation.h"
@@ -196,8 +197,9 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
         ImGui_PopID();
         return typed;
     }
-    if (kind == NODE_COLORIZE && setting == 0) {
-        const bool chosen = shades_choose(&graph->nodes[index]);
+    if ((kind == NODE_COLORIZE || kind == NODE_MATERIAL) && setting == 0) {
+        Node *const node = &graph->nodes[index];
+        const bool chosen = kind == NODE_COLORIZE ? shades_choose(node) : materials_choose(node);
         ImGui_PopStyleColor();
         ImGui_PopID();
         return chosen;
