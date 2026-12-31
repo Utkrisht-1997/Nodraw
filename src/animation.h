@@ -25,6 +25,19 @@ const Key *key_find(const Node *node, int setting, int frame);
 // change. Returns false if a node has no room for more keys.
 bool animation_record(Graph *graph, const Graph *before, int frame, bool all);
 
+// These work with the keys of one node and everything inside of it, or with all keys for NO_NODE.
+// Returns the way of the keys at this frame, or -1 if there are none or they are different.
+int animation_get_way(const Graph *graph, int index, int frame);
+void animation_set_way(Graph *graph, int index, int frame, KeyWay way);
+bool animation_has_keys(const Graph *graph, int index, int frame);
+
+// What has keys looks at the second frame as it does at the first one now. Returns false if there was no room for all.
+bool animation_copy(Graph *graph, int index, Timing timing, int from, int to);
+
+// Removes the keys at this frame, or at every frame for -1. A single key that is left goes too, because it moves
+// nothing. The setting keeps its value.
+void animation_remove(Graph *graph, int index, int frame);
+
 // Changes all settings that have keys to their values at this frame. Between two keys, they are calculated.
 void animation_show(Graph *graph, Timing timing, int frame);
 
