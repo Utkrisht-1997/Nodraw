@@ -1,0 +1,17 @@
+# A button with four states: normal, with the mouse over it, pressed and disabled. Godot can give it any size.
+back    = Rectangle width 26 height 15
+wood    = Material back material Keep_material surface Bevel size 3
+brown   = Colorize wood palette Custom color 9063994
+keys brown color 1 9063994 2 11759938 3 7354928 4 7368816
+nail    = Ellipse width 2 height 2
+gold    = Material nail material Gold
+keys gold material 1 2 4 1
+nail_1  = Move gold right -11 down -5
+nail_2  = Move gold right 11 down -5
+nail_3  = Move gold right -11 down 5
+nail_4  = Move gold right 11 down 5
+all     = Combine brown nail_1 nail_2 nail_3 nail_4
+down    = Move all
+keys down down 1 0 3 1
+lines   = Outline down
+o       = Output lines width 32 height 20 kind Panel frames 4

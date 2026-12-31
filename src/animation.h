@@ -4,11 +4,15 @@
 
 #include "graph.h"
 
+#define MAX_STATES 4
+
 // What Output says about time. With a single frame, nothing moves.
 typedef struct {
     int frames;
     double speed; // Frames in a second.
     bool repeats; // After the last frame comes the first one again.
+    // The frames are the states of a button instead. Each one is like the first, except for its own keys.
+    bool states;
 } Timing;
 
 Timing animation_timing(const Graph *graph);

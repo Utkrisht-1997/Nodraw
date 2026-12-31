@@ -12,6 +12,8 @@
 #define NODE_MAX_SETTINGS 7
 #define NODE_MAX_POINTS 24
 #define NODE_MAX_KEYS 48
+// The Kind of Output for a panel or a button.
+#define KIND_PANEL 4
 #define NO_NODE (-1)
 #define NODE_NAME_SIZE 32
 

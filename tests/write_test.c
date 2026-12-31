@@ -406,6 +406,7 @@ int main(void)
     check_example("flower");
     check_example("hammer");
     check_example("snowman");
+    check_example("button");
     check_example("tree");
     check_example("walk");
     check_example("sword");
