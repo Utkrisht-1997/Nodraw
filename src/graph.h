@@ -45,6 +45,7 @@ typedef enum {
     NODE_EDGES,
     NODE_NOISE,
     NODE_COLORIZE,
+    NODE_GRADIENT,
     NODE_SHADE,
     NODE_OUTLINE,
     NODE_TILESET,

@@ -1,0 +1,21 @@
+# An evening at the sea. Every color comes from a gradient.
+air    = Rectangle width 96 height 40
+sky    = Gradient air start 2831982 middle 11819117 end 16757575 steps 7 edges Checkered
+high   = Move sky down -10
+ball   = Ellipse width 18 height 18
+sun    = Gradient ball start 16773281 end 16749891 steps 4
+low    = Move sun right 14 down 4
+wide   = Rectangle width 96 height 22
+water  = Gradient wide start 13135460 end 2039631 steps 6
+waves  = Noise water amount 45 width 9 height 1 seed 5
+sea    = Move waves down 21
+glint  = Rectangle width 14 height 1
+gold   = Colorize glint palette Plain color 16763220
+many   = Repeat gold columns 1 rows 7 down 3 scatter 4 seed 8
+shine  = Move many right 14 down 21
+hills  = Curve kind Filled
+points hills -52 14 corner -40 2 -30 6 -18 -1 -4 8 4 10 corner
+dark   = Gradient hills start 5253725 end 9126250 steps 3
+all    = Combine high low sea shine dark
+flat   = Material all surface Flat
+o      = Output flat width 96 height 64

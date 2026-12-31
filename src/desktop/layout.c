@@ -28,6 +28,10 @@ int setting_count(const Node *node)
     if (kind == NODE_NOISE && node->settings[0] != 2) {
         return 5;
     }
+    // A round one has no direction.
+    if (kind == NODE_GRADIENT && node->settings[0] == 1) {
+        return 6;
+    }
     // A filled one has no width of its own.
     if (kind == NODE_CURVE && node->settings[0] == 2) {
         return 3;

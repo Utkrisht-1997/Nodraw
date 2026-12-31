@@ -130,7 +130,7 @@ add_test(NAME refuses_wrong_seed COMMAND nodraw missing.txt sword.png 1.5)
 set_tests_properties(refuses_wrong_seed PROPERTIES PASS_REGULAR_EXPRESSION "The seed must be a whole number")
 add_test(NAME makes_random_sword COMMAND nodraw
   ${CMAKE_SOURCE_DIR}/examples/random_sword.txt ${CMAKE_BINARY_DIR}/random_sword.png 7)
-foreach(example axe bricks flower hammer dragon hills island meadow snowman sunflower tree)
+foreach(example axe bricks flower hammer dragon hills island meadow snowman sunflower sunset tree)
   add_test(NAME makes_${example} COMMAND nodraw ${CMAKE_SOURCE_DIR}/examples/${example}.txt
     ${CMAKE_BINARY_DIR}/${example}.png)
 endforeach()
@@ -165,6 +165,10 @@ add_test(NAME repeat COMMAND repeat_test)
 add_executable(curve_test tests/curve_test.c)
 target_link_libraries(curve_test PRIVATE engine)
 add_test(NAME curve COMMAND curve_test)
+
+add_executable(gradient_test tests/gradient_test.c)
+target_link_libraries(gradient_test PRIVATE engine)
+add_test(NAME gradient COMMAND gradient_test)
 
 add_executable(tileset_test tests/tileset_test.c)
 target_link_libraries(tileset_test PRIVATE engine)

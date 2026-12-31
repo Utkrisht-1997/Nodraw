@@ -45,6 +45,15 @@ static Color find_color(const double *settings, int setting)
     return shades[settings[setting] < 0 ? places[setting] : 2];
 }
 
+// Without a color in the middle, it is halfway between those at the start and at the end.
+static Color find_middle(const double *settings)
+{
+    const int start = (int)settings[1], end = (int)settings[3];
+    const int r = (start >> 16) + (end >> 16), g = (start >> 8 & 255) + (end >> 8 & 255);
+    const int b = (start & 255) + (end & 255);
+    return (Color){(Uint8)(r / 2), (Uint8)(g / 2), (Uint8)(b / 2), 255};
+}
+
 static bool show_color(const SettingInfo *info, Color color, double *value)
 {
     // A button that looks like a slider, with the color at its left end.
@@ -80,7 +89,7 @@ static bool show_color(const SettingInfo *info, Color color, double *value)
         eyedropper_start(id);
         ImGui_CloseCurrentPopup();
     }
-    if (info->min < 0 && *value >= 0 && ImGui_Button("Make it from Color again")) {
+    if (info->min < 0 && *value >= 0 && ImGui_Button("Make it from the others again")) {
         *value = -1;
         changed = true;
     }
@@ -123,9 +132,13 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
     double value = settings[setting];
     // Where its colors begin.
     const int first = kind == NODE_COLORIZE ? 1 : kind == NODE_NOISE ? 5 : 0;
+    const bool mixed = kind == NODE_GRADIENT && value < 0;
+    const Color color = !info->color ? (Color){0}
+        : mixed                      ? find_middle(settings)
+                                     : find_color(settings + first, setting - first);
     ImGui_PushIDInt(index * NODE_MAX_SETTINGS + setting);
     const bool moved = info->choices != NULL ? show_choice(info, &value)
-        : info->color ? show_color(info, find_color(settings + first, setting - first), &value)
+        : info->color ? show_color(info, color, &value)
                       : show_slider(info, slider_ends[kind][setting], &value);
     if (kind == NODE_ROTATE && setting > 0 && ImGui_IsItemActive()) {
         ImGui_SetTooltip("Turns the pale object, which is at 0 degrees, around the cross");

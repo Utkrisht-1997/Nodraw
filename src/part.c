@@ -260,6 +260,24 @@ static int find_patch(const Part *part, Point point)
     return (noise > 1 - part->patches.amount / 2) - (noise < part->patches.amount / 2);
 }
 
+// Which step of the gradient this pixel has.
+static int find_gradient_step(const Part *part, int x, int y)
+{
+    const Gradient *gradient = &part->gradient;
+    const Point place = shape_grain(&part->shape, (Point){x + 0.5, y + 0.5});
+    const Point way = {gradient->to.x - gradient->from.x, gradient->to.y - gradient->from.y};
+    const double right = place.x - gradient->from.x, down = place.y - gradient->from.y;
+    const double length = fmax(hypot(way.x, way.y), 0.001);
+    const double along = gradient->round ? hypot(right, down) : (right * way.x + down * way.y) / length;
+    const double exact = along / length * gradient->steps, nearest = floor(exact + 0.5);
+    double step = floor(exact);
+    // Every second pixel near the next step already has that one, or still has this one.
+    if (gradient->checkered && fabs(exact - nearest) < 0.25) {
+        step = (x + y) % 2 == 0 ? nearest : nearest - 1;
+    }
+    return (int)fmin(fmax(step, 0), gradient->steps - 1);
+}
+
 static int limit_step(int step)
 {
     return step < 0 ? 0 : step >= PALETTE_SHADES ? PALETTE_SHADES - 1 : step;
@@ -290,6 +308,9 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
                 const bool spot = part->spots.amount > 0
                     && noise_at(&part->spots, shape_grain(&part->shape, middle)) < part->spots.amount;
                 memcpy(pixel->own, spot ? part->spot_colors : part->own, sizeof(pixel->own));
+                if (part->gradient.steps > 0 && !spot) {
+                    color_shades(part->gradient.colors[find_gradient_step(part, x, y)], pixel->own);
+                }
                 if (spot) {
                     pixel->custom = true;
                     pixel->shine = 0;

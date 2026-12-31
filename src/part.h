@@ -19,6 +19,16 @@ typedef enum {
 } Material;
 
 #define PALETTE_SHADES 4
+#define GRADIENT_MAX_STEPS 16
+
+// Colors that change from one place to another, in clear steps. Without any steps, there is no gradient.
+typedef struct {
+    int steps;
+    Color colors[GRADIENT_MAX_STEPS];
+    Point from, to; // Where the noise of the shape would be, so that it turns and grows with it.
+    bool round;     // It goes from the first place in all directions.
+    bool checkered; // Two steps next to each other mix, like the squares of a chessboard.
+} Gradient;
 
 // Each material has its own shades, from darkest to brightest.
 typedef struct {
@@ -49,6 +59,7 @@ typedef struct {
     Noise patches; // Where it is one shade darker or brighter.
     Noise spots; // Where it has these colors instead.
     Color spot_colors[PALETTE_SHADES];
+    Gradient gradient; // Its colors take the place of those in own.
     int shadow; // How many pixels far it throws a shadow on what is behind it.
     const Palette *palette; // Used instead of the one in Colorize, unless it is NULL. Never freed.
     // If it isn't 0, this is not a shape, but a line around that many layers before it.
