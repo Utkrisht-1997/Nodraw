@@ -959,7 +959,7 @@ static bool run_outline(const double *settings, const Value *const *inputs, Valu
     }
     output->object = (Object){layers, object->count};
     if (object->count > 0) {
-        layers[object->count] = (Part){.around = object->count, .line = to_color(settings[0])};
+        layers[object->count] = (Part){.around = object->count, .line = to_color(settings[0]), .layer = NO_NODE};
         output->object.count++;
     }
     return true;

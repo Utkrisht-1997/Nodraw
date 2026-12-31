@@ -503,6 +503,68 @@ static bool find_box(const char *end, int box[4])
     return made;
 }
 
+// Order has the first letters of the layers from back to front. Extras is how many pixels belong to none of them,
+// or -1 for some.
+static void check_stack(const char *text, const char *order, int extras)
+{
+    static Graph graph;
+    ReadError error;
+    Layer layers[8];
+    Image images[9] = {0}, all = {0};
+    const bool read = graph_read(&graph, text, 0, &error);
+    const int result = read ? graph_output(&graph) : 0, count = read ? graph_stack(&graph, result, layers, 8) : 0;
+    bool right = read && count == (int)strlen(order) && graph_run(&graph, result, &all)
+        && graph_run_stack(&graph, result, layers, count, images);
+    for (int i = 0; right && i < count; i++) {
+        right = graph.nodes[layers[i].node].name[0] == order[i];
+    }
+    int rest = 0;
+    for (int i = 0; right && i < all.width * all.height; i++) {
+        Color top = {0};
+        for (int j = 0; j <= count; j++) {
+            top = images[j].pixels[i].a > 0 ? images[j].pixels[i] : top;
+        }
+        rest += images[count].pixels[i].a > 0;
+        right = memcmp(&top, &all.pixels[i], sizeof(Color)) == 0;
+    }
+    printf("stack %s: %d extras\n", order, rest);
+    check(right && (extras < 0 ? rest > 0 : rest == extras),
+        "all layers on top of each other are the finished picture");
+    for (int i = 0; i <= count; i++) {
+        image_free(&images[i]);
+    }
+    image_free(&all);
+}
+
+static void check_stacks(void)
+{
+    static const char *const parts = "b = Rectangle width 10 height 10\na = Rectangle width 4 height 4\n"
+        "m = Move a right 5\n";
+    static const struct {
+        const char *end, *order;
+        int extras;
+    } cases[] = {
+        {"k = Combine b m\no = Output k", "BA", 0},
+        {"k = Combine m b\no = Output k", "AB", 0},
+        // 10 at the top, the bottom and the left, 6 on the right, and 8 around the rest of a. Two of them are the same.
+        {"k = Combine b m\nl = Outline k\no = Output l", "BA", 42},
+        // This line belongs to b, so it moves with it.
+        {"l = Outline b\nk = Combine l m\no = Output k", "BA", 0},
+        {"k = Combine b m\nl = Outline k\ny = Layer l\no = Output y", "Y", 0},
+        {"k = Combine b m\nhide a\nl = Outline k\no = Output l", "B", 40},
+        {"o = Output b", "B", 0},
+        // b is behind a and in front of it, so the extras have to put it right.
+        {"c = Combine b b\nd = Combine c c\ne = Combine d m d\no = Output e", "BA", -1},
+        // The shadow falls on b, but it isn't a part of it.
+        {"n = Move a right -3 down -3\ns = Shade n shadows 2\nk = Combine b s\no = Output k", "BA", -1},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        char text[320];
+        snprintf(text, sizeof(text), "%s%s", parts, cases[i].end);
+        check_stack(text, cases[i].order, cases[i].extras);
+    }
+}
+
 static void check_rotate_3d(void)
 {
     static const struct {
@@ -986,6 +1048,7 @@ int main(void)
     check_rotate();
     check_axis();
     check_rotate_3d();
+    check_stacks();
     check_points();
     check_lines();
     check_smooth();

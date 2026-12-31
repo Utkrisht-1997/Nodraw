@@ -68,8 +68,22 @@ static bool is_shape(const Graph *graph, int index)
     return graph->nodes[index].kind != NODE_AXIS && node_info(graph->nodes[index].kind)->input_count == 0;
 }
 
-static void hide_other_layers(Object *object, int layer)
+// Alone also takes away a line that goes around other layers as well.
+static void hide_other_layers(Object *object, int layer, bool alone)
 {
+    for (int i = 0; alone && i < object->count; i++) {
+        Part *line = &object->layers[i];
+        int owner = NO_NODE;
+        bool shared = false;
+        for (int j = i - line->around; j < i && line->cutters == 0; j++) {
+            const Part *part = &object->layers[j];
+            if (part->shape.count > 0 && !part->cutter) {
+                shared = shared || (owner != NO_NODE && part->layer != owner);
+                owner = part->layer;
+            }
+        }
+        line->around = shared ? 0 : line->around;
+    }
     for (int i = 0; i < object->count; i++) {
         // A hidden cutter would not cut, and then the layer would have no hole.
         const bool other = object->layers[i].layer != layer && !object->layers[i].cutter;
@@ -119,8 +133,8 @@ static void add_marks(const Graph *graph, int index, int searched, Object *objec
     }
 }
 
-// Shows only this layer, or all of them for NO_NODE. Search can be NULL.
-static bool run_node(const Graph *graph, int index, int layer, Value *values, Search *search)
+// Shows only this layer, or all of them for NO_NODE. Alone is as in hide_other_layers. Search can be NULL.
+static bool run_node(const Graph *graph, int index, int layer, bool alone, Value *values, Search *search)
 {
     const Node *node = &graph->nodes[index];
     const NodeInfo *info = node_info(node->kind);
@@ -135,7 +149,7 @@ static bool run_node(const Graph *graph, int index, int layer, Value *values, Se
         const ValueType type = node_info(graph->nodes[source].kind)->output;
         // Until an object is drawn, a Layer node can still change its layers.
         if (layer != NO_NODE && type <= VALUE_OBJECT && info->output > VALUE_OBJECT) {
-            hide_other_layers(&values[source].object, layer);
+            hide_other_layers(&values[source].object, layer, alone);
         }
         inputs[i] = &values[source];
         if (type != VALUE_IMAGE && info->inputs[i] == VALUE_IMAGE) {
@@ -170,8 +184,8 @@ bool graph_find_empty(const Graph *graph, int index, int *node, int *input)
 }
 
 // Like graph_run, but also makes an image of an object. Shows only this layer, or all of
-// them for NO_NODE. Search can be NULL.
-static bool run_result(const Graph *graph, int index, int layer, Image *image, Search *search)
+// them for NO_NODE. Alone is as in hide_other_layers. Search can be NULL.
+static bool run_result(const Graph *graph, int index, int layer, bool alone, Image *image, Search *search)
 {
     *image = (Image){0};
     int order[GRAPH_MAX_NODES], empty, input;
@@ -188,7 +202,7 @@ static bool run_result(const Graph *graph, int index, int layer, Image *image, S
     bool ran = true;
     for (int i = 0; ran && i < graph->count; i++) {
         if (needed[order[i]]) {
-            ran = run_node(graph, order[i], layer, values, search);
+            ran = run_node(graph, order[i], layer, alone, values, search);
             if (ran && graph->nodes[order[i]].hidden) {
                 hide_value(graph->nodes[order[i]].kind, &values[order[i]]);
             }
@@ -198,7 +212,7 @@ static bool run_result(const Graph *graph, int index, int layer, Image *image, S
     if (ran && type != VALUE_IMAGE) {
         Image drawn;
         if (layer != NO_NODE && type <= VALUE_OBJECT) {
-            hide_other_layers(&values[index].object, layer);
+            hide_other_layers(&values[index].object, layer, alone);
         }
         ran = object_draw(&values[index].object, (int)canvas_size(graph), &drawn);
         *image = drawn;
@@ -219,7 +233,7 @@ bool graph_run(const Graph *graph, int index, Image *image)
 {
     *image = (Image){0};
     return index >= 0 && index < graph->count && node_info(graph->nodes[index].kind)->output == VALUE_IMAGE
-        && run_result(graph, index, NO_NODE, image, NULL);
+        && run_result(graph, index, NO_NODE, false, image, NULL);
 }
 
 // Tells whether this node has a result that can be shown and that no other node uses.
@@ -300,9 +314,59 @@ int graph_layers(const Graph *graph, Layer *layers, int max)
     return count;
 }
 
+// Goes through the inputs in the order in which Combine puts them on top of each other.
+static int add_layers(const Graph *graph, int index, int result, const bool *found, bool *seen, Layer *layers,
+    int count, int max)
+{
+    // An object that is used twice is still one layer.
+    if (seen[index]) {
+        return count;
+    }
+    seen[index] = true;
+    if (found[index] && count < max) {
+        layers[count++] = (Layer){index, result};
+    }
+    for (int i = 0; i < NODE_MAX_INPUTS; i++) {
+        const int input = graph->nodes[index].inputs[i];
+        count = input != NO_NODE ? add_layers(graph, input, result, found, seen, layers, count, max) : count;
+    }
+    return count;
+}
+
+int graph_stack(const Graph *graph, int result, Layer *layers, int max)
+{
+    int order[GRAPH_MAX_NODES], node, input;
+    bool found[GRAPH_MAX_NODES] = {false}, seen[GRAPH_MAX_NODES] = {false};
+    if (!graph_order(graph, order) || graph_find_empty(graph, result, &node, &input)) {
+        return 0;
+    }
+    find_layers(graph, result, order, found);
+    return add_layers(graph, result, result, found, seen, layers, 0, max);
+}
+
+bool graph_run_stack(const Graph *graph, int result, const Layer *layers, int count, Image *images)
+{
+    memset(images, 0, ((size_t)count + 1) * sizeof(Image));
+    Image *rest = &images[count];
+    bool made = graph_run(graph, result, rest);
+    for (int i = 0; made && i < count; i++) {
+        made = run_result(graph, result, layers[i].node, true, &images[i], NULL);
+    }
+    for (int i = 0; made && i < rest->width * rest->height; i++) {
+        Color top = {0};
+        for (int j = 0; j < count; j++) {
+            // A loose pixel that was cleaned away can still be in its layer.
+            images[j].pixels[i] = rest->pixels[i].a > 0 ? images[j].pixels[i] : (Color){0};
+            top = images[j].pixels[i].a > 0 ? images[j].pixels[i] : top;
+        }
+        rest->pixels[i] = memcmp(&top, &rest->pixels[i], sizeof(Color)) == 0 ? (Color){0} : rest->pixels[i];
+    }
+    return made;
+}
+
 bool graph_run_layer(const Graph *graph, Layer layer, Image *image)
 {
-    return run_result(graph, layer.result, layer.node, image, NULL);
+    return run_result(graph, layer.result, layer.node, false, image, NULL);
 }
 
 bool graph_run_all(const Graph *graph, Image *image)
@@ -312,7 +376,7 @@ bool graph_run_all(const Graph *graph, Image *image)
     for (int i = 0; made && i < graph->count; i++) {
         if (is_loose(graph, i)) {
             Image one;
-            made = run_result(graph, i, NO_NODE, &one, NULL);
+            made = run_result(graph, i, NO_NODE, false, &one, NULL);
             if (made) {
                 put_image(image, &one);
             }
@@ -333,7 +397,7 @@ int graph_find_marks(const Graph *graph, int index, int result, Line *marks, int
         const bool shown = i == result && !graph_find_empty(graph, i, &node, &input);
         Image unused = {0};
         if (shown || (result == NO_NODE && is_loose(graph, i))) {
-            run_result(graph, i, NO_NODE, &unused, &search);
+            run_result(graph, i, NO_NODE, false, &unused, &search);
         }
         image_free(&unused);
     }

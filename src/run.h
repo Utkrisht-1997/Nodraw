@@ -30,6 +30,14 @@ int graph_layers(const Graph *graph, Layer *layers, int max);
 // The caller must free the image with image_free.
 bool graph_run_layer(const Graph *graph, Layer layer, Image *image);
 
+// Finds the layers of this result only, from back to front, as in graph_layers.
+int graph_stack(const Graph *graph, int result, Layer *layers, int max);
+
+// Makes one image for each layer from graph_stack, and one more for what belongs to none of them, such as an outline.
+// On top of each other, they are the finished picture. Images needs room for count + 1.
+// Returns false if memory runs out. The caller must free all of them with image_free, even after a failure.
+bool graph_run_stack(const Graph *graph, int result, const Layer *layers, int count, Image *images);
+
 // Finds where the point of a Rotate node, or the line of an Axis or a Mirror, is in the picture of this result, or in
 // that of graph_run_all for NO_NODE. If it is used more than once, there are several. An Axis without any use is
 // where its settings say. Returns how many there are, but never more than max.
