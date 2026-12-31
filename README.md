@@ -19,7 +19,11 @@ Everything in this picture comes from the drawings in [examples](examples). The 
 | The interface of a game | Panels, buttons, titles, and a font of your own |
 | Pictures for light | Godot 4 lights them, with shadows that move. See the [guide](godot/README.md) |
 
-Nodraw is still being built. The next step is the [design of its interface](docs/07-plan-to-ui-design.md).
+![The window of Nodraw, with the nodes, the picture, the settings and the animation](docs/pictures/window.png)
+
+Everything for pixel art is there, and the [interface](docs/08-interface-plan.md) is finished in its first version. The
+next step is to make a real game with it, and to change what is in the way. Press F1 in Nodraw for the help, or read it
+[here](docs/help.md).
 
 ## Without the window
 

@@ -35,4 +35,4 @@ design. They are drawings, not the application.
 | 69 | Help | Search the document, and press F1 for a node |
 | 70 | Beginning | Start from an example, or from one of the last files |
 
-Then the owner makes a game with it, and says what to change.
+All of these are done. Now the owner makes a game with it, and says what to change.
