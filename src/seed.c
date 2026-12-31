@@ -36,3 +36,8 @@ double seed_pick(uint32_t seed, const char *name, int name_length, int setting, 
     }
     return from + fraction * (to - from);
 }
+
+double seed_place(uint32_t seed, int x, int y)
+{
+    return mix(mix(mix(seed) + (uint32_t)x) + (uint32_t)y) / 4294967296.0;
+}

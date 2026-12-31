@@ -163,8 +163,9 @@ static void swap_axes(Object *object)
         for (int j = 0; j < shape->count; j++) {
             shape->points[j] = (Point){shape->points[j].y, shape->points[j].x};
         }
-        shape->mark.from = (Point){shape->mark.from.y, shape->mark.from.x};
-        shape->mark.to = (Point){shape->mark.to.y, shape->mark.to.x};
+        for (int j = 0; j < GUIDE_COUNT; j++) {
+            shape->guides[j] = (Point){shape->guides[j].y, shape->guides[j].x};
+        }
     }
 }
 
@@ -414,8 +415,9 @@ static bool run_scale(const double *settings, const Value *const *inputs, Value 
         for (int j = 0; j < shape->count; j++) {
             shape->points[j] = (Point){shape->points[j].x * wider, shape->points[j].y * higher};
         }
-        shape->mark.from = (Point){shape->mark.from.x * wider, shape->mark.from.y * higher};
-        shape->mark.to = (Point){shape->mark.to.x * wider, shape->mark.to.y * higher};
+        for (int j = 0; j < GUIDE_COUNT; j++) {
+            shape->guides[j] = (Point){shape->guides[j].x * wider, shape->guides[j].y * higher};
+        }
         // Otherwise a larger ball would become flat in the middle.
         if (before > 0) {
             object->layers[i].surface.size *= narrow_side(&object->layers[i]) / before;
@@ -438,8 +440,9 @@ static bool run_mirror(const double *settings, const Value *const *inputs, Value
         for (int j = 0; j < shape->count; j++) {
             shape->points[j] = (Point){shape->points[j].x * x_sign, shape->points[j].y * -x_sign};
         }
-        shape->mark.from = (Point){shape->mark.from.x * x_sign, shape->mark.from.y * -x_sign};
-        shape->mark.to = (Point){shape->mark.to.x * x_sign, shape->mark.to.y * -x_sign};
+        for (int j = 0; j < GUIDE_COUNT; j++) {
+            shape->guides[j] = (Point){shape->guides[j].x * x_sign, shape->guides[j].y * -x_sign};
+        }
         object->layers[i].turned *= -1;
     }
     if (inputs[1] == NULL) {
@@ -496,8 +499,10 @@ static int facing(const View3D *view, const Shape *shape, int side)
 // Moves the left and the right of a squeezed shape apart, so that its side can be seen between them.
 static Shape add_side(const View3D *view, const Shape *old)
 {
-    Shape shape = {.thickness = old->thickness, .marked = old->marked,
-        .mark = {squeeze(view, old->mark.from, 0, view->front), squeeze(view, old->mark.to, 0, view->front)}};
+    Shape shape = {.thickness = old->thickness, .marked = old->marked};
+    for (int i = 0; i < GUIDE_COUNT; i++) {
+        shape.guides[i] = squeeze(view, old->guides[i], 0, view->front);
+    }
     int room = SHAPE_MAX_POINTS - old->count;
     int before = old->count > 0 ? facing(view, old, old->count - 1) : 0;
     for (int i = 0; i < old->count; i++) {
@@ -581,8 +586,10 @@ static Point taper_point(const Taper *taper, Point point)
 
 static Shape taper_shape(const Taper *taper, const Shape *old)
 {
-    const Line mark = {taper_point(taper, old->mark.from), taper_point(taper, old->mark.to)};
-    Shape shape = {.thickness = old->thickness, .mark = mark, .marked = old->marked};
+    Shape shape = {.thickness = old->thickness, .marked = old->marked};
+    for (int i = 0; i < GUIDE_COUNT; i++) {
+        shape.guides[i] = taper_point(taper, old->guides[i]);
+    }
     // A side that crosses the start needs a corner there, or it could not bend.
     int room = SHAPE_MAX_POINTS - old->count;
     for (int i = 0; i < old->count; i++) {
@@ -689,6 +696,20 @@ static bool run_edges(const double *settings, const Value *const *inputs, Value 
                 || (settings[1] != 0 && right > enough) || (settings[2] != 0 && down > enough)
                 || (settings[3] != 0 && -right > enough);
         }
+    }
+    return true;
+}
+
+static bool run_noise(const double *settings, const Value *const *inputs, Value *output)
+{
+    Object *object = &output->object;
+    if (!object_create(object, inputs[0]->object.layers, inputs[0]->object.count)) {
+        return false;
+    }
+    const Noise noise = {settings[0] / 100, settings[1], settings[2], (uint32_t)settings[3]};
+    for (int i = 0; i < object->count; i++) {
+        shape_start_grain(&object->layers[i].shape);
+        object->layers[i].patches = noise;
     }
     return true;
 }
@@ -870,8 +891,8 @@ int object_marks(const Object *object, int canvas, Line *marks, int count, int m
     for (int i = 0; i < object->count; i++) {
         const Shape *shape = &object->layers[i].shape;
         // Without lining up with the pixels, or it would jump at 0 and 90 degrees.
-        const Line mark = {point_move(shape->mark.from, canvas / 2.0, canvas / 2.0),
-            point_move(shape->mark.to, canvas / 2.0, canvas / 2.0)};
+        const Line mark = {point_move(shape->guides[MARK_FROM], canvas / 2.0, canvas / 2.0),
+            point_move(shape->guides[MARK_TO], canvas / 2.0, canvas / 2.0)};
         bool wanted = shape->marked && shape->count > 0 && !object->layers[i].hidden && count < max;
         // Every layer of an object has the same mark.
         for (int j = 0; j < count; j++) {
@@ -987,6 +1008,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_AXIS] = run_axis,
     [NODE_MATERIAL] = run_material,
     [NODE_EDGES] = run_edges,
+    [NODE_NOISE] = run_noise,
     [NODE_SHADE] = run_shade,
     [NODE_COLORIZE] = run_colorize,
     [NODE_OUTLINE] = run_outline,

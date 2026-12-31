@@ -9,4 +9,7 @@
 // whole numbers, so is the value, and both can be picked. From must not be larger.
 double seed_pick(uint32_t seed, const char *name, int name_length, int setting, double from, double to);
 
+// A number from 0 up to, but never quite, 1 for every place in a grid.
+double seed_place(uint32_t seed, int x, int y);
+
 #endif

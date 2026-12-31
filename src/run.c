@@ -134,7 +134,8 @@ static void add_marks(const Graph *graph, int index, int searched, Object *objec
     // Rotate only uses the point of its axis.
     mark.to = index == searched && turns ? mark.from : mark.to;
     for (int i = 0; i < object->count; i++) {
-        object->layers[i].shape.mark = mark;
+        object->layers[i].shape.guides[MARK_FROM] = mark.from;
+        object->layers[i].shape.guides[MARK_TO] = mark.to;
         object->layers[i].shape.marked = true;
     }
 }

@@ -8,6 +8,16 @@
 
 #define SHAPE_MAX_POINTS 64
 
+// Points that go everywhere with a shape, but aren't drawn.
+enum {
+    MARK_FROM, // The line of an axis, or a point if both are the same. Only used if the shape is marked.
+    MARK_TO,
+    GRAIN, // Where noise begins, and one pixel to the right and down from there. All the same without noise.
+    GRAIN_RIGHT,
+    GRAIN_DOWN,
+    GUIDE_COUNT,
+};
+
 // Corners in order around the outline. The last one connects back to the first.
 typedef struct {
     Point points[SHAPE_MAX_POINTS];
@@ -16,8 +26,7 @@ typedef struct {
     bool joined[SHAPE_MAX_POINTS];
     // If it isn't 0, only this much is left along the outline, and the rest is empty.
     double thickness;
-    // Goes everywhere with the shape, but isn't drawn. Only used if it is marked.
-    Line mark;
+    Point guides[GUIDE_COUNT];
     bool marked;
 } Shape;
 
@@ -28,6 +37,12 @@ bool shape_contains(const Shape *shape, Point point);
 
 // How far the nearest edge is. The surface continues over a joined side, so that one only counts if all of them do.
 double shape_distance(const Shape *shape, Point point, bool all);
+
+// Starts noise here, unless the shape already has some.
+void shape_start_grain(Shape *shape);
+
+// Where this point was when the noise started, so that noise turns and grows with the shape.
+Point shape_grain(const Shape *shape, Point point);
 
 // These return a changed copy.
 Shape shape_move(Shape shape, double right, double down);

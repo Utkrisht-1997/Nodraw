@@ -3,6 +3,7 @@
 #define NODRAW_PART_H
 
 #include "image.h"
+#include "noise.h"
 #include "shade.h"
 
 typedef enum {
@@ -44,6 +45,7 @@ typedef struct {
     // as one, from 0 to 1. Raised is how many pixels further they all stick out, only for the height map.
     int crown;
     double together, raised;
+    Noise patches; // Where it is one shade darker or brighter.
     int shadow; // How many pixels far it throws a shadow on what is behind it.
     const Palette *palette; // Used instead of the one in Colorize, unless it is NULL. Never freed.
     // If it isn't 0, this is not a shape, but a line around that many layers before it.
@@ -79,6 +81,7 @@ typedef struct {
     bool filled;
     Material material;
     int step;
+    int patch; // -1 or 1 where noise makes it darker or brighter. Step has that already.
     Color own[PALETTE_SHADES]; // The same as in Part.
     bool custom;               // The same as in Part, and so is shine.
     double shine;

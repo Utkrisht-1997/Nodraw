@@ -74,13 +74,37 @@ double shape_distance(const Shape *shape, Point point, bool all)
     return fmin(outer, fabs(shape->thickness - distance_to_outline(shape, point, true)));
 }
 
+void shape_start_grain(Shape *shape)
+{
+    const Point *guides = shape->guides;
+    if (guides[GRAIN].x == guides[GRAIN_RIGHT].x && guides[GRAIN].y == guides[GRAIN_RIGHT].y) {
+        shape->guides[GRAIN] = (Point){0, 0};
+        shape->guides[GRAIN_RIGHT] = (Point){1, 0};
+        shape->guides[GRAIN_DOWN] = (Point){0, 1};
+    }
+}
+
+Point shape_grain(const Shape *shape, Point point)
+{
+    const Point from = shape->guides[GRAIN], right = shape->guides[GRAIN_RIGHT], down = shape->guides[GRAIN_DOWN];
+    const Point a = {right.x - from.x, right.y - from.y}, b = {down.x - from.x, down.y - from.y};
+    const Point away = {point.x - from.x, point.y - from.y};
+    const double area = a.x * b.y - a.y * b.x;
+    // Seen exactly from the side, all of it is on one line.
+    if (fabs(area) < 1e-6) {
+        return away;
+    }
+    return (Point){(away.x * b.y - away.y * b.x) / area, (a.x * away.y - a.y * away.x) / area};
+}
+
 Shape shape_move(Shape shape, double right, double down)
 {
     for (int i = 0; i < shape.count; i++) {
         shape.points[i] = point_move(shape.points[i], right, down);
     }
-    shape.mark.from = point_move(shape.mark.from, right, down);
-    shape.mark.to = point_move(shape.mark.to, right, down);
+    for (int i = 0; i < GUIDE_COUNT; i++) {
+        shape.guides[i] = point_move(shape.guides[i], right, down);
+    }
     return shape;
 }
 
@@ -89,7 +113,8 @@ Shape shape_rotate(Shape shape, Point center, double degrees)
     for (int i = 0; i < shape.count; i++) {
         shape.points[i] = point_rotate(shape.points[i], center, degrees);
     }
-    shape.mark.from = point_rotate(shape.mark.from, center, degrees);
-    shape.mark.to = point_rotate(shape.mark.to, center, degrees);
+    for (int i = 0; i < GUIDE_COUNT; i++) {
+        shape.guides[i] = point_rotate(shape.guides[i], center, degrees);
+    }
     return shape;
 }
