@@ -274,7 +274,8 @@ static bool draw(const char *end, Image *image)
 static void check_crown_surface(void)
 {
     static const char *const looks[] = {"surface Round size 4", "surface Round size 2", "surface Flat", "surface Ridge",
-        "surface Bevel size 2", "surface Custom size 4", "surface Custom size 4 near_edge 20", "surface Round size 32"};
+        "surface Bevel size 2", "surface Custom size 4", "surface Custom size 4 near_edge 20", "surface Round size 5",
+        "surface Round size 32"};
     enum { COUNT = sizeof(looks) / sizeof(looks[0]) };
     Image images[COUNT] = {0};
     bool ran = true, different = true;
