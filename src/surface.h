@@ -20,11 +20,13 @@ typedef struct Hole {
     const struct Hole *next;
 } Hole;
 
-// A ball or an egg around several shapes. Share is how much of the light follows it instead of the surface, 0 to 1.
+// An ellipse around several shapes, which rises like their surface. Share is how much of the light follows it
+// instead of the shape itself, 0 to 1.
 typedef struct {
     Point middle;
     double width, height;
     double share;
+    double size; // Like that of the surface, but 1 reaches the middle.
 } Dome;
 
 // Size is how far from the edge a surface stops changing. Flat and ridge don't have it.
@@ -36,6 +38,9 @@ typedef struct {
     const Hole *holes; // NULL if there are none. Never freed.
     Dome dome;         // Doesn't change the height.
 } Surface;
+
+// The same at a distance from the edge, for any shape.
+double surface_rise(Surface surface, double depth);
 
 // How far the surface rises towards the viewer, in pixels. Outside the shape it is 0.
 // A point inside a hole must not be asked for.

@@ -4,18 +4,20 @@
 #include <math.h>
 
 // The direction in which the dome faces the viewer. Its length is 1.
-static Light dome_direction(Dome dome, Point point)
+static Light dome_direction(Surface surface, Point point)
 {
-    double x = 2 * (point.x - dome.middle.x) / dome.width, y = 2 * (point.y - dome.middle.y) / dome.height;
+    const Dome dome = surface.dome;
+    const double x = 2 * (point.x - dome.middle.x) / dome.width, y = 2 * (point.y - dome.middle.y) / dome.height;
+    const double far = hypot(x, y), gap = 0.0001;
     // Corners of the shapes can be outside of the dome. They face the same way as its edge.
-    const double far = fmax(1, hypot(x, y));
-    x /= far;
-    y /= far;
-    const double z = sqrt(fmax(0, 1 - x * x - y * y)) / fmin(dome.width, dome.height);
-    x /= dome.width;
-    y /= dome.height;
-    const double length = sqrt(x * x + y * y + z * z);
-    return (Light){x / length, y / length, z / length};
+    const double depth = fmax(1 - far, gap);
+    surface.size = dome.size;
+    const double rise = (surface_rise(surface, depth + gap) - surface_rise(surface, depth - gap)) / (2 * gap);
+    // In the exact middle, there is no direction to the edge.
+    const double slope = far > 0 ? rise * fmin(dome.width, dome.height) / far : 0;
+    const Light facing = {slope * x / dome.width, slope * y / dome.height, 1};
+    const double length = sqrt(facing.x * facing.x + facing.y * facing.y + 1);
+    return (Light){facing.x / length, facing.y / length, 1 / length};
 }
 
 int shade_step(Surface surface, const Shape *shape, Point point, Light light, int steps)
@@ -32,7 +34,7 @@ int shade_step(Surface surface, const Shape *shape, Point point, Light light, in
     Light facing = {-slope_x, -slope_y, 1};
     const double share = surface.dome.share;
     if (share > 0) {
-        const Light dome = dome_direction(surface.dome, point);
+        const Light dome = dome_direction(surface, point);
         const double own = (1 - share) / sqrt(slope_x * slope_x + slope_y * slope_y + 1);
         facing.x = own * facing.x + share * dome.x;
         facing.y = own * facing.y + share * dome.y;
