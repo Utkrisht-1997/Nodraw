@@ -33,6 +33,9 @@ static void show_names(const HelpPage *pages, int count, bool typed)
             if (pass == 0 ? !in_name : in_name || !help_has_words(&pages[i], words)) {
                 continue;
             }
+            if (goes_up && i == current) {
+                ImGui_SetScrollHereY(0.5f);
+            }
             // While the user types, the best page appears at once.
             if (ImGui_SelectableEx(pages[i].title, i == current, 0, (ImVec2){0, 0}) || (typed && !found)) {
                 goes_up = goes_up || current != i;

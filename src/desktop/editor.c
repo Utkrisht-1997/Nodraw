@@ -2,6 +2,7 @@
 #include "editor.h"
 
 #include "animation.h"
+#include "help_window.h"
 #include "picture.h"
 #include "run.h"
 #include "settings.h"
@@ -1078,6 +1079,9 @@ static bool change_node(Editor *editor, Graph *graph, Point mouse)
         chosen = ImGui_MenuItemEx("Delete", "Del", false, true) || pressed;
         if (chosen) {
             ImGui_CloseCurrentPopup();
+        }
+        if (ImGui_MenuItemEx("Help", "F1", false, editor->selected != NO_NODE)) {
+            help_window_open(node_info(graph->nodes[editor->selected].kind)->name);
         }
         ImGui_EndPopup();
     }
