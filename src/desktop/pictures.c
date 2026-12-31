@@ -2,6 +2,7 @@
 #include "pictures.h"
 
 #include "animation.h"
+#include "font.h"
 #include "open.h"
 #include "panel.h"
 #include "run.h"
@@ -137,6 +138,18 @@ static bool save_animation(const Graph *graph, Sheet sheet, const char *folder, 
     return saved;
 }
 
+// Saves a file with the name of the picture, but with another ending.
+static bool save_next_to(const char *picture_path, const char *ending, const char *text, int size)
+{
+    const char *end = SDL_strrchr(open_file_name(picture_path), '.');
+    const int length = (int)(end == NULL ? SDL_strlen(picture_path) : (size_t)(end - picture_path));
+    char *path = NULL;
+    SDL_asprintf(&path, "%.*s%s", length, picture_path, ending);
+    const bool saved = path != NULL && SDL_SaveFile(path, text, (size_t)size);
+    SDL_free(path);
+    return saved;
+}
+
 bool save_panel(const Graph *graph, const Image *image, Sheet sheet, const char *picture_path)
 {
     const Timing timing = animation_timing(graph);
@@ -146,13 +159,29 @@ bool save_panel(const Graph *graph, const Image *image, Sheet sheet, const char 
     const int width = image->width / sheet.columns, height = image->height / sheet.rows;
     const Panel panel = panel_find(image, sheet, timing.frames, width, height);
     const char *picture = open_file_name(picture_path);
-    const char *end = SDL_strrchr(picture, '.');
-    const int length = (int)(end == NULL ? (size_t)SDL_strlen(picture_path) : (size_t)(end - picture_path));
-    char *path = NULL, text[4096];
-    SDL_asprintf(&path, "%.*s.tres", length, picture_path);
+    char text[4096];
     const int size = panel_write(panel, sheet, timing.frames, width, height, picture, text, sizeof(text));
-    const bool saved = path != NULL && size < (int)sizeof(text) && SDL_SaveFile(path, text, (size_t)size);
-    SDL_free(path);
+    return size < (int)sizeof(text) && save_next_to(picture_path, ".tres", text, size);
+}
+
+char *save_font(const Graph *graph, int result, const char *path, int *size)
+{
+    Image image = {0};
+    Font font;
+    if (!font_draw(graph, result, &image, &font)) {
+        SDL_SetError("A font needs a Text node, for the look of its letters.");
+        return NULL;
+    }
+    char *saved = save_picture(path, &image), text[16384];
+    if (saved != NULL) {
+        const int length = font_write(&font, &image, open_file_name(saved), text, sizeof(text));
+        if (length >= (int)sizeof(text) || !save_next_to(saved, ".fnt", text, length)) {
+            SDL_free(saved);
+            saved = NULL;
+        }
+    }
+    image_free(&image);
+    *size = font.line;
     return saved;
 }
 

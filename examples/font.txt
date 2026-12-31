@@ -1,0 +1,6 @@
+# All letters for Godot, with a dark line around them. The text here is only for looking at it.
+sample  = Text size 2 spacing 3
+write sample "Hello, 123!"
+colors  = Gradient sample start 16773267 end 15894081 steps 4
+lines   = Outline colors
+o       = Output lines width 160 height 32 kind Font

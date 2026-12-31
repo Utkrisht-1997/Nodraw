@@ -400,8 +400,12 @@ static void save_finished_picture(App *app, const char *path)
 {
     Image image = {0};
     char *saved = NULL;
-    Sheet sheet;
-    if (sheet_draw(&app->graph, graph_output(&app->graph), DRAW_FINISHED, &image, &sheet)) {
+    Sheet sheet = {0}; // A font has none.
+    int font_size = 0;
+    const int output = graph_output(&app->graph);
+    if (app->graph.nodes[output].kind == NODE_OUTPUT && app->graph.nodes[output].settings[2] == KIND_FONT) {
+        saved = save_font(&app->graph, output, path, &font_size);
+    } else if (sheet_draw(&app->graph, output, DRAW_FINISHED, &image, &sheet)) {
         saved = save_picture(path, &image);
         if (saved != NULL && !save_panel(&app->graph, &image, sheet, saved)) {
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Only the picture was saved", SDL_GetError(), app->window);
@@ -416,9 +420,13 @@ static void save_finished_picture(App *app, const char *path)
     }
     const int frames = animation_timing(&app->graph).frames;
     SDL_snprintf(app->note, sizeof(app->note), "Saved %s", open_file_name(saved));
-    if (frames > 1) {
+    if (frames > 1 && sheet.columns > 0) {
         SDL_snprintf(app->note, sizeof(app->note), "Saved %s\n%d frames, %d in each row", open_file_name(saved), frames,
             sheet.columns);
+    }
+    if (font_size > 0) {
+        SDL_snprintf(app->note, sizeof(app->note), "Saved %s\nThe font size in Godot is %d", open_file_name(saved),
+            font_size);
     }
     SDL_free(app->picture_path);
     app->picture_path = saved;

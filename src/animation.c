@@ -10,7 +10,8 @@ Timing animation_timing(const Graph *graph)
         if (graph->nodes[i].kind == NODE_OUTPUT) {
             const double *settings = graph->nodes[i].settings;
             const bool states = settings[2] == KIND_PANEL;
-            const int frames = states && settings[3] > MAX_STATES ? MAX_STATES : (int)settings[3];
+            const int frames = states && settings[3] > MAX_STATES ? MAX_STATES
+                : settings[2] == KIND_FONT ? 1 : (int)settings[3];
             return (Timing){frames, settings[4], settings[5] == 0, states};
         }
     }
