@@ -118,8 +118,8 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
     }
     const double *settings = graph->nodes[index].settings;
     double value = settings[setting];
-    // The colors of Colorize come after its palette.
-    const int first = kind == NODE_COLORIZE ? 1 : 0;
+    // Where its colors begin.
+    const int first = kind == NODE_COLORIZE ? 1 : kind == NODE_NOISE ? 5 : 0;
     ImGui_PushIDInt(index * NODE_MAX_SETTINGS + setting);
     const bool moved = info->choices != NULL ? show_choice(info, &value)
         : info->color ? show_color(info, find_color(settings + first, setting - first), &value)

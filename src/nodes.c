@@ -499,7 +499,7 @@ static int facing(const View3D *view, const Shape *shape, int side)
 // Moves the left and the right of a squeezed shape apart, so that its side can be seen between them.
 static Shape add_side(const View3D *view, const Shape *old)
 {
-    Shape shape = {.thickness = old->thickness, .marked = old->marked};
+    Shape shape = {.thickness = old->thickness, .rough = old->rough, .marked = old->marked};
     for (int i = 0; i < GUIDE_COUNT; i++) {
         shape.guides[i] = squeeze(view, old->guides[i], 0, view->front);
     }
@@ -586,7 +586,7 @@ static Point taper_point(const Taper *taper, Point point)
 
 static Shape taper_shape(const Taper *taper, const Shape *old)
 {
-    Shape shape = {.thickness = old->thickness, .marked = old->marked};
+    Shape shape = {.thickness = old->thickness, .rough = old->rough, .marked = old->marked};
     for (int i = 0; i < GUIDE_COUNT; i++) {
         shape.guides[i] = taper_point(taper, old->guides[i]);
     }
@@ -700,6 +700,12 @@ static bool run_edges(const double *settings, const Value *const *inputs, Value 
     return true;
 }
 
+static Color to_color(double value)
+{
+    const int number = (int)value;
+    return (Color){(uint8_t)(number >> 16), (uint8_t)(number >> 8), (uint8_t)number, 255};
+}
+
 static bool run_noise(const double *settings, const Value *const *inputs, Value *output)
 {
     Object *object = &output->object;
@@ -709,16 +715,15 @@ static bool run_noise(const double *settings, const Value *const *inputs, Value 
     const Noise noise = {settings[1] / 100, settings[2], settings[3], (uint32_t)settings[4]};
     for (int i = 0; i < object->count; i++) {
         shape_start_grain(&object->layers[i].shape);
-        Noise *place = settings[0] == 0 ? &object->layers[i].patches : &object->layers[i].surface.bumps;
-        *place = noise;
+        Part *layer = &object->layers[i];
+        // In the order of the choices.
+        Noise *const places[] = {&layer->patches, &layer->surface.bumps, &layer->spots, &layer->shape.rough};
+        *places[(int)settings[0]] = noise;
+        if (settings[0] == 2) {
+            color_shades(to_color(settings[5]), layer->spot_colors);
+        }
     }
     return true;
-}
-
-static Color to_color(double value)
-{
-    const int number = (int)value;
-    return (Color){(uint8_t)(number >> 16), (uint8_t)(number >> 8), (uint8_t)number, 255};
 }
 
 // The settings are the color itself, then its darkest, dark and brightest shade, and its shine. A plain color only

@@ -2,7 +2,6 @@
 #ifndef NODRAW_SURFACE_H
 #define NODRAW_SURFACE_H
 
-#include "noise.h"
 #include "shape.h"
 
 typedef enum {

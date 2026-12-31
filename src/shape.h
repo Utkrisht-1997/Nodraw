@@ -2,6 +2,7 @@
 #ifndef NODRAW_SHAPE_H
 #define NODRAW_SHAPE_H
 
+#include "noise.h"
 #include "point.h"
 
 #include <stdbool.h>
@@ -26,6 +27,7 @@ typedef struct {
     bool joined[SHAPE_MAX_POINTS];
     // If it isn't 0, only this much is left along the outline, and the rest is empty.
     double thickness;
+    Noise rough; // Takes this away from the edges, but not from joined sides.
     Point guides[GUIDE_COUNT];
     bool marked;
 } Shape;

@@ -238,7 +238,13 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
                 pixel->shadow_y = (light.y < 0) - (light.y > 0);
                 pixel->facing = shade_facing(part->surface, &part->shape, middle);
                 pixel->height = below + height_at(part, middle);
-                memcpy(pixel->own, part->own, sizeof(pixel->own));
+                const bool spot = part->spots.amount > 0
+                    && noise_at(&part->spots, shape_grain(&part->shape, middle)) < part->spots.amount;
+                memcpy(pixel->own, spot ? part->spot_colors : part->own, sizeof(pixel->own));
+                if (spot) {
+                    pixel->custom = true;
+                    pixel->shine = 0;
+                }
             }
         }
     }
