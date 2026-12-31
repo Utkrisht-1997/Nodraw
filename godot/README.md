@@ -58,6 +58,17 @@ Choose **Panel** as the kind of the Output. **Save picture...** then also saves 
 If it looks blurred, set **Texture > Filter** of the node to **Nearest**. For the whole project, there is
 **Rendering > Textures > Default Texture Filter** in the project settings.
 
+## Write with your own font
+
+Choose **Font** as the kind of the Output. The drawing needs a **Text** node, and the picture shows how that one looks.
+**Save picture...** then saves all letters in this look, and a file that ends with `.fnt`. Godot knows it as a font.
+
+1. Copy both files into your project.
+2. Select a **Label**, and drag the `.fnt` file to **Theme Overrides > Fonts > Font**.
+3. Set **Theme Overrides > Font Sizes > Font Size** to the number that Nodraw shows after saving, such as 22. Two or
+   three times that is fine too. With any other size, some pixels would be wider than others.
+4. If it looks blurred, set **Texture > Filter** to **Nearest**.
+
 ## Paint with a tileset
 
 If your drawing ends with a **Tileset** node, **Save for game light...** also saves a file that ends with

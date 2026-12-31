@@ -13,8 +13,9 @@
 #define NODE_MAX_POINTS 24
 #define NODE_MAX_KEYS 48
 #define NODE_TEXT_SIZE 64
-// The Kind of Output for a panel or a button.
+// The Kind of Output for a panel or a button, and for all letters in the look of a Text.
 #define KIND_PANEL 4
+#define KIND_FONT 5
 #define NO_NODE (-1)
 #define NODE_NAME_SIZE 32
 
