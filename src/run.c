@@ -258,7 +258,7 @@ static bool run_result(const Graph *graph, int index, Look look, Image *image, S
         values[index].image = (Image){0};
     }
     // Not the pictures for game light, where a color means something else.
-    if (ran && (look.drawing == DRAW_FINISHED || look.drawing == DRAW_COLORS)) {
+    if (ran && (look.drawing == DRAW_FINISHED || look.drawing == DRAW_COLORS || look.drawing >= DRAW_SHADES)) {
         colors_limit(graph, image);
     }
     for (int i = 0; i < graph->count; i++) {

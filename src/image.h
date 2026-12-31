@@ -5,7 +5,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define IMAGE_MAX_SIZE 4096
+// Graphics cards of computers can show that. An animation needs it, with all of its shades below each other.
+#define IMAGE_MAX_SIZE 16384
 
 typedef struct {
     uint8_t r, g, b, a;

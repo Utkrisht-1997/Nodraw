@@ -105,6 +105,27 @@ int sheet_shades(const Graph *graph)
     return PALETTE_SHADES;
 }
 
+bool sheet_draw_shades(const Graph *graph, int result, Image *image)
+{
+    const int shades = sheet_shades(graph);
+    bool made = true;
+    *image = (Image){0};
+    for (int i = 0; made && i < shades; i++) {
+        Image one;
+        Sheet sheet;
+        made = sheet_draw(graph, result, (Drawing)(DRAW_SHADES + i), &one, &sheet)
+            && (i > 0 || image_create(image, one.width, one.height * shades));
+        if (made) {
+            put_frame(image, &one, 0, i * one.height, 1);
+        }
+        image_free(&one);
+    }
+    if (!made) {
+        image_free(image);
+    }
+    return made;
+}
+
 int sheet_write(const Graph *graph, Sheet sheet, const char *name, char *text, size_t size)
 {
     const Timing timing = animation_timing(graph);
