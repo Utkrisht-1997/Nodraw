@@ -506,8 +506,9 @@ bool graph_read(Graph *graph, const char *text, uint32_t seed, ReadError *error)
 
 bool graph_read_all(Graph *graph, Graph *originals, const char *text, uint32_t seed, ReadError *error)
 {
-    *graph = (Graph){0};
-    *originals = (Graph){0};
+    // (Graph){0} would first be made on the stack, which is too small for that on Windows.
+    memset(graph, 0, sizeof(*graph));
+    memset(originals, 0, sizeof(*originals));
     Graph *const picture = graph;
     int originals_line = 0;
     *error = (ReadError){0};
