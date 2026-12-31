@@ -210,6 +210,9 @@ bool shades_show(Graph *graph, int index)
         graph_add(&shelf, NODE_COLORIZE);
         shelf.nodes[0].settings[0] = CUSTOM;
     }
+    // The same colors to choose from.
+    shelf.color_count = graph->color_count;
+    SDL_memcpy(shelf.colors, graph->colors, sizeof(shelf.colors));
     Node *node = index != NO_NODE && graph->nodes[index].kind == NODE_COLORIZE ? &graph->nodes[index] : NULL;
     ImGui_PushStyleColor(ImGuiCol_Text, ImGui_GetColorU32(ImGuiCol_TextDisabled));
     ImGui_TextWrapped(node != NULL ? "Click on one to use it for the selected node."
