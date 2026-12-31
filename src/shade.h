@@ -12,7 +12,7 @@ typedef struct {
 // The direction in which the surface faces at this point. Its length can be anything but 0.
 Light shade_facing(Surface surface, const Shape *shape, Point point);
 
-// Returns a brightness step, from 0 (darkest) to steps - 1 (brightest).
-int shade_step(Surface surface, const Shape *shape, Point point, Light light, int steps);
+// For a surface that faces this way, returns a brightness step from 0 (darkest) to steps - 1 (brightest).
+int shade_step(Light facing, Light light, int steps);
 
 #endif
