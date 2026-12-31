@@ -3,6 +3,7 @@
 
 #include "open.h"
 #include "run.h"
+#include "tileset.h"
 
 #define MAX_LAYERS 64
 #define LIGHT_PICTURES 4
@@ -102,6 +103,24 @@ int save_layers(SDL_Window *window, const Graph *graph, int result, const char *
     return made ? saved : fail();
 }
 
+// Saves what Godot needs to paint with a tileset. A file that is already there stays, because collisions may have been
+// added to it in Godot. It still fits, since the order of the tiles never changes.
+static bool save_tileset(const Node *output, const char *folder, const char *name)
+{
+    const int width = (int)output->settings[0], height = (int)output->settings[1];
+    const size_t size = (size_t)tileset_write(name, width, height, NULL, 0) + 1;
+    char *path = NULL, *text = SDL_malloc(size);
+    SDL_asprintf(&path, "%s/%s_tileset.tres", folder, name);
+    bool saved = path != NULL && text != NULL;
+    if (saved && !SDL_GetPathInfo(path, NULL)) {
+        tileset_write(name, width, height, text, size);
+        saved = SDL_SaveFile(path, text, size - 1);
+    }
+    SDL_free(path);
+    SDL_free(text);
+    return saved;
+}
+
 int save_light(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name)
 {
     static const char *const names[LIGHT_PICTURES] = {"color", "normal", "height", "specular"};
@@ -118,6 +137,12 @@ int save_light(SDL_Window *window, const Graph *graph, int result, const char *f
             SDL_asprintf(&paths[i], "%s/%s_%s.png", folder, name, names[i]);
         }
     }
-    const int saved = save_all(window, images, paths, LIGHT_PICTURES);
+    int saved = save_all(window, images, paths, LIGHT_PICTURES);
+    const Node *output = &graph->nodes[result];
+    const int source = output->kind == NODE_OUTPUT ? output->inputs[0] : NO_NODE;
+    if (made && saved == LIGHT_PICTURES && source != NO_NODE && graph->nodes[source].kind == NODE_TILESET
+        && !save_tileset(output, folder, name)) {
+        return -1;
+    }
     return made ? saved : fail();
 }

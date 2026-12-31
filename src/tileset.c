@@ -4,6 +4,8 @@
 #include "nodes.h"
 
 #include <math.h>
+#include <stdarg.h>
+#include <stdio.h>
 
 enum { TOP, RIGHT, BOTTOM, LEFT, SIDES };
 
@@ -157,4 +159,46 @@ bool tileset_draw(const Object *fill, const Object *const borders[4], int corner
         image_free(&pieces.borders[side]);
     }
     return made;
+}
+
+// Adds to the text after length, as far as there is room. Returns the new length, even without room.
+static int add(char *text, size_t size, int length, const char *format, ...)
+{
+    va_list values;
+    va_start(values, format);
+    const bool room = (size_t)length < size;
+    length += vsnprintf(room ? text + length : NULL, room ? size - (size_t)length : 0, format, values);
+    va_end(values);
+    return length;
+}
+
+int tileset_write(const char *name, int width, int height, char *text, size_t size)
+{
+    static const char *const neighbors[NEIGHBOR_COUNT] = {"top_side", "top_right_corner", "right_side",
+        "bottom_right_corner", "bottom_side", "bottom_left_corner", "left_side", "top_left_corner"};
+    int masks[TILESET_COLUMNS * TILESET_ROWS];
+    const int count = tileset_masks(masks);
+    int length = add(text, size, 0, "[gd_resource type=\"TileSet\" format=3]\n\n");
+    static const char *const pictures[] = {"color", "normal", "specular"};
+    for (int i = 0; i < 3; i++) {
+        length = add(text, size, length, "[ext_resource type=\"Texture2D\" path=\"%s_%s.png\" id=\"%s\"]\n", name,
+            pictures[i], pictures[i]);
+    }
+    length = add(text, size, length, "\n[sub_resource type=\"CanvasTexture\" id=\"light\"]\n"
+        "diffuse_texture = ExtResource(\"color\")\nnormal_texture = ExtResource(\"normal\")\n"
+        "specular_texture = ExtResource(\"specular\")\n\n[sub_resource type=\"TileSetAtlasSource\" id=\"tiles\"]\n"
+        "texture = SubResource(\"light\")\ntexture_region_size = Vector2i(%d, %d)\n", width, height);
+    for (int i = 0; i < count; i++) {
+        const int x = i % TILESET_COLUMNS, y = i / TILESET_COLUMNS;
+        length = add(text, size, length, "%d:%d/0 = 0\n%d:%d/0/terrain_set = 0\n%d:%d/0/terrain = 0\n",
+            x, y, x, y, x, y);
+        for (int j = 0; j < NEIGHBOR_COUNT; j++) {
+            if (has(masks[i], j)) {
+                length = add(text, size, length, "%d:%d/0/terrains_peering_bit/%s = 0\n", x, y, neighbors[j]);
+            }
+        }
+    }
+    return add(text, size, length, "\n[resource]\ntile_size = Vector2i(%d, %d)\nterrain_set_0/mode = 0\n"
+        "terrain_set_0/terrain_0/name = \"%s\"\nterrain_set_0/terrain_0/color = Color(0.4, 0.8, 0.3, 1)\n"
+        "sources/0 = SubResource(\"tiles\")\n", width, height, name);
 }

@@ -4,6 +4,8 @@
 
 #include "part.h"
 
+#include <stddef.h>
+
 #define TILESET_COLUMNS 8
 #define TILESET_ROWS 6
 
@@ -28,5 +30,9 @@ int tileset_masks(int masks[TILESET_COLUMNS * TILESET_ROWS]);
 // Corner is a radius, and canvas is one tile. Returns false if memory runs out. Free the image with image_free.
 bool tileset_draw(const Object *fill, const Object *const borders[4], int corner, Canvas canvas, Drawing drawing,
     Image *image);
+
+// Writes a TileSet for Godot 4 that knows which tile belongs where. It uses the pictures for game light with this name,
+// in the same folder. Returns the length, which is size or more if there was not enough room.
+int tileset_write(const char *name, int width, int height, char *text, size_t size);
 
 #endif

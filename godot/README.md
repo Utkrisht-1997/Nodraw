@@ -34,5 +34,17 @@ names start with that of your file, so rename them.
 The specular map lets steel, gold and glass glint. Without this shader, Godot only uses it if **Specular > Shininess**
 is less than 1, such as 0.99.
 
+## Paint with a tileset
+
+If your drawing ends with a **Tileset** node, **Save for game light...** also saves a file that ends with
+`_tileset.tres`.
+
+1. Add a **TileMapLayer**. Drag that file to its **Tile Set**, and set **Texture > Filter** to **Nearest**.
+2. Open **TileMap** at the bottom, and there the tab **Terrains**. Choose the terrain with the name of your drawing.
+3. Paint. Godot chooses the tile with the right borders on its own.
+
+You can add collisions to the tileset in Godot. Saving again from Nodraw only replaces the pictures, so they stay.
+If you change the size of the tiles, delete the `.tres` file first.
+
 The shader and the example have no conditions ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)), so you can
 use them in any game. The rest of Nodraw is under the GPL.
