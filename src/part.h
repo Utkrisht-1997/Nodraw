@@ -155,6 +155,7 @@ typedef enum {
     DRAW_NORMALS, // Which way the surface faces: red is right, green is up and blue is towards the viewer.
     DRAW_HEIGHTS, // How far it sticks out. White is as high as the image is wide.
     DRAW_GLINTS,  // The color of a glint. The less transparent it is, the smaller is the glint.
+    DRAW_SHADES,  // As if the light had the same brightness everywhere: DRAW_SHADES + 1 is one step brighter.
     DRAWING_COUNT,
 } Drawing;
 

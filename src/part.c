@@ -515,9 +515,12 @@ void shaded_draw(const ShadedImage *shaded, const Palette *palette, Drawing draw
     for (int i = 0; i < shaded->width * shaded->height; i++) {
         const ShadedPixel *pixel = &shaded->pixels[i];
         // Shade 2 is the color itself.
-        const bool fine = shaded->fine && drawing == DRAW_FINISHED;
+        const bool fine = shaded->fine && (drawing == DRAW_FINISHED || drawing >= DRAW_SHADES);
+        const int steps = shaded->fine ? FINE_SHADES : PALETTE_SHADES;
         const int step = drawing == DRAW_COLORS ? 2 + pixel->patch
             : drawing == DRAW_GLINTS            ? PALETTE_SHADES - 1
+            : drawing >= DRAW_SHADES
+            ? limit_step((int)drawing - DRAW_SHADES + pixel->patch * palette_step(shaded), steps)
                                                 : pixel->step;
         const Color *shades = pixel->own[0].a > 0 ? pixel->own : palette->colors[pixel->material];
         // For the drawings without colors, a fine step can be too large.

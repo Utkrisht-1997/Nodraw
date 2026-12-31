@@ -22,8 +22,38 @@ static void read(const char *text)
     check(graph_read(&graph, text, 0, &error), "the graph can be read");
 }
 
+// Whether every pixel of the finished picture is one of its shades, and the darkest are at the top.
+static void check_shades(const char *kind, int shades)
+{
+    char text[400];
+    snprintf(text, sizeof(text), "b = Ellipse width 24 height 24\nm = Material b material Gold\n"
+        "n = Noise m amount 0.4\nl = Outline n\no = Output l width 32 height 32 shades %s\n", kind);
+    read(text);
+    Image image = {0}, all = {0};
+    Sheet sheet;
+    bool made = sheet_draw(&graph, graph_output(&graph), DRAW_FINISHED, &image, &sheet)
+        && sheet_draw_shades(&graph, graph_output(&graph), &all);
+    made = made && image.width == 32 && all.width == 32 && all.height == 32 * shades;
+    check(made, "all shades are below each other");
+    int wrong = 0, darker = 0;
+    for (int i = 0; made && i < 32 * 32; i++) {
+        bool found = false;
+        for (int j = 0; j < shades; j++) {
+            found = found || memcmp(&all.pixels[j * 32 * 32 + i], &image.pixels[i], sizeof(Color)) == 0;
+        }
+        wrong += !found;
+        darker += all.pixels[i].r < all.pixels[(shades - 1) * 32 * 32 + i].r;
+    }
+    check(wrong == 0, "each pixel of the picture is one of them");
+    check(darker > 300, "they go from dark to bright");
+    image_free(&image);
+    image_free(&all);
+}
+
 int main(void)
 {
+    check_shades("Four_levels", 4);
+    check_shades("Eight_levels", 8);
     // A square that moves two pixels to the right in every frame.
     read("r = Rectangle width 4 height 4\nm = Move r right -4\nkeys m right 1 -4 even 4 2\n"
          "o = Output m width 16 height 16 frames 4 speed 10\n");
