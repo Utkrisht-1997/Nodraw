@@ -60,7 +60,33 @@ static Color find_middle(const double *settings)
     return (Color){(Uint8)(r / 2), (Uint8)(g / 2), (Uint8)(b / 2), 255};
 }
 
-static bool show_color(const SettingInfo *info, Color color, double *value)
+// Shows the colors of the palette. Returns true if the user clicks on one.
+static bool show_palette_colors(const Graph *graph, double *value)
+{
+    bool changed = false;
+    const float size = 1.2f * ImGui_GetFrameHeight();
+    for (int i = 0; i < graph->color_count; i++) {
+        const int color = graph->colors[i];
+        const ImVec4 shown = {(float)(color >> 16) / 255, (float)(color >> 8 & 255) / 255,
+            (float)(color & 255) / 255, 1};
+        if (i % 8 > 0) {
+            ImGui_SameLineEx(0, 2);
+        }
+        ImGui_PushIDInt(i);
+        if (ImGui_ColorButtonEx("##color", shown, ImGuiColorEditFlags_NoTooltip, (ImVec2){size, size})) {
+            *value = color;
+            changed = true;
+        }
+        ImGui_PopID();
+        if (*value == color) {
+            const ImVec2 from = ImGui_GetItemRectMin(), to = ImGui_GetItemRectMax();
+            ImDrawList_AddRectEx(ImGui_GetWindowDrawList(), from, to, IM_COL32_WHITE, 2, 2, 0);
+        }
+    }
+    return changed;
+}
+
+static bool show_color(const Graph *graph, const SettingInfo *info, Color color, double *value)
 {
     // A button that looks like a number, with the color at its left end.
     const ImVec2 corner = ImGui_GetCursorScreenPos();
@@ -89,11 +115,18 @@ static bool show_color(const SettingInfo *info, Color color, double *value)
     }
     float parts[] = {color.r / 255.0f, color.g / 255.0f, color.b / 255.0f};
     const ImGuiColorEditFlags look = ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_DisplayHex;
-    bool changed = ImGui_ColorPicker3("##picker", parts, look);
-    if (changed) {
+    // Stays for the next color.
+    static bool only_palette = true;
+    bool changed = show_palette_colors(graph, value);
+    if (graph->color_count > 0) {
+        ImGui_Checkbox("Only colors of the palette", &only_palette);
+    }
+    const bool any = graph->color_count == 0 || !only_palette;
+    if (any && ImGui_ColorPicker3("##picker", parts, look)) {
+        changed = true;
         *value = SDL_lroundf(parts[0] * 255) * 65536 + SDL_lroundf(parts[1] * 255) * 256 + SDL_lroundf(parts[2] * 255);
     }
-    if (ImGui_Button("Pick from the window")) {
+    if (any && ImGui_Button("Pick from the window")) {
         eyedropper_start(id);
         ImGui_CloseCurrentPopup();
     }
@@ -167,7 +200,7 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
     }
     const NumberInfo number = find_number(info, usual_ends[kind][setting]);
     const bool moved = info->choices != NULL ? show_choice(info, &value)
-        : info->color ? show_color(info, color, &value)
+        : info->color ? show_color(graph, info, color, &value)
                       : show_number("##number", &number, &value);
     if (kind == NODE_ROTATE && setting > 0 && ImGui_IsItemActive()) {
         ImGui_SetTooltip("Turns the pale object, which is at 0 degrees, around the cross");
