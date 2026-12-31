@@ -204,6 +204,7 @@ When you select it, the picture gets larger and has tools at its left. The color
 | Tool | Key | What it does |
 |---|---|---|
 | Pencil | B | Paints |
+| Straight line | Shift + click | Goes from the last pixel to this one. You see the line before you click. The eraser can do it too |
 | Eraser | E | Takes pixels away. Press E again to go back to the pencil |
 | Fill | G | Gives a whole area the color |
 | Pick color | I | Takes the color from the picture. A right click always does that |
