@@ -126,11 +126,18 @@ typedef struct {
     float value, second; // For a point, these are right and down. For an eye, 1 means closed.
 } Key;
 
+// What a setting can be in a variation. See variation.h.
+typedef struct {
+    bool on;
+    float from, to; // For a color, all that are between these two.
+} Range;
+
 // Each input holds the index of the node connected to it, or NO_NODE.
 typedef struct {
     NodeKind kind;
     int inputs[NODE_MAX_INPUTS];
     double settings[NODE_MAX_SETTINGS];
+    Range ranges[NODE_MAX_SETTINGS];
     CurvePoint points[NODE_MAX_POINTS]; // Only used by Curve, which always has at least two.
     int point_count;
     char text[NODE_TEXT_SIZE]; // Only used by Text.

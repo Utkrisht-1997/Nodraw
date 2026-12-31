@@ -2,6 +2,7 @@
 #include "png.h"
 #include "read.h"
 #include "run.h"
+#include "variation.h"
 #include "token.h"
 
 #include <stdio.h>
@@ -55,6 +56,9 @@ static bool make_picture(const char *input, const char *text, uint32_t seed, con
     if (!graph_read(&graph, text, seed, &error)) {
         fprintf(stderr, "%s, line %d: %s\n", input, error.line, error.message);
         return false;
+    }
+    if (seed != 0) {
+        variation_apply(&graph, seed);
     }
     const int result = graph_output(&graph);
     if (result == NO_NODE) {

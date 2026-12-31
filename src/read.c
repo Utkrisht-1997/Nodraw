@@ -3,6 +3,7 @@
 
 #include "animation.h"
 #include "seed.h"
+#include "variation.h"
 #include "token.h"
 
 #include <stdarg.h>
@@ -113,6 +114,9 @@ static bool read_setting(Graph *graph, int index, const Token *name, const Token
     }
     if (from > to) {
         return fail(error, word->line, "%s must start with the smaller number: %g to %g", limits->name, to, from);
+    }
+    if (from < to && variation_is_possible(graph->nodes[index].kind, setting)) {
+        graph->nodes[index].ranges[setting] = (Range){true, (float)from, (float)to};
     }
     return graph_set(graph, index, setting, seed_pick(seed, name->start, name->length, setting, from, to));
 }
@@ -451,6 +455,30 @@ static bool read_text(Graph *graph, int group, Reader *reader, ReadError *error)
     return is_line_end(&token) || fail(error, line, "Nothing can come after the text");
 }
 
+// Reads the rest of a line such as "vary blade height 14 26".
+static bool read_range(Graph *graph, int group, Reader *reader, ReadError *error)
+{
+    const int line = reader->line;
+    Token word;
+    const int index = read_path(graph, group, reader, &word);
+    const int setting = index != NO_NODE && word.kind == TOKEN_WORD
+        ? find_setting(node_info(graph->nodes[index].kind), &word) : -1;
+    if (setting < 0 || !variation_is_possible(graph->nodes[index].kind, setting)) {
+        return fail(error, line, "\"vary\" needs a node above this line, and one of its settings");
+    }
+    const Token from = token_read(reader), to = token_read(reader), end = token_read(reader);
+    const SettingInfo *info = &node_info(graph->nodes[index].kind)->settings[setting];
+    // Nodraw makes some colors itself if they are -1, but there is nothing between that and another color.
+    const double least = info->color ? 0 : info->min;
+    if (from.kind != TOKEN_NUMBER || to.kind != TOKEN_NUMBER || !is_line_end(&end) || from.number < least
+        || to.number < least || from.number > info->max || to.number > info->max
+        || (!info->color && from.number > to.number)) {
+        return fail(error, line, "\"vary\" needs two numbers from %g to %g, the smaller one first", least, info->max);
+    }
+    graph->nodes[index].ranges[setting] = (Range){true, (float)from.number, (float)to.number};
+    return true;
+}
+
 // Reads the rest of a line such as "keys arm degrees 1 0 4 90 even" or "keys tail point 2 1 -8 4 6 -8 6".
 static bool read_keys(Graph *graph, int group, Reader *reader, ReadError *error)
 {
@@ -634,13 +662,13 @@ bool graph_read_all(Graph *graph, Graph *originals, const char *text, uint32_t s
     Graph *const picture = graph;
     int originals_line = 0;
     *error = (ReadError){0};
-    enum { COMMAND_COUNT = 11 };
+    enum { COMMAND_COUNT = 12 };
     static const struct {
         const char *word;
         bool (*read)(Graph *graph, int group, Reader *reader, ReadError *error);
     } commands[COMMAND_COUNT] = {{"show", read_show}, {"hide", read_hide}, {"place", read_place},
         {"attach", read_attach}, {"connect", read_connect}, {"open", read_open}, {"result", read_result},
-        {"own", read_own}, {"points", read_points}, {"write", read_text},
+        {"own", read_own}, {"points", read_points}, {"write", read_text}, {"vary", read_range},
         {"keys", read_keys}};
     // The innermost group that hasn't ended yet.
     int group = NO_NODE, first_line[GRAPH_MAX_NODES];
