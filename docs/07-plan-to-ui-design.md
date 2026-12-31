@@ -6,6 +6,9 @@ The owner wants to make **a whole game with nothing but Nodraw**: its items, cha
 backgrounds and even its interface. It should look good in moving light, such as that of Sea of Stars, but
 **Nodraw must not be limited to one viewing angle**.
 
+**Only pixel art.** Vector art, digital painting and everything else wait until the owner has made at least two games
+with pixel art. Nothing is built or prepared for them before that.
+
 ## How we work from here
 
 - The pull requests stay as small as before, with the same kind of description.

@@ -73,8 +73,8 @@ program, without outside help.
 2. Animation and sprite sheets
 3. Mac and Linux
 4. Characters
-5. Vector art
-6. Digital painting
+5. Vector art, but only after the owner has made at least two games with pixel art
+6. Digital painting, also only then
 7. Android
 
 ### Not planned

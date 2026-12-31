@@ -72,5 +72,13 @@ int main(void)
     check(count_different("b = Noise a amount 50 width 6 height 3\nz = Rotate b degrees 90\n",
               "b = Noise a amount 50 width 6 height 3\nc = Rotate b degrees 45\nz = Rotate c degrees 45\n",
               DRAW_COLORS, 0) == 0, "the patches turn with the object");
+
+    const char *bumps = "z = Noise a changes Bumps amount 80\n";
+    check(count_different(plain, bumps, DRAW_FINISHED, 0) > 50 && count_different(plain, bumps, DRAW_NORMALS, 0) > 300,
+        "bumps catch the light");
+    check(count_different(plain, bumps, DRAW_COLORS, 0) == 0, "bumps have no color of their own");
+    check(count_different(bumps, "b = Noise a changes Bumps amount 80\n"
+              "z = Material b material Keep_material surface Flat\n", DRAW_FINISHED, 0) == 0,
+        "another surface keeps the bumps");
     return failures;
 }

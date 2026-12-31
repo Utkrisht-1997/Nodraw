@@ -662,7 +662,7 @@ static bool run_material(const double *settings, const Value *const *inputs, Val
         }
         if (surface >= 0) {
             Surface *own = &object->layers[i].surface;
-            *own = (Surface){(SurfaceKind)surface, settings[2]};
+            *own = (Surface){(SurfaceKind)surface, settings[2], .bumps = own->bumps};
             for (int j = 0; surface == SURFACE_OWN && j < SURFACE_POINTS; j++) {
                 own->heights[j] = settings[3 + j] / 100;
             }
@@ -706,10 +706,11 @@ static bool run_noise(const double *settings, const Value *const *inputs, Value 
     if (!object_create(object, inputs[0]->object.layers, inputs[0]->object.count)) {
         return false;
     }
-    const Noise noise = {settings[0] / 100, settings[1], settings[2], (uint32_t)settings[3]};
+    const Noise noise = {settings[1] / 100, settings[2], settings[3], (uint32_t)settings[4]};
     for (int i = 0; i < object->count; i++) {
         shape_start_grain(&object->layers[i].shape);
-        object->layers[i].patches = noise;
+        Noise *place = settings[0] == 0 ? &object->layers[i].patches : &object->layers[i].surface.bumps;
+        *place = noise;
     }
     return true;
 }
