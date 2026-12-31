@@ -163,10 +163,31 @@ bool shaded_create(ShadedImage *shaded, int width, int height)
     return true;
 }
 
+bool shaded_create_like(ShadedImage *shaded, const ShadedImage *other)
+{
+    const bool made = shaded_create(shaded, other->width, other->height);
+    shaded->across = other->across;
+    shaded->down = other->down;
+    return made;
+}
+
 void shaded_free(ShadedImage *shaded)
 {
     free(shaded->pixels);
     *shaded = (ShadedImage){0};
+}
+
+// Returns -1 outside, unless the picture is repeated there.
+static int wrap(int place, int size, bool repeated)
+{
+    return repeated ? (place % size + size) % size : place >= 0 && place < size ? place : -1;
+}
+
+// Returns the number of the pixel, or -1 if it is outside.
+static int find_pixel(const ShadedImage *shaded, int x, int y)
+{
+    const int column = wrap(x, shaded->width, shaded->across), row = wrap(y, shaded->height, shaded->down);
+    return column < 0 || row < 0 ? -1 : row * shaded->width + column;
 }
 
 static double height_at(const Part *part, Point point)
@@ -187,18 +208,22 @@ static double find_gap(const ShadedPixel *behind, int crown, double raised)
     return behind->crown == crown && crown > 0 ? 1 : 1 + raised;
 }
 
-// The pixels that a shape can reach, up to but without right and bottom.
+// The pixels that a shape can reach, up to but without right and bottom. If the picture is repeated, they can be
+// outside of it.
 typedef struct {
     int left, right, top, bottom;
 } Range;
 
 static Range find_range(const ShadedImage *shaded, const Shape *shape)
 {
-    Range range = {shaded->width, 0, shaded->height, 0};
+    // A limit, because a large shape could go around a small tile many times.
+    const int more_x = shaded->across ? 8 * shaded->width : 0, more_y = shaded->down ? 8 * shaded->height : 0;
+    const int right = shaded->width + more_x, bottom = shaded->height + more_y;
+    Range range = {right, -more_x, bottom, -more_y};
     for (int i = 0; i < shape->count; i++) {
         // Limited before it becomes an int, because a shape can be very far away.
-        const double x = fmax(0, fmin(shaded->width, shape->points[i].x));
-        const double y = fmax(0, fmin(shaded->height, shape->points[i].y));
+        const double x = fmax(-more_x, fmin(right, shape->points[i].x));
+        const double y = fmax(-more_y, fmin(bottom, shape->points[i].y));
         range.left = (int)fmin(range.left, floor(x));
         range.right = (int)fmax(range.right, ceil(x));
         range.top = (int)fmin(range.top, floor(y));
@@ -213,9 +238,9 @@ static double find_below(const ShadedImage *shaded, const Part *part, Range rang
     double below = part->raised;
     const int width = range.right - range.left, height = range.bottom - range.top;
     for (int j = 0; width > 0 && j < width * height; j++) {
-        const int i = (range.top + j / width) * shaded->width + range.left + j % width;
+        const int x = range.left + j % width, y = range.top + j / width, i = find_pixel(shaded, x, y);
         const double needed = shaded->pixels[i].height + find_gap(&shaded->pixels[i], part->crown, part->raised);
-        const Point middle = {i % shaded->width + 0.5, i / shaded->width + 0.5};
+        const Point middle = {x + 0.5, y + 0.5};
         // The part itself is at least 1 high, so most places can't change anything.
         if (shaded->pixels[i].filled && needed - 1 > below && shape_contains(&part->shape, middle)) {
             const double own = height_at(part, middle);
@@ -253,7 +278,7 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
             if (shape_contains(&part->shape, middle)) {
                 const Light facing = shade_facing(part->surface, &part->shape, middle);
                 const int step = shade_step(facing, light, PALETTE_SHADES);
-                ShadedPixel *pixel = &shaded->pixels[y * shaded->width + x];
+                ShadedPixel *pixel = &shaded->pixels[find_pixel(shaded, x, y)];
                 const int patch = find_patch(part, middle);
                 *pixel = (ShadedPixel){true, part->material, limit_step(step + patch), patch,
                     .shadow = part->shadow, .crown = part->crown, .raised = part->raised,
@@ -278,11 +303,11 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
 static void throw_shadow(ShadedImage *shaded, const ShadedPixel *from, int x, int y)
 {
     for (int i = 1; i <= from->shadow; i++) {
-        const int right = x + i * from->shadow_x, down = y + i * from->shadow_y;
-        if (right < 0 || down < 0 || right >= shaded->width || down >= shaded->height) {
+        const int place = find_pixel(shaded, x + i * from->shadow_x, y + i * from->shadow_y);
+        if (place < 0) {
             return;
         }
-        ShadedPixel *pixel = &shaded->pixels[down * shaded->width + right];
+        ShadedPixel *pixel = &shaded->pixels[place];
         // Two shadows on the same place are not darker than one.
         if (pixel->filled && !pixel->shadowed) {
             pixel->shadowed = true;
@@ -316,12 +341,13 @@ void shaded_cover(ShadedImage *shaded, const ShadedImage *front)
 
 static bool is_filled(const ShadedImage *shaded, int x, int y)
 {
-    return x >= 0 && y >= 0 && x < shaded->width && y < shaded->height && shaded->pixels[y * shaded->width + x].filled;
+    const int place = find_pixel(shaded, x, y);
+    return place >= 0 && shaded->pixels[place].filled;
 }
 
 static bool is_art(const ShadedImage *shaded, int x, int y)
 {
-    return is_filled(shaded, x, y) && !shaded->pixels[y * shaded->width + x].line;
+    return is_filled(shaded, x, y) && !shaded->pixels[find_pixel(shaded, x, y)].line;
 }
 
 static int count_sides(const ShadedImage *shaded, int x, int y)
@@ -339,7 +365,7 @@ static int count_corners(const ShadedImage *shaded, int x, int y)
 // The caller must free the copy with shaded_free.
 static bool copy_shaded(ShadedImage *copy, const ShadedImage *shaded)
 {
-    if (!shaded_create(copy, shaded->width, shaded->height)) {
+    if (!shaded_create_like(copy, shaded)) {
         return false;
     }
     memcpy(copy->pixels, shaded->pixels, (size_t)shaded->width * shaded->height * sizeof(ShadedPixel));

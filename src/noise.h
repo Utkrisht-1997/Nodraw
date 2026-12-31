@@ -11,6 +11,7 @@ typedef struct {
     double amount; // From 0 to 1.
     double width, height;
     uint32_t seed;
+    int columns, rows; // After so many patches, it starts again. 0 means never.
 } Noise;
 
 // From 0 to 1, and similar for points that are near. Always the same for the same seed and point.

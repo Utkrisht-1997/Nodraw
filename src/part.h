@@ -100,17 +100,21 @@ typedef struct {
 // The size of a picture in pixels.
 typedef struct {
     int width, height;
+    bool across, down; // What leaves on one side comes in at the other, so that the picture can be repeated.
 } Canvas;
 
 // A picture that is shaded but has no colours yet. Pixels are stored in rows.
 typedef struct {
     int width, height;
+    bool across, down; // The same as in Canvas.
     ShadedPixel *pixels;
 } ShadedImage;
 
 // Starts empty. Returns false if the size is not allowed or memory runs out.
 // The caller must free it with shaded_free.
 bool shaded_create(ShadedImage *shaded, int width, int height);
+// The same, with the size of another one, and repeated like that.
+bool shaded_create_like(ShadedImage *shaded, const ShadedImage *other);
 void shaded_free(ShadedImage *shaded);
 
 // Covers what was there before.
