@@ -207,12 +207,14 @@ static void check_steady(void)
                 counts[i % 2] += images[i % 2].pixels[i / 2].a > 0;
             }
             guard = guard == 0 ? counts[0] : guard;
-            steady = steady && guard > 0 && counts[0] == guard && counts[1] == 21;
+            // At other angles, lining up with the pixels would make them shake while they turn.
+            const int most = turn % 3 == 0 ? 0 : 3;
+            steady = steady && guard > 0 && abs(counts[0] - guard) <= most && abs(counts[1] - 21) <= most;
             image_free(&images[0]);
             image_free(&images[1]);
         }
     }
-    check(steady, "attached parts keep their size at every angle");
+    check(steady, "attached parts keep their size at 45 and 90 degrees, and almost at other angles");
 }
 
 // Every part alone must look the same, wherever its object is in the list.
@@ -422,7 +424,7 @@ static void check_rotate(void)
     image_free(&middle);
 }
 
-// The nodes behind Rotate move its point as well. Lining up with the pixels can move it by less than a pixel.
+// The nodes behind Rotate move its point as well.
 static void check_points(void)
 {
     static const struct {
@@ -450,9 +452,35 @@ static void check_points(void)
         Point points[4] = {{0, 0}};
         right = graph_read(&graph, text, 0, &error) && right
             && graph_find_points(&graph, 1, graph.count - 1, points, 4) == cases[i].count
-            && fabs(points[0].x - cases[i].first.x) < 1 && fabs(points[0].y - cases[i].first.y) < 1;
+            && fabs(points[0].x - cases[i].first.x) < 0.01 && fabs(points[0].y - cases[i].first.y) < 0.01;
     }
     check(right, "the point of Rotate stays with its object");
+}
+
+// Turning by one degree may only move the picture a little, or it shakes.
+static void check_smooth(void)
+{
+    double last_x = 0, last_y = 0;
+    bool smooth = true;
+    for (int degrees = 0; smooth && degrees <= 360; degrees++) {
+        char end[80];
+        snprintf(end, sizeof(end), "t = Rotate a degrees %d point_right -4\no = Output t", degrees);
+        Image image = {0};
+        smooth = draw(end, &image);
+        double x = 0, y = 0;
+        int count = 0;
+        for (int i = 0; smooth && i < 32 * 32; i++) {
+            const int filled = image.pixels[i].a > 0;
+            count += filled;
+            x += filled * (i % 32);
+            y += filled * (i / 32);
+        }
+        smooth = smooth && count > 0 && (degrees == 0 || hypot(x / count - last_x, y / count - last_y) < 0.4);
+        last_x = x / count;
+        last_y = y / count;
+        image_free(&image);
+    }
+    check(smooth, "Rotate doesn't shake");
 }
 
 static void check_center(void)
@@ -781,6 +809,7 @@ int main(void)
     check_edges();
     check_rotate();
     check_points();
+    check_smooth();
     check_crown_surface();
     check_one_layer("Shade", "light From_right", "light From_bottom");
     check_one_layer("Colorize", "palette Fire", "palette Classic");

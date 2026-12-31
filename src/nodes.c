@@ -348,16 +348,44 @@ static bool run_center(const double *settings, const Value *const *inputs, Value
     return true;
 }
 
+static void rotate_layers(Object *object, const double *settings, double degrees)
+{
+    for (int i = 0; i < object->count; i++) {
+        object->layers[i].shape = shape_rotate(object->layers[i].shape, (Point){settings[1], settings[2]}, degrees);
+        object->layers[i].turned += degrees;
+    }
+}
+
+static bool place_groups(Object *object, Point center);
+
+// Moves the layers by a share of what lines the source up with the pixels, if it is turned by this angle.
+static bool line_up(Object *object, const Object *source, const double *settings, double degrees, double share)
+{
+    Object turned, placed = {0};
+    bool made = object_create(&turned, source->layers, source->count);
+    rotate_layers(&turned, settings, degrees);
+    made = made && object_create(&placed, turned.layers, turned.count) && place_groups(&placed, (Point){0, 0});
+    for (int i = 0; made && i < object->count; i++) {
+        const Point from = turned.layers[i].shape.points[0], to = placed.layers[i].shape.points[0];
+        object->layers[i].shape = shape_move(object->layers[i].shape, (to.x - from.x) * share, (to.y - from.y) * share);
+    }
+    object_free(&turned);
+    object_free(&placed);
+    return made;
+}
+
 static bool run_rotate(const double *settings, const Value *const *inputs, Value *output)
 {
-    Object *object = &output->object;
-    if (!object_create(object, inputs[0]->object.layers, inputs[0]->object.count)) {
+    const Object *source = &inputs[0]->object;
+    if (!object_create(&output->object, source->layers, source->count)) {
         return false;
     }
-    for (int i = 0; i < object->count; i++) {
-        object->layers[i].shape = shape_rotate(object->layers[i].shape, (Point){settings[1], settings[2]}, settings[0]);
-    }
-    return true;
+    rotate_layers(&output->object, settings, settings[0]);
+    // Turned shapes only line up with the pixels at 0, 45, 90 and so on. In between, they get there evenly, because
+    // doing it at every angle would make them shake.
+    const double before = floor(settings[0] / 45) * 45, share = (settings[0] - before) / 45;
+    return share == 0 || (line_up(&output->object, source, settings, before, 1 - share)
+        && line_up(&output->object, source, settings, before + 45, share));
 }
 
 static double narrow_side(const Part *layer)
@@ -402,6 +430,7 @@ static bool run_mirror(const double *settings, const Value *const *inputs, Value
             shape->points[j] = (Point){shape->points[j].x * x_sign, shape->points[j].y * -x_sign};
         }
         shape->mark = (Point){shape->mark.x * x_sign, shape->mark.y * -x_sign};
+        object->layers[i].turned *= -1;
     }
     return true;
 }
@@ -712,22 +741,19 @@ bool object_shade(const Object *object, int canvas, ShadedImage *shaded)
 
 int object_marks(const Object *object, int canvas, Point *marks, int count, int max)
 {
-    // Only after this, everything is where it is drawn.
-    Object placed;
-    const bool made = object_create(&placed, object->layers, object->count)
-        && place_groups(&placed, (Point){canvas / 2.0, canvas / 2.0});
-    for (int i = 0; made && i < placed.count; i++) {
-        const Shape *shape = &placed.layers[i].shape;
-        bool wanted = shape->marked && shape->count > 0 && !placed.layers[i].hidden && count < max;
-        // Every layer of an object has the same mark, but lining up with the pixels can move them apart a little.
+    for (int i = 0; i < object->count; i++) {
+        const Shape *shape = &object->layers[i].shape;
+        // Without lining up with the pixels, or it would jump at 0 and 90 degrees.
+        const Point mark = point_move(shape->mark, canvas / 2.0, canvas / 2.0);
+        bool wanted = shape->marked && shape->count > 0 && !object->layers[i].hidden && count < max;
+        // Every layer of an object has the same mark.
         for (int j = 0; j < count; j++) {
-            wanted = wanted && hypot(shape->mark.x - marks[j].x, shape->mark.y - marks[j].y) > 1.5;
+            wanted = wanted && hypot(mark.x - marks[j].x, mark.y - marks[j].y) > 0.5;
         }
         if (wanted) {
-            marks[count++] = shape->mark;
+            marks[count++] = mark;
         }
     }
-    object_free(&placed);
     return count;
 }
 
