@@ -511,6 +511,33 @@ static bool run_material(const double *settings, const Value *const *inputs, Val
     return true;
 }
 
+// The settings are top, right, bottom and left. An edge that is flat already stays flat.
+static bool run_edges(const double *settings, const Value *const *inputs, Value *output)
+{
+    Object *object = &output->object;
+    if (!object_create(object, inputs[0]->object.layers, inputs[0]->object.count)) {
+        return false;
+    }
+    for (int i = 0; i < object->count; i++) {
+        Shape *shape = &object->layers[i].shape;
+        double area = 0; // Less than 0 if the corners go around the other way, as after Mirror.
+        for (int j = 0; j < shape->count; j++) {
+            const Point a = shape->points[j], b = shape->points[(j + 1) % shape->count];
+            area += a.x * b.y - b.x * a.y;
+        }
+        for (int j = 0; j < shape->count; j++) {
+            const Point a = shape->points[j], b = shape->points[(j + 1) % shape->count];
+            // Points away from the shape. An edge at 45 degrees counts for both of its directions.
+            const double right = copysign(1, area) * (b.y - a.y), down = copysign(1, area) * (a.x - b.x);
+            const double enough = 0.7 * hypot(right, down);
+            shape->joined[j] = shape->joined[j] || (settings[0] != 0 && -down > enough)
+                || (settings[1] != 0 && right > enough) || (settings[2] != 0 && down > enough)
+                || (settings[3] != 0 && -right > enough);
+        }
+    }
+    return true;
+}
+
 static Color to_color(double value)
 {
     const int number = (int)value;
@@ -777,6 +804,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_MIRROR] = run_mirror,
     [NODE_TAPER] = run_taper,
     [NODE_MATERIAL] = run_material,
+    [NODE_EDGES] = run_edges,
     [NODE_SHADE] = run_shade,
     [NODE_COLORIZE] = run_colorize,
     [NODE_OUTLINE] = run_outline,

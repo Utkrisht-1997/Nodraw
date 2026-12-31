@@ -379,6 +379,34 @@ static void check_hollow(void)
     image_free(&ring);
 }
 
+// Whether two pixels of a picture have the same color.
+static bool same_pixel(const Image *image, int x, int y, int other_x, int other_y)
+{
+    return memcmp(&image->pixels[y * 32 + x], &image->pixels[other_y * 32 + other_x], sizeof(Color)) == 0;
+}
+
+// The shape goes from 6 to 25 in both directions. A bent edge has another color than the middle of the shape.
+static void check_edges(void)
+{
+    static const int ends[4][2] = {{16, 6}, {25, 16}, {16, 25}, {6, 16}};
+    static const char *const flat[] = {"top Top_flat bottom Bottom_bends", "right Right_flat bottom Bottom_bends", "",
+        "left Left_flat bottom Bottom_bends"};
+    bool right = true;
+    for (int i = 0; i < 8; i++) {
+        char end[256];
+        // Mirrored, its corners go around the other way.
+        snprintf(end, sizeof(end), "b = Rectangle width 20 height 20\nm = Material b surface Bevel size 4\n%s\n"
+            "e = Edges %s %s\no = Output e", i < 4 ? "" : "n = Mirror m", i < 4 ? "m" : "n", flat[i % 4]);
+        Image image = {0};
+        right = draw(end, &image) && right;
+        for (int j = 0; right && j < 4; j++) {
+            right = same_pixel(&image, ends[j][0], ends[j][1], 16, 16) == (j == i % 4);
+        }
+        image_free(&image);
+    }
+    check(right, "Edges keeps only the chosen edge flat, also after Mirror");
+}
+
 static void check_center(void)
 {
     // Two balls that are far from the middle, and the same two after each choice.
@@ -702,6 +730,7 @@ int main(void)
     check_center();
     check_shift();
     check_hollow();
+    check_edges();
     check_crown_surface();
     check_one_layer("Shade", "light From_right", "light From_bottom");
     check_one_layer("Colorize", "palette Fire", "palette Classic");

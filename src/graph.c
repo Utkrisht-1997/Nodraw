@@ -9,6 +9,10 @@ static const char *const ends[] = {"Top", "Bottom", "Left", "Right", NULL};
 static const char *const lights[] = {"From top left", "From top", "From top right", "From right", "From bottom right",
     "From bottom", "From bottom left", "From left", "From the front", NULL};
 static const char *const ways[] = {"Both ways", "Left and right", "Up and down", NULL};
+static const char *const top_edges[] = {"Top bends", "Top flat", NULL};
+static const char *const right_edges[] = {"Right bends", "Right flat", NULL};
+static const char *const bottom_edges[] = {"Bottom bends", "Bottom flat", NULL};
+static const char *const left_edges[] = {"Left bends", "Left flat", NULL};
 static const char *const directions[] = {"Left and right", "Up and down", NULL};
 
 // After the first choice, these have the same order as Material and SurfaceKind.
@@ -43,6 +47,9 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
         {{"Material", 2, 0, 8, materials}, {"Surface", 0, 0, 5, surfaces}, {"Size", 4, 1, 32},
             {"Edge", 0, 0, 100, NULL, false, true}, {"Near edge", 75, 0, 100, NULL, false, true},
             {"Near middle", 94, 0, 100, NULL, false, true}, {"Middle", 100, 0, 100, NULL, false, true}}},
+    [NODE_EDGES] = {"Edges", VALUE_OBJECT, 1, {VALUE_OBJECT},
+        {{"Top", 0, 0, 1, top_edges}, {"Right", 0, 0, 1, right_edges}, {"Bottom", 1, 0, 1, bottom_edges},
+            {"Left", 0, 0, 1, left_edges}}},
     [NODE_COLORIZE] = {"Colorize", VALUE_OBJECT, 1, {VALUE_OBJECT},
         {{"Palette", 1, 0, 3, palettes}, {"Color", 0x9646BE, 0, 0xFFFFFF, NULL, true},
             {"Darkest", -1, -1, 0xFFFFFF, NULL, true}, {"Dark", -1, -1, 0xFFFFFF, NULL, true},
