@@ -3,6 +3,7 @@
 
 #include "animation.h"
 #include "font.h"
+#include "godot.h"
 #include "open.h"
 #include "panel.h"
 #include "run.h"
@@ -126,13 +127,25 @@ static bool save_tileset(const Node *output, const char *folder, const char *nam
     return saved;
 }
 
-// Saves a scene for Godot that plays the animation. The user has already agreed to replace the pictures, and the scene
-// must fit to them, so it is replaced too.
-static bool save_animation(const Graph *graph, Sheet sheet, const char *folder, const char *name)
+// Saves the shader for Godot. One that is already there stays, because somebody may have changed it.
+static bool save_shader(const char *folder)
+{
+    char *path = NULL;
+    SDL_asprintf(&path, "%s/" SHEET_SHADER, folder);
+    const bool saved = path != NULL
+        && (SDL_GetPathInfo(path, NULL) || SDL_SaveFile(path, GODOT_SHADER, SDL_strlen(GODOT_SHADER)));
+    SDL_free(path);
+    return saved;
+}
+
+// Saves a scene for Godot with the picture or the animation. The user has already agreed to replace the pictures, and
+// the scene must fit to them, so it is replaced too.
+static bool save_scene(const Graph *graph, Sheet sheet, const char *folder, const char *name)
 {
     const size_t size = (size_t)sheet_write(graph, sheet, name, NULL, 0) + 1;
     char *path = NULL, *text = SDL_malloc(size);
-    SDL_asprintf(&path, "%s/%s_animation.tscn", folder, name);
+    SDL_asprintf(&path, "%s/%s_%s.tscn", folder, name,
+        animation_timing(graph).frames > 1 ? "animation" : "scene");
     const bool saved = path != NULL && text != NULL && sheet_write(graph, sheet, name, text, size) > 0
         && SDL_SaveFile(path, text, size - 1);
     SDL_free(path);
@@ -211,8 +224,9 @@ int save_light(SDL_Window *window, const Graph *graph, int result, const char *f
         && !save_tileset(output, folder, name)) {
         return -1;
     }
-    const bool moves = !animation_timing(graph).states && sheet.columns * sheet.rows > 1;
-    if (made && moves && saved == LIGHT_PICTURES && !save_animation(graph, sheet, folder, name)) {
+    const bool tiles = source != NO_NODE && graph->nodes[source].kind == NODE_TILESET;
+    if (made && !tiles && !animation_timing(graph).states && saved == LIGHT_PICTURES
+        && !(save_shader(folder) && save_scene(graph, sheet, folder, name))) {
         return -1;
     }
     return made ? saved : fail();

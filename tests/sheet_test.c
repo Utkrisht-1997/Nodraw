@@ -60,5 +60,8 @@ int main(void)
     check(sheet_draw(&graph, graph_output(&graph), DRAW_FINISHED, &image, &sheet) && image.width == 32
             && sheet.columns == 1 && sheet.rows == 1, "a single picture stays as it is");
     image_free(&image);
+    check(sheet_write(&graph, sheet, "box", text, sizeof(text)) < (int)sizeof(text)
+            && strstr(text, "box_height.png") != NULL && strstr(text, "Animation") == NULL, "it has a scene too");
+    check(sheet_write(&graph, sheet, "box", NULL, 0) == (int)strlen(text), "the length is known before");
     return failures == 0 ? 0 : 1;
 }

@@ -4,6 +4,7 @@
 #include "animation.h"
 #include "run.h"
 
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -53,9 +54,19 @@ bool sheet_draw(const Graph *graph, int result, Drawing drawing, Image *image, S
     return made;
 }
 
-int sheet_write(const Graph *graph, Sheet sheet, const char *name, char *text, size_t size)
+// Adds text at this place, and returns the place after it. Also counts what doesn't fit.
+static int add(char *text, size_t size, int length, const char *format, ...)
 {
-    const Timing timing = animation_timing(graph);
+    const bool room = (size_t)length < size;
+    va_list values;
+    va_start(values, format);
+    length += vsnprintf(room ? text + length : NULL, room ? size - (size_t)length : 0, format, values);
+    va_end(values);
+    return length;
+}
+
+static int add_animation(Timing timing, char *text, size_t size, int length)
+{
     char times[64 * 8] = "", frames[64 * 4] = "", weights[64 * 3] = "";
     for (int i = 0, a = 0, b = 0, c = 0; i < timing.frames; i++) {
         const char *comma = i > 0 ? ", " : "";
@@ -63,15 +74,7 @@ int sheet_write(const Graph *graph, Sheet sheet, const char *name, char *text, s
         b += snprintf(frames + b, sizeof(frames) - (size_t)b, "%s%d", comma, i);
         c += snprintf(weights + c, sizeof(weights) - (size_t)c, "%s1", comma);
     }
-    return snprintf(text, size,
-        "[gd_scene format=3]\n\n"
-        "[ext_resource type=\"Texture2D\" path=\"%s_color.png\" id=\"color\"]\n"
-        "[ext_resource type=\"Texture2D\" path=\"%s_normal.png\" id=\"normal\"]\n"
-        "[ext_resource type=\"Texture2D\" path=\"%s_specular.png\" id=\"specular\"]\n\n"
-        "[sub_resource type=\"CanvasTexture\" id=\"light\"]\n"
-        "diffuse_texture = ExtResource(\"color\")\n"
-        "normal_texture = ExtResource(\"normal\")\n"
-        "specular_texture = ExtResource(\"specular\")\n\n"
+    return add(text, size, length,
         "[sub_resource type=\"Animation\" id=\"animation\"]\n"
         "resource_name = \"play\"\nlength = %.3f\nloop_mode = %d\n"
         "tracks/0/type = \"value\"\ntracks/0/imported = false\ntracks/0/enabled = true\n"
@@ -79,11 +82,37 @@ int sheet_write(const Graph *graph, Sheet sheet, const char *name, char *text, s
         "tracks/0/keys = {\n\"times\": PackedFloat32Array(%s),\n\"transitions\": PackedFloat32Array(%s),\n"
         "\"update\": 1,\n\"values\": [%s]\n}\n\n"
         "[sub_resource type=\"AnimationLibrary\" id=\"library\"]\n"
-        "_data = {\n&\"play\": SubResource(\"animation\")\n}\n\n"
-        "[node name=\"Animation\" type=\"Sprite2D\"]\ntexture_filter = 1\ntexture = SubResource(\"light\")\n"
-        "hframes = %d\nvframes = %d\n\n"
-        "[node name=\"AnimationPlayer\" type=\"AnimationPlayer\" parent=\".\"]\n"
-        "libraries = {\n&\"\": SubResource(\"library\")\n}\nautoplay = \"play\"\n",
-        name, name, name, timing.frames / timing.speed, timing.repeats ? 1 : 0, times, weights, frames,
-        sheet.columns, sheet.rows);
+        "_data = {\n&\"play\": SubResource(\"animation\")\n}\n\n",
+        timing.frames / timing.speed, timing.repeats ? 1 : 0, times, weights, frames);
+}
+
+int sheet_write(const Graph *graph, Sheet sheet, const char *name, char *text, size_t size)
+{
+    const Timing timing = animation_timing(graph);
+    const bool moves = timing.frames > 1;
+    int length = add(text, size, 0,
+        "[gd_scene format=3]\n\n"
+        "[ext_resource type=\"Texture2D\" path=\"%s_color.png\" id=\"color\"]\n"
+        "[ext_resource type=\"Texture2D\" path=\"%s_normal.png\" id=\"normal\"]\n"
+        "[ext_resource type=\"Texture2D\" path=\"%s_specular.png\" id=\"specular\"]\n"
+        "[ext_resource type=\"Texture2D\" path=\"%s_height.png\" id=\"height\"]\n"
+        "[ext_resource type=\"Shader\" path=\"" SHEET_SHADER "\" id=\"shader\"]\n\n"
+        "[sub_resource type=\"CanvasTexture\" id=\"light\"]\n"
+        "diffuse_texture = ExtResource(\"color\")\n"
+        "normal_texture = ExtResource(\"normal\")\n"
+        "specular_texture = ExtResource(\"specular\")\n\n", name, name, name, name);
+    length = add(text, size, length,
+        "[sub_resource type=\"ShaderMaterial\" id=\"material\"]\n"
+        "shader = ExtResource(\"shader\")\n"
+        "shader_parameter/height_map = ExtResource(\"height\")\n"
+        "shader_parameter/frames = Vector2i(%d, %d)\n"
+        "shader_parameter/shadows = true\nshader_parameter/shades = 4\n\n", sheet.columns, sheet.rows);
+    length = moves ? add_animation(timing, text, size, length) : length;
+    length = add(text, size, length,
+        "[node name=\"%s\" type=\"Sprite2D\"]\ntexture_filter = 1\nmaterial = SubResource(\"material\")\n"
+        "texture = SubResource(\"light\")\nhframes = %d\nvframes = %d\n",
+        moves ? "Animation" : "Picture", sheet.columns, sheet.rows);
+    return !moves ? length : add(text, size, length,
+        "\n[node name=\"AnimationPlayer\" type=\"AnimationPlayer\" parent=\".\"]\n"
+        "libraries = {\n&\"\": SubResource(\"library\")\n}\nautoplay = \"play\"\n");
 }
