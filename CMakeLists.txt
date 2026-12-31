@@ -16,7 +16,8 @@ add_library(options INTERFACE)
 add_library(engine STATIC
   src/draw.c src/graph.c src/image.c src/nodes.c src/part.c src/png.c
   src/point.c src/read.c src/run.c src/seed.c src/shade.c src/shape.c src/surface.c src/token.c
-  src/write.c)
+  src/write.c
+  src/history.c)
 target_include_directories(engine PUBLIC src)
 target_link_libraries(engine PUBLIC options)
 
@@ -195,6 +196,10 @@ add_executable(write_test tests/write_test.c)
 target_link_libraries(write_test PRIVATE engine)
 target_compile_definitions(write_test PRIVATE EXAMPLES_DIR="${CMAKE_SOURCE_DIR}/examples")
 add_test(NAME write COMMAND write_test)
+
+add_executable(history_test tests/history_test.c)
+target_link_libraries(history_test PRIVATE engine)
+add_test(NAME history COMMAND history_test)
 
 add_executable(seed_test tests/seed_test.c)
 target_link_libraries(seed_test PRIVATE engine)

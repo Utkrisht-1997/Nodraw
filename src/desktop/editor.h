@@ -60,6 +60,10 @@ void editor_arrange(Editor *editor, Graph *graph, const Graph *saved);
 // Tells every node where its box is, so that this can be saved. Returns the originals, which belong to the editor.
 const Graph *editor_store_places(const Editor *editor, Graph *graph);
 
+// Goes back to an earlier graph and its originals, which have places. Shows what is inside of this group, or
+// everything if it is NO_NODE. If that was shown already, the view stays.
+void editor_restore(Editor *editor, const Graph *graph, const Graph *saved, int inside);
+
 // Shows every node as a box, in the left part of the window. The mouse can drag
 // and connect them, move the view and zoom. A right
 // click adds or deletes a node. A frame selects several. Returns true if the graph changed.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "editor.h"
 #include "eyedropper.h"
+#include "history.h"
 #include "interface.h"
 #include "open.h"
 #include "read.h"
@@ -63,6 +64,8 @@ typedef struct {
     // After saving, Nodraw opens the next file, or closes if that is NULL.
     bool leaving;
     char *next;
+    History history;
+    int direction; // -1 to undo in the next frame, 1 to redo, or 0.
 } App;
 
 static void free_layers(App *app)
@@ -156,6 +159,33 @@ static bool is_changed(App *app)
     return !same;
 }
 
+// Adds a step to the history if something has changed.
+static void remember(App *app)
+{
+    const Graph *originals = editor_store_places(&app->editor, &app->graph);
+    history_add(&app->history, &app->graph, originals, app->editor.inside);
+}
+
+static void undo_or_redo(App *app)
+{
+    const int direction = app->direction;
+    app->direction = 0;
+    const ImGuiPopupFlags any = ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel;
+    // A text field has its own undo. An open menu or a drag may still need a node that would be gone.
+    if (direction == 0 || ImGui_GetIO()->WantTextInput || ImGui_IsPopupOpen(NULL, any) || ImGui_IsAnyMouseDown()) {
+        return;
+    }
+    // Too big for the stack on Windows.
+    static Graph originals;
+    int inside;
+    // The last change may be so new that it isn't in there yet.
+    remember(app);
+    if (history_go(&app->history, direction, &app->graph, &originals, &inside)) {
+        editor_restore(&app->editor, &app->graph, &originals, inside);
+        update_picture(app);
+    }
+}
+
 // A * behind the name means that something isn't saved.
 static void show_title(App *app)
 {
@@ -207,6 +237,8 @@ static void open_file(App *app, const char *path)
     app->start_originals = originals;
     editor_arrange(&app->editor, &app->graph, &app->start_originals);
     set_file(app, open_file_name(path), ours ? path : NULL);
+    history_clear(&app->history);
+    remember(app);
 }
 
 static void ask_to_save(App *app)
@@ -256,6 +288,23 @@ static void ask_and_leave(App *app, const char *next)
     }
 }
 
+// For a key that is pressed together with Ctrl.
+static void handle_shortcut(App *app, const SDL_KeyboardEvent *key)
+{
+    if (key->key == SDLK_Z) {
+        app->direction = (key->mod & SDL_KMOD_SHIFT) != 0 ? 1 : -1;
+    } else if (key->key == SDLK_Y) {
+        app->direction = 1;
+    } else if (key->key == SDLK_S && !key->repeat) {
+        app->leaving = false;
+        if (app->path != NULL) {
+            save_file(app, app->path);
+        } else {
+            ask_to_save(app);
+        }
+    }
+}
+
 static void handle_event(App *app, const SDL_Event *event)
 {
     interface_event(event);
@@ -263,14 +312,8 @@ static void handle_event(App *app, const SDL_Event *event)
         ask_and_leave(app, NULL);
     } else if (event->type == SDL_EVENT_DROP_FILE) {
         ask_and_leave(app, event->drop.data);
-    } else if (event->type == SDL_EVENT_KEY_DOWN && event->key.key == SDLK_S && !event->key.repeat
-        && (event->key.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) != 0) {
-        app->leaving = false;
-        if (app->path != NULL) {
-            save_file(app, app->path);
-        } else {
-            ask_to_save(app);
-        }
+    } else if (event->type == SDL_EVENT_KEY_DOWN && (event->key.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) != 0) {
+        handle_shortcut(app, &event->key);
     } else if (event->type == SDL_EVENT_USER && event->user.data1 != NULL) {
         if (event->user.code != 1) {
             ask_and_leave(app, event->user.data1);
@@ -321,7 +364,7 @@ static void show_layers(const App *app)
 {
     const float scale = ImGui_GetIO()->DisplayFramebufferScale.x, text = ImGui_GetTextLineHeightWithSpacing();
     // Leaves room for the buttons, and scrolls if there are many layers.
-    const float height = ImGui_GetContentRegionAvail().y - 4 * ImGui_GetFrameHeightWithSpacing();
+    const float height = ImGui_GetContentRegionAvail().y - 5 * ImGui_GetFrameHeightWithSpacing();
     ImGui_BeginChild("Layers", (ImVec2){0, height}, 0, 0);
     const float width = ImGui_GetContentRegionAvail().x, gap = ImGui_GetFontSize() / 2;
     const float size = (float)app->picture->w / scale;
@@ -377,6 +420,17 @@ static void show_panel(App *app, float width)
         app->leaving = false;
         ask_to_save(app);
     }
+    static const char *const names[] = {"Undo", "Redo"};
+    for (int i = 0; i < 2; i++) {
+        ImGui_BeginDisabled(!history_can_go(&app->history, 2 * i - 1));
+        if (ImGui_Button(names[i])) {
+            app->direction = 2 * i - 1;
+        }
+        ImGui_EndDisabled();
+        if (i == 0) {
+            ImGui_SameLine();
+        }
+    }
     if (ImGui_Button("Reset everything")) {
         reset(app);
     }
@@ -389,6 +443,7 @@ static void show_panel(App *app, float width)
 static void draw(App *app)
 {
     interface_begin();
+    undo_or_redo(app);
     const float width = ImGui_GetIO()->DisplaySize.x;
     const float panel = SDL_min(ImGui_GetFontSize() * 16, width / 2);
     if (show_nodes(&app->editor, &app->graph, width - panel) && !update_picture(app)) {
@@ -396,6 +451,10 @@ static void draw(App *app)
     }
     show_panel(app, panel);
     eyedropper_show();
+    // A whole drag is one step. Without the mouse, a change is remembered when it gets quiet.
+    if (ImGui_IsMouseReleased(ImGuiMouseButton_Left) || ImGui_IsMouseReleased(ImGuiMouseButton_Right)) {
+        remember(app);
+    }
 
     SDL_SetRenderDrawColor(app->renderer, 26, 26, 32, 255);
     SDL_RenderClear(app->renderer);
@@ -432,6 +491,7 @@ int main(int argc, char **argv)
     }
     if (opened) {
         set_file(&app, "New picture", NULL);
+        remember(&app);
     }
     if (!opened) {
         show_error();
@@ -451,6 +511,9 @@ int main(int argc, char **argv)
         if (frames == 1) {
             // Not in every frame, because it has to write the whole text.
             show_title(&app);
+            if (!ImGui_IsAnyMouseDown()) {
+                remember(&app);
+            }
         }
         // With nothing left to draw, sleep until something happens.
         SDL_Event event;
@@ -465,6 +528,7 @@ int main(int argc, char **argv)
     if (opened) {
         interface_stop();
     }
+    history_clear(&app.history);
     free(app.saved_text);
     SDL_free(app.path);
     SDL_free(app.next);

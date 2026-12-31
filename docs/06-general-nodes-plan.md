@@ -101,6 +101,7 @@ bright and dark sides change, and so does the shadow.
 - The outline has no surface. It faces the viewer and is not shiny.
 - The light of an engine is usually smooth. It only keeps the four shades of pixel art if
   the game uses a shader for that.
+- The shadows of session 42g are left out of these pictures, because the engine makes its own.
 - The height adds up through the layers: a layer in front starts higher than the one behind
   it. How thick a layer is becomes a setting, with a start value that looks right.
 - Engines read a normal map by themselves, but not a height map. So Nodraw comes with a
@@ -198,9 +199,19 @@ Several boxes become one. It can be used again and again, and each use can be di
 | 41 | The sword from general nodes | Open the Blade box and see how it is made. The old sword parts and Assemble are gone |
 | 42 | Save and open | Close Nodraw and continue the next day |
 | 42b | **Feedback by the owner** | Make a few things, and say what should change: node settings, a Center node, and everything else |
+| 42c | Undo and redo | Take back a mistake |
+| 42d | An empty picture | Start without the sword. **Same surface** and **Same material** get clearer names |
+| 42e | Plain colour | A choice in Colorize: one colour everywhere, without light |
+| 42f | One light for several shapes | Shade the leaves of a tree as one crown, or anything between that and single shapes |
+| 42g | Shadows inside the picture | The leaves throw a shadow on the trunk, and it moves with Light |
+| 42h | Center, and shifting an attached object | Put an object in the middle. Move an attached one sideways without a Move node |
+| 42i | Hollow shapes, and which edges bend | A ring or a frame. A trunk that isn't dark where it stands on the ground |
+| 42j | Axis | Choose the position Rotate turns around. Mirror across any line, and turn around it with **Rotate 3D** |
 | 43 | Save pictures | Save the finished picture, **or every layer as its own picture** |
-| 44 | Light in a game | **Move a lamp around your sword in Godot**, tilt it, and see light and shadow follow |
+| 44 | Light in a game | **Move a lamp around your sword in Godot 4**, tilt it, and see light and shadow follow |
 | 45 | **Trial by the owner** | Make something that is not a sword, without help |
+
+Sessions 42c to 42j come from the owner's feedback in 42b.
 
 Most of them need two to four pull requests of the usual size. Session 44 needs about six:
 one for each of the four pictures, the shader, and the example scene.
@@ -214,12 +225,20 @@ if it is missed:
 
 - Looking at the result of a node in the middle of a chain
 - Ranges and the "new sword" button
-- Undo
 - Palettes of your own: change single colours of a palette, for each material
 - A custom surface that starts from the surface you had, and keeps a curve you already changed
 - The word "Height" at the curve of a custom surface
 - The shape playground: dragging the corners of a Polygon with the mouse
 - Animation, where each layer moves on its own
+
+From the owner's feedback, also after the trial, in this order:
+
+1. **Noise:** random patches from a seed, for colours or rough edges. For tiles, it continues without a seam
+2. **Curve:** a Bezier curve as a line or a filled shape. Its points are dragged in the picture, together with
+   the shape playground
+3. **Tilemap:** makes a tileset for Godot 4 from a tile and its borders, with all corners. Every side can have its own
+   border. If there is only one, it is used for all sides
+4. **The design of the interface**, after all features and before the test with new users
 
 ## How we stay safe
 
