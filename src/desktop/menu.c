@@ -2,6 +2,8 @@
 #include "menu.h"
 
 #include "examples.h"
+#include "open.h"
+#include "recent.h"
 #include "windows.h"
 
 #include <dcimgui.h>
@@ -74,6 +76,27 @@ static void show_examples(const char **file)
     ImGui_EndMenu();
 }
 
+static void show_recent(const char **file)
+{
+    if (!ImGui_BeginMenuEx("Open recent", recent_get(0) != NULL)) {
+        return;
+    }
+    for (int i = 0; recent_get(i) != NULL; i++) {
+        // Files in different folders can have the same name.
+        ImGui_PushIDInt(i);
+        if (ImGui_MenuItem(open_file_name(recent_get(i)))) {
+            *file = recent_get(i);
+        }
+        ImGui_SetItemTooltip("%s", recent_get(i));
+        ImGui_PopID();
+    }
+    ImGui_Separator();
+    if (ImGui_MenuItem("Forget these")) {
+        recent_clear();
+    }
+    ImGui_EndMenu();
+}
+
 Command menu_show(MenuState state, bool *small_pictures, int *brightness, const char **file)
 {
     static const char *const menus[] = {"File", "Edit", "View", "Help"};
@@ -95,6 +118,9 @@ Command menu_show(MenuState state, bool *small_pictures, int *brightness, const 
             }
             if (j == COMMAND_NEW) {
                 show_examples(file);
+            }
+            if (j == COMMAND_OPEN) {
+                show_recent(file);
             }
             if (entry->line_after) {
                 ImGui_Separator();

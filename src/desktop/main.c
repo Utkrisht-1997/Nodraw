@@ -20,6 +20,7 @@
 #include "points.h"
 #include "previews.h"
 #include "read.h"
+#include "recent.h"
 #include "run.h"
 #include "sheet.h"
 #include "timeline.h"
@@ -444,6 +445,7 @@ static bool save_file(App *app, const char *path)
     app->start = app->graph;
     app->start_originals = *originals;
     set_file(app, open_file_name(saved), saved);
+    recent_add(saved);
     SDL_free(saved);
     return true;
 }
@@ -529,6 +531,7 @@ static void open_file(App *app, const char *path)
     if (!open_graph(path, &app->graph, &originals, &ours) || !update_picture(app)) {
         app->graph = previous;
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "This file can't be opened", SDL_GetError(), app->window);
+        recent_remove(path);
         return;
     }
     app->start = app->graph;
@@ -537,6 +540,9 @@ static void open_file(App *app, const char *path)
     app->start_originals = originals;
     editor_arrange(&app->editor, &app->graph, &app->start_originals);
     set_file(app, open_file_name(path), ours ? path : NULL);
+    if (SDL_strncmp(path, EXAMPLE_PATH, SDL_strlen(EXAMPLE_PATH)) != 0) {
+        recent_add(path);
+    }
     history_clear(&app->history);
     remember(app);
 }

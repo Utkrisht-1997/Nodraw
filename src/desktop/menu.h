@@ -31,7 +31,7 @@ typedef struct {
 
 // Shows the menu bar at the top of the window. Returns what the user has chosen in it. The menu View changes the
 // windows, whether nodes have small pictures, and the brightness behind the large one itself.
-// File becomes the path of an example, if the user has chosen one.
+// File becomes the path of an example or of a recent file, if the user has chosen one.
 Command menu_show(MenuState state, bool *small_pictures, int *brightness, const char **file);
 
 // Finds what this key does, or COMMAND_NONE.
