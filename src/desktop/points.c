@@ -14,15 +14,14 @@ static struct {
     Line frame;
 } held = {.point = -1};
 
-static ImVec2 to_screen(Line frame, Screen screen, Point place)
+ImVec2 points_show_at(Line frame, Screen screen, Point place)
 {
     const double right = frame.from.x + place.x * (frame.to.x - frame.from.x) + place.y * (frame.down.x - frame.from.x);
     const double down = frame.from.y + place.x * (frame.to.y - frame.from.y) + place.y * (frame.down.y - frame.from.y);
     return (ImVec2){screen.corner.x + (float)right * screen.zoom, screen.corner.y + (float)down * screen.zoom};
 }
 
-// Returns false if the object is so narrow that every place in it is on one line.
-static bool from_screen(Line frame, Screen screen, ImVec2 mouse, Point *place)
+bool points_find(Line frame, Screen screen, ImVec2 mouse, Point *place)
 {
     const double x = (mouse.x - screen.corner.x) / screen.zoom - frame.from.x;
     const double y = (mouse.y - screen.corner.y) / screen.zoom - frame.from.y;
@@ -32,9 +31,19 @@ static bool from_screen(Line frame, Screen screen, ImVec2 mouse, Point *place)
     if (fabs(area) < 0.001) {
         return false;
     }
+    *place = (Point){(x * b.y - y * b.x) / area, (a.x * y - a.y * x) / area};
+    return true;
+}
+
+static bool from_screen(Line frame, Screen screen, ImVec2 mouse, Point *place)
+{
+    Point exact;
+    if (!points_find(frame, screen, mouse, &exact)) {
+        return false;
+    }
     // Half pixels, so that a line can have its middle on a pixel or between two.
-    place->x = SDL_clamp(round((x * b.y - y * b.x) / area * 2) / 2, -1024, 1024);
-    place->y = SDL_clamp(round((a.x * y - a.y * x) / area * 2) / 2, -1024, 1024);
+    place->x = SDL_clamp(round(exact.x * 2) / 2, -1024, 1024);
+    place->y = SDL_clamp(round(exact.y * 2) / 2, -1024, 1024);
     return true;
 }
 
@@ -43,7 +52,7 @@ static int find_point(const Node *node, Line frame, Screen screen, ImVec2 mouse)
     float nearest = ImGui_GetFontSize() * 0.6f;
     int found = -1;
     for (int i = 0; i < node->point_count; i++) {
-        const ImVec2 place = to_screen(frame, screen, node->points[i].place);
+        const ImVec2 place = points_show_at(frame, screen, node->points[i].place);
         const float distance = hypotf(place.x - mouse.x, place.y - mouse.y);
         if (distance < nearest) {
             nearest = distance;
@@ -58,7 +67,7 @@ static void draw_points(const Node *node, Line frame, Screen screen, int marked)
     ImDrawList *list = ImGui_GetWindowDrawList();
     const float size = ImGui_GetFontSize() * 0.28f;
     for (int i = 0; i < node->point_count; i++) {
-        const ImVec2 place = to_screen(frame, screen, node->points[i].place);
+        const ImVec2 place = points_show_at(frame, screen, node->points[i].place);
         const ImU32 color = i == marked ? IM_COL32(255, 210, 80, 255) : IM_COL32(255, 255, 255, 255);
         // A corner is a square.
         for (int j = 0; j < 2; j++) {
@@ -109,7 +118,7 @@ bool points_show(Node *node, Line frame, Screen screen, bool *clicked)
     if (ImGui_IsItemActivated()) {
         held.point = under;
         if (under >= 0) {
-            const ImVec2 place = to_screen(frame, screen, node->points[under].place);
+            const ImVec2 place = points_show_at(frame, screen, node->points[under].place);
             held.grip = (ImVec2){place.x - mouse.x, place.y - mouse.y};
             held.frame = frame;
         }

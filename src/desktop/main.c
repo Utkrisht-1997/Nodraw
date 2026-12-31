@@ -6,6 +6,7 @@
 #include "history.h"
 #include "interface.h"
 #include "open.h"
+#include "paint.h"
 #include "palette.h"
 #include "panel.h"
 #include "picture.h"
@@ -235,7 +236,9 @@ static void update_marks(App *app)
     }
     app->marked = node;
     const NodeKind kind = node == NO_NODE ? NODE_OUTPUT : app->graph.nodes[node].kind;
-    app->mark_count = kind != NODE_AXIS && kind != NODE_CURVE && node_info(kind)->inputs[1] != VALUE_AXIS ? 0
+    const bool marked = kind == NODE_AXIS || kind == NODE_CURVE || kind == NODE_PAINT
+        || node_info(kind)->inputs[1] == VALUE_AXIS;
+    app->mark_count = !marked ? 0
         : graph_find_marks(&app->graph, node, app->shown != SHOW_OUTPUT ? NO_NODE : graph_output(&app->graph),
             app->marks, MAX_MARKS);
     SDL_DestroyTexture(app->before);
@@ -680,6 +683,65 @@ static bool show_points(App *app, Screen screen, bool clicked)
     return clicked;
 }
 
+// The Paint node that is selected, or NO_NODE.
+static int find_canvas_node(const App *app)
+{
+    const int index = app->editor.selected;
+    return index != NO_NODE && app->graph.nodes[index].kind == NODE_PAINT && !app->playing ? index : NO_NODE;
+}
+
+// Tells whether the output uses this node, also through others.
+static bool is_connected(Graph *graph, int index)
+{
+    bool reached[GRAPH_MAX_NODES] = {false};
+    const int output = graph_output(graph);
+    reached[index] = true;
+    // Every round goes at least one node further, until nothing is new.
+    for (bool found = true; found;) {
+        found = false;
+        for (int i = 0; i < graph->count * NODE_MAX_INPUTS; i++) {
+            const int user = i / NODE_MAX_INPUTS, input = graph->nodes[user].inputs[i % NODE_MAX_INPUTS];
+            if (input != NO_NODE && reached[input] && !reached[user]) {
+                reached[user] = found = true;
+            }
+        }
+    }
+    return output != NO_NODE && reached[output];
+}
+
+// A right click takes a color out of the picture.
+static void take_color(App *app, Screen screen)
+{
+    const ImVec2 mouse = ImGui_GetIO()->MousePos;
+    const int x = (int)SDL_floorf((mouse.x - screen.corner.x) / screen.zoom);
+    const int y = (int)SDL_floorf((mouse.y - screen.corner.y) / screen.zoom);
+    Image image;
+    if (x < 0 || y < 0 || !run_shown(app, &app->graph, &image)) {
+        return;
+    }
+    const Color color = x < image.width && y < image.height ? image.pixels[y * image.width + x] : (Color){0};
+    if (color.a > 0) {
+        paint_take(color.r * 65536 + color.g * 256 + color.b);
+    }
+    image_free(&image);
+}
+
+static void show_paint(App *app, Screen screen, int index)
+{
+    if (ImGui_IsItemHovered(0) && ImGui_IsMouseClicked(ImGuiMouseButton_Right)) {
+        take_color(app, screen);
+    }
+    // The marks belong to the node that was selected in the last frame.
+    if (index != app->marked || app->mark_count == 0) {
+        return;
+    }
+    const Node before = app->graph.nodes[index];
+    if (paint_show(&app->graph.nodes[index], app->marks[0], screen, app->picture->w, app->picture->h)) {
+        editor_changed(&app->editor, &app->graph, index, &before);
+        show_change(app);
+    }
+}
+
 // Returns true when the user clicks on it.
 static bool show_picture(App *app, float height)
 {
@@ -707,7 +769,8 @@ static bool show_picture(App *app, float height)
     // A point outside of the picture must not cover the buttons.
     ImGui_PushClipRect(corner, (ImVec2){corner.x + width, corner.y + height}, true);
     const bool curve = app->marked != NO_NODE && app->graph.nodes[app->marked].kind == NODE_CURVE;
-    for (int i = 0; i < app->mark_count && !curve && !app->playing; i++) {
+    const int paint = find_canvas_node(app);
+    for (int i = 0; i < app->mark_count && !curve && paint == NO_NODE && !app->playing; i++) {
         const Line mark = app->marks[i];
         const ImVec2 from = {left + (float)mark.from.x * zoom, top + (float)mark.from.y * zoom};
         draw_line(from, (ImVec2){left + (float)mark.to.x * zoom, top + (float)mark.to.y * zoom});
@@ -715,6 +778,11 @@ static bool show_picture(App *app, float height)
     }
     // Also moves on to the space below the picture.
     const bool clicked = ImGui_InvisibleButton("picture", (ImVec2){width, height}, 0);
+    if (paint != NO_NODE) {
+        show_paint(app, (Screen){{left, top}, zoom}, paint);
+        ImGui_PopClipRect();
+        return false;
+    }
     ImGui_SetItemTooltip("%s%s", app->large ? "Click to go back to the nodes" : "Click for a large view",
         curve ? "\nDrag the points, or right-click to add and remove some" : "");
     const bool wanted = show_points(app, (Screen){{left, top}, zoom}, clicked);
@@ -838,6 +906,12 @@ static void show_panel(App *app, float width)
     } else {
         const float height = SDL_min(ImGui_GetContentRegionAvail().x, window.y / 2);
         app->large = show_picture(app, height) ? !app->large : app->large;
+        if (find_canvas_node(app) != NO_NODE) {
+            paint_show_tools(&app->graph, &app->large);
+            if (app->shown == SHOW_OUTPUT && !is_connected(&app->graph, app->editor.selected)) {
+                ImGui_TextColored((ImVec4){1, 0.55f, 0.45f, 1}, "Not connected to Output yet");
+            }
+        }
         show_time(app);
     }
     if (ImGui_Button("New")) {

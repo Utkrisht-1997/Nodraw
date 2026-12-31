@@ -30,6 +30,10 @@ int painting_copy(int number);
 // Changes one pixel. A transparent color takes it away. Never use this if somebody else may have the number.
 bool painting_draw(int number, int x, int y, Color color);
 
+// Gives a pixel this color, and all around it that have the same one. Goes from left and top up to but without right
+// and bottom. Returns the number of the new painting, or -1 if it is too large or memory runs out.
+int painting_fill(int number, int x, int y, Color color, int left, int top, int right, int bottom);
+
 // Transparent if there is nothing.
 Color painting_color(const Painting *painting, int x, int y);
 bool painting_contains(const Painting *painting, Point point);

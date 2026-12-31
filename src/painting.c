@@ -151,6 +151,51 @@ bool painting_draw(int number, int x, int y, Color color)
     return true;
 }
 
+int painting_fill(int number, int x, int y, Color color, int left, int top, int right, int bottom)
+{
+    const Painting *from = painting_get(number);
+    const bool empty = from->width == 0;
+    left = empty || left < from->left ? left : from->left;
+    top = empty || top < from->top ? top : from->top;
+    right = empty || right > from->left + from->width ? right : from->left + from->width;
+    bottom = empty || bottom > from->top + from->height ? bottom : from->top + from->height;
+    const int width = right - left, height = bottom - top;
+    if (x < left || y < top || x >= right || y >= bottom || width > 4 * PAINTING_MAX_SIZE
+        || height > 4 * PAINTING_MAX_SIZE) {
+        return -1;
+    }
+    Color *pixels = malloc((size_t)width * (size_t)height * sizeof(Color));
+    // Each pixel is in there at most once, because it has its new color before it comes in.
+    int *waiting = malloc((size_t)width * (size_t)height * sizeof(int));
+    int count = 0, filled = -1;
+    if (pixels != NULL && waiting != NULL) {
+        for (int i = 0; i < width * height; i++) {
+            pixels[i] = painting_color(from, left + i % width, top + i / width);
+        }
+        const int start = (y - top) * width + x - left;
+        const Color old = pixels[start];
+        if (memcmp(&old, &color, sizeof(old)) != 0) {
+            pixels[start] = color;
+            waiting[count++] = start;
+        }
+        while (count > 0) {
+            const int i = waiting[--count], column = i % width, row = i / width;
+            const int next[] = {column > 0 ? i - 1 : i, column + 1 < width ? i + 1 : i, row > 0 ? i - width : i,
+                row + 1 < height ? i + width : i};
+            for (int j = 0; j < 4; j++) {
+                if (memcmp(&pixels[next[j]], &old, sizeof(old)) == 0) {
+                    pixels[next[j]] = color;
+                    waiting[count++] = next[j];
+                }
+            }
+        }
+        filled = painting_add(left, top, width, height, pixels);
+    }
+    free(pixels);
+    free(waiting);
+    return filled;
+}
+
 static double depth_at(const Painting *painting, const double *depths, int column, int row)
 {
     const bool inside = column >= 0 && row >= 0 && column < painting->width && row < painting->height;
