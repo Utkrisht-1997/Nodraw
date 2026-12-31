@@ -323,6 +323,40 @@ static void check_together(void)
     }
 }
 
+// How many pixels of the big, flat box are exactly one shade darker, because the small one throws a shadow.
+static int count_shadow(const char *shade, const char *end)
+{
+    char text[640];
+    snprintf(text, sizeof(text), "big = Rectangle width 20 height 20\nflat = Material big material Gold surface Flat\n"
+        "box = Rectangle width 4 height 4\nlit = Shade box %s shadows 3\n%s", shade, end);
+    Graph graph;
+    ReadError error;
+    Image image = {0};
+    const bool ran = graph_read(&graph, text, 0, &error) && graph_run(&graph, graph.count - 1, &image);
+    int count = ran ? 0 : -1;
+    for (int i = 0; ran && i < image.width * image.height; i++) {
+        count += memcmp(&image.pixels[i], &PALETTE_CLASSIC.colors[MATERIAL_GOLD][1], sizeof(Color)) == 0;
+    }
+    image_free(&image);
+    return count;
+}
+
+static void check_shadows(void)
+{
+    const char *both = "both = Combine flat lit\no = Output both";
+    // Every step to the side and down adds 7 pixels, and every step to one side adds 4.
+    check(count_shadow("light From_top_left", both) == 21 && count_shadow("light From_bottom_right", both) == 21,
+        "a shadow falls away from a corner");
+    check(count_shadow("light From_left", both) == 12, "a shadow falls to the side");
+    check(count_shadow("light From_the_front", both) == 0, "light from the front throws no shadow");
+    check(count_shadow("", "both = Combine lit flat\no = Output both") == 0, "nothing falls on what is in front");
+    check(count_shadow("", "both = Combine flat lit\nhide both 2\no = Output both") == 0, "hidden, no shadow");
+    check(count_shadow("", "line = Outline lit\nboth = Combine flat line\no = Output both") == 21 - 6,
+        "the line around it covers a part of the shadow");
+    check(count_shadow("", "twin = Move lit right 1\nboth = Combine flat lit twin\no = Output both") == 21 + 3,
+        "two shadows on the same place are as dark as one");
+}
+
 static void check_one_layer(const char *node, const char *choice, const char *other_choice)
 {
     char lines[4][128] = {"both = Combine l r"};
@@ -564,6 +598,7 @@ int main(void)
     check_steady();
     check_attached_order();
     check_together();
+    check_shadows();
     check_crown_surface();
     check_one_layer("Shade", "light From_right", "light From_bottom");
     check_one_layer("Colorize", "palette Fire", "palette Classic");

@@ -176,10 +176,42 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
             if (shape_contains(&part->shape, middle)) {
                 const int step = shade_step(part->surface, &part->shape, middle, light, PALETTE_SHADES);
                 ShadedPixel *pixel = &shaded->pixels[y * shaded->width + x];
-                *pixel = (ShadedPixel){true, part->material, step};
+                *pixel = (ShadedPixel){true, part->material, step, .shadow = part->shadow};
+                pixel->shadow_x = (light.x < 0) - (light.x > 0);
+                pixel->shadow_y = (light.y < 0) - (light.y > 0);
                 memcpy(pixel->own, part->own, sizeof(pixel->own));
             }
         }
+    }
+}
+
+// Every pixel on the way gets a shadow, so that there is no gap next to a thin shape.
+static void throw_shadow(ShadedImage *shaded, const ShadedPixel *from, int x, int y)
+{
+    for (int i = 1; i <= from->shadow; i++) {
+        const int right = x + i * from->shadow_x, down = y + i * from->shadow_y;
+        if (right < 0 || down < 0 || right >= shaded->width || down >= shaded->height) {
+            return;
+        }
+        ShadedPixel *pixel = &shaded->pixels[down * shaded->width + right];
+        // Two shadows on the same place are not darker than one.
+        if (pixel->filled && !pixel->shadowed) {
+            pixel->shadowed = true;
+            pixel->step -= pixel->step > 0;
+        }
+    }
+}
+
+void shaded_cover(ShadedImage *shaded, const ShadedImage *front)
+{
+    const int count = shaded->width * shaded->height;
+    for (int i = 0; i < count; i++) {
+        if (front->pixels[i].filled && (front->pixels[i].shadow_x != 0 || front->pixels[i].shadow_y != 0)) {
+            throw_shadow(shaded, &front->pixels[i], i % shaded->width, i / shaded->width);
+        }
+    }
+    for (int i = 0; i < count; i++) {
+        shaded->pixels[i] = front->pixels[i].filled ? front->pixels[i] : shaded->pixels[i];
     }
 }
 

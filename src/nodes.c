@@ -550,7 +550,7 @@ static bool cut_out(Part *layers, int count, ShadedImage *shaded)
     return made;
 }
 
-// Shades the layers from back to front. Those with a line or a hole get a picture of their
+// Shades the layers from back to front. Those with a shadow, a line or a hole get a picture of their
 // own first, or it would also change what is behind them. The holes go through all layers.
 static bool shade_layers(Part *layers, int count, const Hole *holes, ShadedImage *shaded)
 {
@@ -560,9 +560,20 @@ static bool shade_layers(Part *layers, int count, const Hole *holes, ShadedImage
         for (int j = i + 1; j < count; j++) {
             end = j - layers[j].around == i ? j : end;
         }
-        if (end == i) {
+        if (end == i && layers[i].shadow == 0) {
             layers[i].surface.holes = holes;
             part_shade(shaded, &layers[i], lights[layers[i].light]);
+            continue;
+        }
+        if (end == i) {
+            ShadedImage front;
+            if (!shaded_create(&front, shaded->width, shaded->height)) {
+                return false;
+            }
+            layers[i].surface.holes = holes;
+            part_shade(&front, &layers[i], lights[layers[i].light]);
+            shaded_cover(shaded, &front);
+            shaded_free(&front);
             continue;
         }
         const int cutters = layers[end].cutters;
@@ -578,8 +589,8 @@ static bool shade_layers(Part *layers, int count, const Hole *holes, ShadedImage
             && shade_layers(&layers[i], end - i - cutters, inner, &inside)
             && (cutters > 0 ? cut_out(&layers[end - cutters], cutters, &inside)
                             : shaded_clean(&inside) && shaded_outline(&inside, layers[end].line));
-        for (int j = 0; made && j < shaded->width * shaded->height; j++) {
-            shaded->pixels[j] = inside.pixels[j].filled ? inside.pixels[j] : shaded->pixels[j];
+        if (made) {
+            shaded_cover(shaded, &inside);
         }
         shaded_free(&inside);
         if (!made) {
@@ -689,6 +700,7 @@ static bool run_shade(const double *settings, const Value *const *inputs, Value 
         part->light = (int)settings[0];
         part->crown = settings[1] > 0;
         part->together = settings[1] / 100;
+        part->shadow = (int)settings[2];
     }
     return true;
 }
