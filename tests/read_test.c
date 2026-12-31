@@ -398,6 +398,30 @@ static void check_late(void)
     }
 }
 
+static void check_originals(void)
+{
+    static Graph graph, originals;
+    ReadError error;
+    const Node *nodes = graph.nodes, *from = originals.nodes;
+    check(graph_read_all(&graph, &originals, "from = Group\na = Ellipse\nend\noriginals\nb = Group\na = Ellipse\nend\n"
+                                             "c = Group\na = Ellipse\nend\nfrom c a = b a\nown c a eye\nend\n"
+                                             "from from a = c a\nown from a width\nlast = Ellipse", 0, &error)
+            && graph.count == 3 && originals.count == 4 && nodes[1].original == 3 && nodes[1].own[0]
+            && !nodes[1].own[NODE_MAX_SETTINGS] && nodes[0].original == NO_NODE && from[3].original == 1
+            && from[3].own[NODE_MAX_SETTINGS] && !from[3].own[0],
+        "originals and links to them can be read");
+    static const char *const from_message = "\"from\" needs a node, a = and an original of the same kind";
+    check_error("a = Ellipse\noriginals\nb = Group\nend\nend\nfrom a = b", 6, from_message);
+    check_error("a = Group\nend\nfrom a = a", 3, from_message);
+    check_error("a = Group\nend\nfrom a", 3, from_message);
+    check_error("originals\na = Group\nend\nb = Group\nend\nfrom a = b\nfrom b = a\nend", 7,
+        "B can't be copied from itself");
+    check_error("a = Ellipse\noriginals\nb = Group\nend", 2, "\"originals\" needs an \"end\" after the last one");
+    check_error("originals\nb = Output ?", 2, "Output can't be an original, because it shows the picture");
+    check_error("a = Ellipse\nown a size", 2, "\"own\" needs a node and its settings after it");
+    check_error("a = Ellipse\nown a", 2, "\"own\" needs a node and its settings after it");
+}
+
 int main(void)
 {
     check_sword();
@@ -466,6 +490,7 @@ int main(void)
     check_free();
     check_groups();
     check_late();
+    check_originals();
     check_combine();
     check_attached();
     check_meeting();

@@ -26,4 +26,9 @@ typedef struct {
 // Returns false and fills in the error if something in the text is wrong.
 bool graph_read(Graph *graph, const char *text, uint32_t seed, ReadError *error);
 
+// Also reads the originals, which are between "originals" and "end". Behind them, "from guard_2 plank = guard plank"
+// tells what a node was copied from, and "own guard_2 plank width eye" what differs from it. Inside of them, the
+// same lines are about originals that were copied from others.
+bool graph_read_all(Graph *graph, Graph *originals, const char *text, uint32_t seed, ReadError *error);
+
 #endif

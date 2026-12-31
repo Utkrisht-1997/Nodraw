@@ -45,7 +45,7 @@ typedef enum {
 typedef struct {
     SDL_Window *window;
     SDL_Renderer *renderer;
-    Graph graph, start;
+    Graph graph, start, start_originals;
     Editor editor;
     SDL_Texture *picture;
     int brightness;
@@ -119,7 +119,7 @@ static bool reset(App *app)
     app->brightness = START_BRIGHTNESS;
     app->shown = SHOW_OUTPUT;
     app->graph = app->start;
-    editor_arrange(&app->editor, &app->graph);
+    editor_arrange(&app->editor, &app->graph, &app->start_originals);
     return update_picture(app);
 }
 
@@ -141,13 +141,14 @@ static void show_file_name(App *app, const char *path)
 
 static void save_file(App *app, const char *path)
 {
-    editor_store_places(&app->editor, &app->graph);
-    char *saved = save_graph(path, &app->graph);
+    const Graph *originals = editor_store_places(&app->editor, &app->graph);
+    char *saved = save_graph(path, &app->graph, originals);
     if (saved == NULL) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Nothing was saved", SDL_GetError(), app->window);
         return;
     }
     app->start = app->graph;
+    app->start_originals = *originals;
     show_file_name(app, saved);
     SDL_free(saved);
 }
@@ -155,14 +156,17 @@ static void save_file(App *app, const char *path)
 // If something is wrong with the file, the current sword stays.
 static void open_file(App *app, const char *path)
 {
-    const Graph previous = app->graph;
-    if (!open_graph(path, &app->graph) || !update_picture(app)) {
+    // Too big for the stack on Windows.
+    static Graph previous, originals;
+    previous = app->graph;
+    if (!open_graph(path, &app->graph, &originals) || !update_picture(app)) {
         app->graph = previous;
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "This file can't be opened", SDL_GetError(), app->window);
         return;
     }
     app->start = app->graph;
-    editor_arrange(&app->editor, &app->graph);
+    app->start_originals = originals;
+    editor_arrange(&app->editor, &app->graph, &app->start_originals);
     show_file_name(app, path);
 }
 
