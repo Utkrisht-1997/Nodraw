@@ -80,7 +80,11 @@ static int find_choice(const NodeInfo *info, const Token *setting, const Token *
     const int index = find_setting(info, setting);
     const char *const *choices = index >= 0 ? info->settings[index].choices : NULL;
     for (int i = 0; choices != NULL && choices[i] != NULL; i++) {
-        if (is_word(word, choices[i])) {
+        // "Keep surface" was called "Same surface" in older files.
+        char old[32] = "Same";
+        const bool renamed = strncmp(choices[i], "Keep ", 5) == 0;
+        snprintf(old + 4, sizeof(old) - 4, "%s", choices[i] + (renamed ? 4 : 0));
+        if (is_word(word, choices[i]) || (renamed && is_word(word, old))) {
             return i;
         }
     }

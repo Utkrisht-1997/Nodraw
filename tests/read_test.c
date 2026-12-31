@@ -488,6 +488,11 @@ int main(void)
     check(!graph_read(&graph, long_name, 0, &error) && strlen(error.message) == sizeof(error.message) - 1,
         "a message that is too long is cut off");
     check_free();
+    Graph old;
+    check(graph_read(&old, "a = Ellipse\nb = Material a material Same_material surface Same_surface\n"
+                            "c = Material b material Keep_material surface Keep_surface", 0, &error)
+            && old.nodes[1].settings[0] == 0 && old.nodes[2].settings[0] == 0 && old.nodes[1].settings[1] == 0,
+        "Keep can still be called Same, as in older files");
     check_groups();
     check_late();
     check_originals();

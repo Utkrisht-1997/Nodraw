@@ -11,9 +11,9 @@ static const char *const lights[] = {"From top left", "From top", "From top righ
 static const char *const directions[] = {"Left and right", "Up and down", NULL};
 
 // After the first choice, these have the same order as Material and SurfaceKind.
-static const char *const materials[] = {"Same material", "Steel", "Gold", "Leather",
+static const char *const materials[] = {"Keep material", "Steel", "Gold", "Leather",
     "Wood", "Stone", "Glass", "Cloth", "Leaf", NULL};
-static const char *const surfaces[] = {"Same surface", "Flat", "Ridge", "Round", "Bevel", "Custom", NULL};
+static const char *const surfaces[] = {"Keep surface", "Flat", "Ridge", "Round", "Bevel", "Custom", NULL};
 
 static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_RECTANGLE] = {"Rectangle", VALUE_PART, 0, {0}, {{"Width", 16, 1, 64}, {"Height", 10, 1, 64}}},
