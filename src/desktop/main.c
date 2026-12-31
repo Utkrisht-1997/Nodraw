@@ -83,6 +83,7 @@ typedef struct {
     Uint64 play_start;               // In milliseconds.
     SDL_Texture *frames[MAX_FRAMES]; // Those that were made since the last change. The others are NULL.
     bool needs_frames; // More of them may be missing.
+    bool grows;        // The window of the picture is about to change its size.
     Previews previews;
     bool small_pictures; // Whether the nodes show them.
     Variations variations;
@@ -1115,6 +1116,11 @@ static void show_picture_window(App *app)
     }
     // Leaves room for what is below.
     const bool paints = find_canvas_node(app) != NO_NODE;
+    if (paints && ImGui_IsKeyPressed(ImGuiKey_Escape) && !ImGui_GetIO()->WantTextInput && !app->editor.had_menu
+        && app->editor.inside == NO_NODE) {
+        editor_select_nothing(&app->editor);
+        return;
+    }
     const float line = ImGui_GetFrameHeightWithSpacing();
     const bool stretches = animation_timing(&app->graph).states;
     const float rest = (paints ? paint_colors_height(&app->graph) : 0) + (stretches ? 3 * line : 0)
@@ -1193,6 +1199,8 @@ static void draw(App *app)
     editor_watch(&app->graph);
     const MenuState state = {history_can_go(&app->history, -1), history_can_go(&app->history, 1)};
     run_command(app, menu_show(state, &app->small_pictures, &app->brightness));
+    // While it plays, everything stays where it is.
+    app->grows = !app->playing && windows_let_paint(find_canvas_node(app) != NO_NODE);
     windows_show_space();
     for (int i = 0; i < WINDOW_COUNT; i++) {
         // Without an animation, there is more room for the rest.
@@ -1269,7 +1277,7 @@ int main(int argc, char **argv)
     app.running = opened;
     while (app.running) {
         draw(&app);
-        frames = app.needs_frames && frames < 3 ? 3 : frames - 1;
+        frames = (app.needs_frames || app.grows) && frames < 3 ? 3 : frames - 1;
         if (frames == 1) {
             // Not in every frame, because it has to write the whole text.
             show_title(&app);
