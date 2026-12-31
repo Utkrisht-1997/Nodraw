@@ -17,6 +17,9 @@ typedef enum {
     COMMAND_UNDO,
     COMMAND_REDO,
     COMMAND_RESET,
+    COMMAND_HELP,
+    COMMAND_FIRST_STEPS,
+    COMMAND_KEYS,
     COMMAND_COUNT,
 } Command;
 

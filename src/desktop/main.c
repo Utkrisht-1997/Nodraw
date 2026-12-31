@@ -4,6 +4,7 @@
 #include "editor.h"
 #include "export.h"
 #include "eyedropper.h"
+#include "help_window.h"
 #include "history.h"
 #include "inspector.h"
 #include "interface.h"
@@ -625,6 +626,9 @@ static void run_command(App *app, Command command)
     case COMMAND_UNDO: app->direction = -1; break;
     case COMMAND_REDO: app->direction = 1; break;
     case COMMAND_RESET: reset(app); break;
+    case COMMAND_HELP: help_window_open(NULL); break;
+    case COMMAND_FIRST_STEPS: help_window_open("First steps"); break;
+    case COMMAND_KEYS: help_window_open("Mouse and keys"); break;
     case COMMAND_NONE:
     case COMMAND_COUNT: break;
     }
@@ -1188,6 +1192,7 @@ static void show_window(App *app, WindowKind window)
             show_change(app);
         }
         break;
+    case WINDOW_HELP: help_window_show(); break;
     case WINDOW_COUNT: break;
     }
 }
