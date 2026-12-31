@@ -236,6 +236,9 @@ static void add_node(Writer *writer, int index)
     }
     // All of them, so that the picture stays the same if a start value changes one day.
     for (int i = 0; i < NODE_MAX_SETTINGS && info->settings[i].name != NULL; i++) {
+        if (info->settings[i].text) {
+            continue; // It gets its own line.
+        }
         add_word(text, info->settings[i].name);
         if (info->settings[i].choices != NULL) {
             add_word(text, info->settings[i].choices[(int)node->settings[i]]);
@@ -254,6 +257,15 @@ static void add_node(Writer *writer, int index)
             add(text, node->points[i].corner ? " corner" : "");
         }
         add(text, "\n");
+    }
+    if (node->kind == NODE_TEXT) {
+        start_line(writer, node->group, "write");
+        add_word(text, node->name);
+        add(text, " \"");
+        for (const char *letter = node->text; *letter != '\0'; letter++) {
+            add(text, *letter == '"' || *letter == '\\' ? "\\%c" : "%c", *letter);
+        }
+        add(text, "\"\n");
     }
     add_keys(writer, node);
     add_box(writer, index);

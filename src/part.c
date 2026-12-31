@@ -300,7 +300,7 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
                 const int patch = find_patch(part, middle);
                 *pixel = (ShadedPixel){true, part->material, limit_step(step + patch), patch,
                     .shadow = part->shadow, .crown = part->crown, .raised = part->raised,
-                    .custom = part->custom, .shine = part->shine};
+                    .custom = part->custom, .shine = part->shine, .letter = part->letter};
                 pixel->shadow_x = (light.x < 0) - (light.x > 0);
                 pixel->shadow_y = (light.y < 0) - (light.y > 0);
                 pixel->facing = facing;
@@ -402,7 +402,7 @@ bool shaded_clean(ShadedImage *shaded)
     }
     for (int i = 0; i < shaded->width * shaded->height; i++) {
         const int x = i % shaded->width, y = i / shaded->width;
-        if (count_sides(&before, x, y) == 0 && count_corners(&before, x, y) <= 1) {
+        if (!before.pixels[i].letter && count_sides(&before, x, y) == 0 && count_corners(&before, x, y) <= 1) {
             shaded->pixels[i] = (ShadedPixel){0};
         }
     }

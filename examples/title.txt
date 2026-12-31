@@ -1,0 +1,13 @@
+# The title of a game, and a line below it.
+name    = Text size 3 spacing 2
+write name "Nodraw"
+round   = Material name material Gold surface Round size 2
+thick   = Outline round color 5909530
+start   = Text
+write start "Press \"Start\"!"
+white   = Colorize start palette Plain color 16777215
+low     = Move white down 18
+high    = Move thick down -5
+all     = Combine high low
+lines   = Outline all
+o       = Output lines width 128 height 56

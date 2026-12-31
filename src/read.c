@@ -423,6 +423,34 @@ static bool read_points(Graph *graph, int group, Reader *reader, ReadError *erro
             NODE_MAX_POINTS);
 }
 
+// Reads the rest of a line such as "write title "Game over"". A \ makes a " or another \ part of the text.
+static bool read_text(Graph *graph, int group, Reader *reader, ReadError *error)
+{
+    const int line = reader->line;
+    Token token;
+    const int index = read_path(graph, group, reader, &token);
+    if (index == NO_NODE || graph->nodes[index].kind != NODE_TEXT) {
+        return fail(error, line, "\"write\" needs a Text above this line");
+    }
+    char *text = graph->nodes[index].text;
+    const char *next = token.start;
+    const bool starts = *next == '"';
+    int length = 0;
+    for (next += starts; starts && *next != '"' && *next != '\n' && *next != '\0'; next++) {
+        next += *next == '\\' && next[1] != '\0';
+        if (length + 1 < NODE_TEXT_SIZE) {
+            text[length++] = *next;
+        }
+    }
+    text[length] = '\0';
+    if (!starts || *next != '"') {
+        return fail(error, line, "\"write\" needs a text between two \"");
+    }
+    *reader = (Reader){next + 1, line};
+    token = token_read(reader);
+    return is_line_end(&token) || fail(error, line, "Nothing can come after the text");
+}
+
 // Reads the rest of a line such as "keys arm degrees 1 0 4 90 even" or "keys tail point 2 1 -8 4 6 -8 6".
 static bool read_keys(Graph *graph, int group, Reader *reader, ReadError *error)
 {
@@ -606,13 +634,14 @@ bool graph_read_all(Graph *graph, Graph *originals, const char *text, uint32_t s
     Graph *const picture = graph;
     int originals_line = 0;
     *error = (ReadError){0};
-    enum { COMMAND_COUNT = 10 };
+    enum { COMMAND_COUNT = 11 };
     static const struct {
         const char *word;
         bool (*read)(Graph *graph, int group, Reader *reader, ReadError *error);
     } commands[COMMAND_COUNT] = {{"show", read_show}, {"hide", read_hide}, {"place", read_place},
         {"attach", read_attach}, {"connect", read_connect}, {"open", read_open}, {"result", read_result},
-        {"own", read_own}, {"points", read_points}, {"keys", read_keys}};
+        {"own", read_own}, {"points", read_points}, {"write", read_text},
+        {"keys", read_keys}};
     // The innermost group that hasn't ended yet.
     int group = NO_NODE, first_line[GRAPH_MAX_NODES];
     Reader reader = {text, 1};

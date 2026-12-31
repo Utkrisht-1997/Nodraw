@@ -2,6 +2,7 @@
 #include "nodes.h"
 
 #include "bend.h"
+#include "letters.h"
 
 #include "curve.h"
 #include "seed.h"
@@ -638,6 +639,30 @@ static bool run_bend(const double *settings, const Value *const *inputs, Value *
     return true;
 }
 
+static bool run_text(const Node *node, Value *output)
+{
+    Part parts[(NODE_TEXT_SIZE - 1) * LETTER_MAX_PARTS];
+    const double size = node->settings[1], spacing = node->settings[2];
+    int count = 0;
+    double right = 0;
+    for (const char *letter = node->text; *letter != '\0'; letter++) {
+        Shape shapes[LETTER_MAX_PARTS];
+        const int found = letter_shapes(*letter, size, shapes);
+        for (int i = 0; i < found; i++) {
+            const Shape shape = shape_move(shapes[i], right, 0);
+            parts[count++] = (Part){shape, {SURFACE_FLAT, size / 2}, MATERIAL_STEEL};
+        }
+        right += letter_width(*letter) * size + spacing;
+    }
+    // Whole pixels, so that all letters look the same. The lower end of a g doesn't count.
+    const double left = floor((right - spacing) / 2), up = floor((LETTER_HEIGHT - 2) * size / 2);
+    for (int i = 0; i < count; i++) {
+        parts[i].shape = shape_move(parts[i].shape, -left, -up);
+        parts[i].exact = parts[i].letter = true;
+    }
+    return object_create(&output->object, parts, count);
+}
+
 static bool run_rotate_3d(const double *settings, const Value *const *inputs, Value *output)
 {
     Object *object = &output->object;
@@ -1211,6 +1236,9 @@ bool node_run(const Node *node, const Value *const inputs[NODE_MAX_INPUTS], Valu
     if (node->kind == NODE_CURVE) {
         const Part part = curve_part(node);
         return object_create(&output->object, &part, 1);
+    }
+    if (node->kind == NODE_TEXT) {
+        return run_text(node, output);
     }
     return functions[node->kind](node->settings, inputs, output);
 }
