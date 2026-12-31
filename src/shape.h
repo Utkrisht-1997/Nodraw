@@ -16,8 +16,8 @@ typedef struct {
     bool joined[SHAPE_MAX_POINTS];
     // If it isn't 0, only this much is left along the outline, and the rest is empty.
     double thickness;
-    // A point that goes everywhere with the shape, but isn't drawn. Only used if it is marked.
-    Point mark;
+    // Goes everywhere with the shape, but isn't drawn. Only used if it is marked.
+    Line mark;
     bool marked;
 } Shape;
 

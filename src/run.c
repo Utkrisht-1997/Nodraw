@@ -77,17 +77,41 @@ static void hide_other_layers(Object *object, int layer)
     }
 }
 
-// The points of one Rotate node that were found so far.
+// The marks of one node that were found so far.
 typedef struct {
-    int rotate;
-    Point *points;
+    int node;
+    Line *marks;
     int count, max;
 } Search;
 
 static void find_marks(const Graph *graph, const Object *object, Search *search)
 {
     if (search != NULL) {
-        search->count = object_marks(object, (int)canvas_size(graph), search->points, search->count, search->max);
+        search->count = object_marks(object, (int)canvas_size(graph), search->marks, search->count, search->max);
+    }
+}
+
+// The second point shows the direction. It is near, because Taper bends what is far away.
+static Line axis_mark(const Node *axis)
+{
+    const Point point = {axis->settings[0], axis->settings[1]};
+    return (Line){point, point_rotate(point_move(point, 0, -1), point, axis->settings[2])};
+}
+
+// Gives the object the mark of the node that is searched, if this node is it or uses it.
+static void add_marks(const Graph *graph, int index, int searched, Object *object)
+{
+    const Node *node = &graph->nodes[index];
+    const int axis = node->kind == NODE_MIRROR ? node->inputs[1] : NO_NODE;
+    const bool turns = index == searched && node->kind == NODE_ROTATE;
+    if (!turns && (axis == NO_NODE || (index != searched && axis != searched))) {
+        return;
+    }
+    const Point point = {node->settings[1], node->settings[2]};
+    const Line mark = turns ? (Line){point, point} : axis_mark(&graph->nodes[axis]);
+    for (int i = 0; i < object->count; i++) {
+        object->layers[i].shape.mark = mark;
+        object->layers[i].shape.marked = true;
     }
 }
 
@@ -120,9 +144,8 @@ static bool run_node(const Graph *graph, int index, int layer, Value *values, Se
     if (ran && node->kind == NODE_COMBINE) {
         hide_inputs(node, inputs, &values[index].object);
     }
-    for (int i = 0; ran && search != NULL && search->rotate == index && i < values[index].object.count; i++) {
-        values[index].object.layers[i].shape.mark = (Point){node->settings[1], node->settings[2]};
-        values[index].object.layers[i].shape.marked = true;
+    if (ran && search != NULL) {
+        add_marks(graph, index, search->node, &values[index].object);
     }
     const bool starts_layer = node->kind == NODE_LAYER || is_shape(graph, index);
     for (int i = 0; ran && starts_layer && i < values[index].object.count; i++) {
@@ -298,9 +321,9 @@ bool graph_run_all(const Graph *graph, Image *image)
     return made;
 }
 
-int graph_find_points(const Graph *graph, int rotate, int result, Point *points, int max)
+int graph_find_marks(const Graph *graph, int index, int result, Line *marks, int max)
 {
-    Search search = {rotate, points, 0, max};
+    Search search = {index, marks, 0, max};
     int node, input;
     for (int i = 0; i < graph->count; i++) {
         const bool shown = i == result && !graph_find_empty(graph, i, &node, &input);
@@ -309,6 +332,11 @@ int graph_find_points(const Graph *graph, int rotate, int result, Point *points,
             run_result(graph, i, NO_NODE, &unused, &search);
         }
         image_free(&unused);
+    }
+    if (search.count == 0 && max > 0 && graph->nodes[index].kind == NODE_AXIS) {
+        const Line mark = axis_mark(&graph->nodes[index]);
+        const double middle = canvas_size(graph) / 2.0;
+        marks[search.count++] = (Line){point_move(mark.from, middle, middle), point_move(mark.to, middle, middle)};
     }
     return search.count;
 }
