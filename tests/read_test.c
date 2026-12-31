@@ -407,6 +407,21 @@ static void check_edges(void)
     check(right, "Edges keeps only the chosen edge flat, also after Mirror");
 }
 
+// Turning around a point must do the same as moving that point to the middle first, and back afterwards.
+static void check_rotate(void)
+{
+    Image around = {0}, moved = {0}, middle = {0};
+    const bool ran = draw("b = Rotate l degrees 70 point_right -5 point_down 3\no = Output b", &around)
+        && draw("m = Move l right 5 down -3\nb = Rotate m degrees 70\nn = Move b right -5 down 3\no = Output n", &moved)
+        && draw("b = Rotate l degrees 70\no = Output b", &middle);
+    check(ran && count_changes(&around, &moved, false) + count_changes(&around, &moved, true) == 0
+            && count_changes(&around, &middle, false) + count_changes(&around, &middle, true) > 0,
+        "Rotate can turn around any point");
+    image_free(&around);
+    image_free(&moved);
+    image_free(&middle);
+}
+
 static void check_center(void)
 {
     // Two balls that are far from the middle, and the same two after each choice.
@@ -731,6 +746,7 @@ int main(void)
     check_shift();
     check_hollow();
     check_edges();
+    check_rotate();
     check_crown_surface();
     check_one_layer("Shade", "light From_right", "light From_bottom");
     check_one_layer("Colorize", "palette Fire", "palette Classic");
