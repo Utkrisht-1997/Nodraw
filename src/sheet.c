@@ -95,6 +95,16 @@ static int add_animation(Timing timing, char *text, size_t size, int length)
         timing.frames / timing.speed, timing.repeats ? 1 : 0, times, weights, frames);
 }
 
+int sheet_shades(const Graph *graph)
+{
+    for (int i = 0; i < graph->count; i++) {
+        if (graph->nodes[i].kind == NODE_OUTPUT && graph->nodes[i].settings[6] == 1) {
+            return FINE_SHADES;
+        }
+    }
+    return PALETTE_SHADES;
+}
+
 int sheet_write(const Graph *graph, Sheet sheet, const char *name, char *text, size_t size)
 {
     const Timing timing = animation_timing(graph);
@@ -116,7 +126,8 @@ int sheet_write(const Graph *graph, Sheet sheet, const char *name, char *text, s
         "shader = ExtResource(\"shader\")\n"
         "shader_parameter/height_map = ExtResource(\"height\")\n"
         "shader_parameter/frames = Vector2i(%d, %d)\n"
-        "shader_parameter/shadows = true\nshader_parameter/shades = 4\n\n", sheet.columns, sheet.rows);
+        "shader_parameter/shadows = true\nshader_parameter/shades = %d\n\n",
+        sheet.columns, sheet.rows, sheet_shades(graph));
     length = moves ? add_animation(timing, text, size, length) : length;
     length = add(text, size, length,
         "[node name=\"%s\" type=\"Sprite2D\"]\ntexture_filter = 1\nmaterial = SubResource(\"material\")\n"

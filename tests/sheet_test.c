@@ -44,18 +44,18 @@ int main(void)
     char text[8192];
     const int length = sheet_write(&graph, sheet, "box", text, sizeof(text));
     check(length == (int)strlen(text) && strstr(text, "path=\"box_color.png\"") != NULL
-            && strstr(text, "hframes = 4\nvframes = 1\n") != NULL
+            && strstr(text, "hframes = 4\nvframes = 1\n") != NULL && strstr(text, "/shades = 4\n") != NULL
             && strstr(text, "length = 0.400\nloop_mode = 1\n") != NULL
             && strstr(text, "Array(0.000, 0.100, 0.200, 0.300)") != NULL && strstr(text, "[0, 1, 2, 3]") != NULL,
         "Godot knows the frames and the speed");
 
-    read("r = Rectangle\no = Output r width 1024 height 8 frames 6 ending Stops_at_the_end\n");
+    read("r = Rectangle\no = Output r width 1024 height 8 frames 6 ending Stops_at_the_end shades Eight_levels\n");
     check(sheet_draw(&graph, graph_output(&graph), DRAW_NORMALS, &image, &sheet) && image.width == 4096
             && image.height == 16 && sheet.columns == 4 && sheet.rows == 2 && image_get(&image, 1536, 12).a > 0
             && image_get(&image, 2560, 12).a == 0, "a wide animation has several rows");
     image_free(&image);
-    check(sheet_write(&graph, sheet, "box", text, sizeof(text)) > 0 && strstr(text, "loop_mode = 0\n") != NULL,
-        "and one that stops doesn't start again");
+    check(sheet_write(&graph, sheet, "box", text, sizeof(text)) > 0 && strstr(text, "loop_mode = 0\n") != NULL
+            && strstr(text, "/shades = 8\n") != NULL, "and one that stops doesn't start again");
 
     read("r = Rectangle\no = Output r\n");
     check(sheet_draw(&graph, graph_output(&graph), DRAW_FINISHED, &image, &sheet) && image.width == 32
