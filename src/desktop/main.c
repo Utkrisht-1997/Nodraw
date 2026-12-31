@@ -759,8 +759,8 @@ static void show_time(App *app)
     ImGui_SameLine();
     ImGui_Text("Frame %d of %d", app->frame + 1, timing.frames);
     int frame = app->frame;
-    if (timeline_show(&app->graph, app->editor.selected, timing.frames, find_frame(app), &frame)) {
-        app->playing = false;
+    if (timeline_show(&app->graph, app->editor.selected, timing, find_frame(app), &frame, &app->editor.message)) {
+        app->playing = app->playing && frame == app->frame;
         go_to_frame(app, frame);
         app->editor.message = update_picture(app) ? "" : "The picture can't be made.";
     }

@@ -206,3 +206,89 @@ void animation_show(Graph *graph, Timing timing, int frame)
         }
     }
 }
+
+static bool is_meant(const Graph *graph, int node, int index)
+{
+    while (node != NO_NODE && node != index) {
+        node = graph->nodes[node].group;
+    }
+    return node == index;
+}
+
+int animation_get_way(const Graph *graph, int index, int frame)
+{
+    int way = -1;
+    for (int i = 0; i < graph->count; i++) {
+        const Node *node = &graph->nodes[i];
+        for (int j = 0; j < node->key_count && is_meant(graph, i, index); j++) {
+            if (node->keys[j].frame == frame && way != -1 && way != node->keys[j].way) {
+                return -1;
+            }
+            way = node->keys[j].frame == frame ? node->keys[j].way : way;
+        }
+    }
+    return way;
+}
+
+void animation_set_way(Graph *graph, int index, int frame, KeyWay way)
+{
+    for (int i = 0; i < graph->count; i++) {
+        Node *node = &graph->nodes[i];
+        for (int j = 0; j < node->key_count && is_meant(graph, i, index); j++) {
+            node->keys[j].way = (short)(node->keys[j].frame == frame ? (int)way : node->keys[j].way);
+        }
+    }
+}
+
+bool animation_has_keys(const Graph *graph, int index, int frame)
+{
+    for (int i = 0; i < graph->count; i++) {
+        const Node *node = &graph->nodes[i];
+        for (int j = 0; j < node->key_count && is_meant(graph, i, index); j++) {
+            if (node->keys[j].frame == frame) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool animation_copy(Graph *graph, int index, Timing timing, int from, int to)
+{
+    bool room = true;
+    animation_show(graph, timing, from);
+    for (int i = 0; i < graph->count; i++) {
+        Node *node = &graph->nodes[i];
+        const Node old = *node;
+        for (int j = 0; j < old.key_count && is_meant(graph, i, index); j++) {
+            const int setting = old.keys[j].setting;
+            if (j == 0 || setting != old.keys[j - 1].setting) {
+                Key key = make_key(node, setting, to);
+                key.way = key_find(&old, setting, from)->way;
+                room = key_set(node, key) && room;
+            }
+        }
+    }
+    return room;
+}
+
+void animation_remove(Graph *graph, int index, int frame)
+{
+    for (int i = 0; i < graph->count; i++) {
+        Node *node = &graph->nodes[i];
+        const Node old = *node;
+        node->key_count = is_meant(graph, i, index) ? 0 : old.key_count;
+        for (int j = 0; j < old.key_count && is_meant(graph, i, index); j++) {
+            const Key *key = &old.keys[j];
+            int left = 0;
+            for (int k = 0; k < old.key_count; k++) {
+                left += old.keys[k].setting == key->setting && old.keys[k].frame != frame;
+            }
+            if (frame >= 0 && key->frame != frame && left > 1) {
+                node->keys[node->key_count++] = *key;
+            } else if (frame >= 0 && key->frame != frame) {
+                show_keys(node, key, 1, (Timing){1, 1, false}, 0);
+            }
+        }
+    }
+}

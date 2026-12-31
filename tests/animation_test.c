@@ -135,6 +135,33 @@ static void check_record(void)
     check(animation_record(&graph, &before, 2, true) && nodes[1].key_count == 3, "removing a node makes no keys");
 }
 
+static void check_menu(void)
+{
+    static Graph graph;
+    ReadError error;
+    graph_read(&graph, "g = Group\n  r = Rectangle\n  keys r width 1 5 3 9 even 5 2\n  keys r height 1 4 5 6\nend\n"
+        "m = Move g\nkeys m right 1 0 5 8 even\no = Output m frames 8 ending Stops_at_the_end\n", 0, &error);
+    const Timing timing = animation_timing(&graph);
+    Node *inner = &graph.nodes[1], *move = &graph.nodes[2];
+    check(animation_has_keys(&graph, 0, 2) && !animation_has_keys(&graph, 2, 2)
+            && animation_has_keys(&graph, NO_NODE, 2),
+        "a box has the keys of everything in it");
+    check(animation_get_way(&graph, NO_NODE, 4) == -1 && animation_get_way(&graph, 2, 4) == KEY_EVEN,
+        "the way is known, if it is the same for all");
+    animation_set_way(&graph, NO_NODE, 4, KEY_JUMP);
+    check(animation_get_way(&graph, NO_NODE, 4) == KEY_JUMP && inner->keys[0].way == KEY_SMOOTH, "it can be changed");
+    check(animation_copy(&graph, 0, timing, 0, 7) && inner->key_count == 7 && inner->keys[3].value == 5
+            && move->key_count == 2, "a frame can be copied for one node");
+    animation_remove(&graph, NO_NODE, 7);
+    check(inner->key_count == 5 && move->key_count == 2, "keys can be removed at one frame");
+    animation_show(&graph, timing, 4);
+    animation_remove(&graph, NO_NODE, 4);
+    check(inner->key_count == 2 && inner->settings[1] == 4 && move->key_count == 0 && move->settings[0] == 0,
+        "the last key of a setting goes too, and leaves its value");
+    animation_remove(&graph, NO_NODE, -1);
+    check(inner->key_count == 0, "or all of them can go");
+}
+
 static void check_room(void)
 {
     static Node node;
@@ -153,6 +180,7 @@ int main(void)
     check_kinds();
     check_files();
     check_record();
+    check_menu();
     check_room();
     return failures == 0 ? 0 : 1;
 }
