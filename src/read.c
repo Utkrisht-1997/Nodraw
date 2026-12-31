@@ -250,6 +250,9 @@ static bool read_node(Graph *graph, int group, const Token *name, Reader *reader
         } else if (attachable && next.kind == TOKEN_NUMBER && is_word(&token, "distance")) {
             graph->nodes[index].attached[inputs - 1].distance = next.number;
             token = token_read(reader);
+        } else if (attachable && next.kind == TOKEN_NUMBER && is_word(&token, "shift")) {
+            graph->nodes[index].attached[inputs - 1].shift = next.number;
+            token = token_read(reader);
         } else if (choice >= 0) {
             if (!read_setting(graph, index, name, &token, choice, choice, seed, error)) {
                 return false;
@@ -383,7 +386,7 @@ static bool read_place(Graph *graph, int group, Reader *reader, ReadError *error
     return true;
 }
 
-// Reads the rest of a line such as "attach sword 2 above 1 distance 3".
+// Reads the rest of a line such as "attach sword 2 above 1 distance 3 shift 2".
 static bool read_attach(Graph *graph, int group, Reader *reader, ReadError *error)
 {
     const int line = reader->line;
@@ -392,13 +395,16 @@ static bool read_attach(Graph *graph, int group, Reader *reader, ReadError *erro
     const Token side = token_read(reader), other = token_read(reader);
     Token next = token_read(reader);
     const int row = find_row(graph, index, &number);
-    Attachment attachment = {side.kind == TOKEN_WORD ? find_side(&side) : SIDE_NONE, find_row(graph, index, &other), 0};
+    Attachment attachment = {.side = side.kind == TOKEN_WORD ? find_side(&side) : SIDE_NONE};
+    attachment.to = find_row(graph, index, &other);
     bool complete = true;
-    if (next.kind == TOKEN_WORD && is_word(&next, "distance")) {
-        next = token_read(reader);
-        complete = next.kind == TOKEN_NUMBER;
-        attachment.distance = next.number;
-        next = token_read(reader);
+    for (int i = 0; complete && i < 2; i++) {
+        if (next.kind == TOKEN_WORD && is_word(&next, i == 0 ? "distance" : "shift")) {
+            next = token_read(reader);
+            complete = next.kind == TOKEN_NUMBER;
+            *(i == 0 ? &attachment.distance : &attachment.shift) = next.number;
+            next = token_read(reader);
+        }
     }
     complete = complete && is_line_end(&next) && attachment.side != SIDE_NONE;
     return (complete && graph_attach(graph, index, row, attachment))

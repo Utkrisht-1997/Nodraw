@@ -242,9 +242,12 @@ static void attach(const Node *node, Object sections[NODE_MAX_INPUTS], int input
     attach(node, sections, attached->to, done);
     Object *other = &sections[attached->to];
     const Box box = box_around(other->layers, other->count);
-    move_object(object, (box.left + box.right) / 2, (box.top + box.bottom) / 2);
+    const bool sideways = attached->side == SIDE_LEFT || attached->side == SIDE_RIGHT;
+    // Before the two meet, because how far a round object sinks in depends on where it is.
+    const double shift = attached->side == SIDE_MIDDLE ? 0 : attached->shift;
+    move_object(object, (box.left + box.right) / 2 + (sideways ? 0 : shift),
+        (box.top + box.bottom) / 2 + (sideways ? shift : 0));
     if (attached->side != SIDE_MIDDLE) {
-        const bool sideways = attached->side == SIDE_LEFT || attached->side == SIDE_RIGHT;
         const bool before = attached->side == SIDE_ABOVE || attached->side == SIDE_LEFT;
         if (sideways) {
             swap_axes(object);
