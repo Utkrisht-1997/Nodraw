@@ -1,0 +1,13 @@
+# A tree. Together in the box Crown decides whether the leaves look like one crown or like three balls.
+Trunk = Rectangle Width 6 Height 18
+Bark = Colorize Trunk Palette Custom Color 8009484
+Ball = Ellipse Width 14 Height 14
+Green = Colorize Ball Palette Custom Color 5028864
+Left = Move Green Right -6 Down 6
+Right = Move Green Right 6 Down 6
+Leaves = Combine Green Left Right
+Crown = Shade Leaves Light From_top_left Together 50
+Low = Move Bark Down 13
+Tree = Combine Low Crown
+Middle = Move Tree Down -7
+Result = Output Middle Canvas 32

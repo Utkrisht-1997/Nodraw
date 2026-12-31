@@ -111,8 +111,10 @@ static bool join_inputs(const Value *const *inputs, Object *object, Object secti
         const int first = next;
         for (int j = 0; j < sections[i].count; j++) {
             sections[i].layers[j].group += first;
+            sections[i].layers[j].crown += sections[i].layers[j].crown > 0 ? first : 0;
             // Attached layers have the group of another one, so the last layer may not have the last group.
             next = sections[i].layers[j].group >= next ? sections[i].layers[j].group + 1 : next;
+            next = sections[i].layers[j].crown > next ? sections[i].layers[j].crown : next;
         }
     }
     return true;
@@ -588,6 +590,33 @@ static bool shade_layers(Part *layers, int count, const Hole *holes, ShadedImage
     return true;
 }
 
+// Puts one dome over all layers that are lit as one. Hidden ones count, so that closing an eye changes no other layer.
+static void place_domes(Object *object)
+{
+    for (int i = 0; i < object->count; i++) {
+        const int crown = object->layers[i].crown;
+        // Without a crown, or when an earlier layer of it has already made the dome.
+        if (crown == 0 || object->layers[i].surface.dome.share > 0) {
+            continue;
+        }
+        Box all = {INFINITY, -INFINITY, INFINITY, -INFINITY};
+        for (int j = i; j < object->count; j++) {
+            if (object->layers[j].crown == crown) {
+                const Box box = box_around(&object->layers[j], 1);
+                all = (Box){fmin(all.left, box.left), fmax(all.right, box.right), fmin(all.top, box.top),
+                    fmax(all.bottom, box.bottom)};
+            }
+        }
+        const Point middle = {(all.left + all.right) / 2, (all.top + all.bottom) / 2};
+        for (int j = i; j < object->count && all.right > all.left && all.bottom > all.top; j++) {
+            Part *part = &object->layers[j];
+            if (part->crown == crown) {
+                part->surface.dome = (Dome){middle, all.right - all.left, all.bottom - all.top, part->together};
+            }
+        }
+    }
+}
+
 bool object_shade(const Object *object, int canvas, ShadedImage *shaded)
 {
     // A copy, because other nodes may use the same object.
@@ -597,6 +626,7 @@ bool object_shade(const Object *object, int canvas, ShadedImage *shaded)
     }
     bool created = place_groups(&placed, (Point){canvas / 2.0, canvas / 2.0})
         && shaded_create(shaded, canvas, canvas);
+    place_domes(&placed);
     for (int i = 0; created && i < placed.count; i++) {
         Part *part = &placed.layers[i];
         // A color of its own doesn't follow the palette.
@@ -653,7 +683,10 @@ static bool run_shade(const double *settings, const Value *const *inputs, Value 
         return false;
     }
     for (int i = 0; i < output->object.count; i++) {
-        output->object.layers[i].light = (int)settings[0];
+        Part *part = &output->object.layers[i];
+        part->light = (int)settings[0];
+        part->crown = settings[1] > 0;
+        part->together = settings[1] / 100;
     }
     return true;
 }

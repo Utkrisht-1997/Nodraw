@@ -37,6 +37,9 @@ typedef struct {
     int group;   // Layers with the same number line up with the pixels together.
     bool attached; // Follows the parts of its group that are not attached.
     int light;     // A choice of the Shade node. 0 is from the top left.
+    // Layers with the same number, if it isn't 0, are lit as one. Together is how much, from 0 to 1.
+    int crown;
+    double together;
     const Palette *palette; // Used instead of the one in Colorize, unless it is NULL. Never freed.
     // If it isn't 0, this is not a shape, but a line around that many layers before it.
     int around;

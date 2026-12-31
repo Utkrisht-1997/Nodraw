@@ -261,6 +261,43 @@ static int count_changes(const Image *a, const Image *b, bool right_half)
 }
 
 // Changes one of two balls, then both, then both after one of them was already changed.
+static bool draw(const char *end, Image *image)
+{
+    char text[640];
+    snprintf(text, sizeof(text), "a = Ellipse width 9 height 9\nl = Move a right -8\nr = Move a right 8\n%s", end);
+    Graph graph;
+    ReadError error;
+    return graph_read(&graph, text, 0, &error) && graph_run(&graph, graph.count - 1, image);
+}
+
+// Changes that only concern Together of the Shade node, with one ball on each side.
+static void check_together(void)
+{
+    static const char *const ends[] = {
+        "both = Combine l r\no = Output both",
+        "both = Combine l r\ns = Shade both together 100\no = Output s",
+        "both = Combine l r\ns = Shade both together 100\nt = Shade s\no = Output t",
+        "s = Shade l together 100\nt = Shade r together 100\nboth = Combine s t\no = Output both",
+        "s = Shade l together 100\nboth = Combine s r\no = Output both",
+        "both = Combine l r\nhide both 2\ns = Shade both together 100\no = Output s",
+    };
+    Image images[6] = {0};
+    bool ran = true;
+    for (int i = 0; i < 6; i++) {
+        ran = ran && draw(ends[i], &images[i]);
+    }
+    check(ran && count_changes(&images[0], &images[1], false) > 0 && count_changes(&images[0], &images[1], true) > 0,
+        "Together lights both balls as one");
+    check(ran && count_changes(&images[0], &images[2], false) + count_changes(&images[0], &images[2], true) == 0,
+        "a later Shade node ends it");
+    check(ran && count_changes(&images[3], &images[4], false) == 0 && count_changes(&images[1], &images[3], false) > 0,
+        "two groups that are lit as one stay apart in Combine");
+    check(ran && count_changes(&images[1], &images[5], false) == 0, "hiding one ball doesn't change the other");
+    for (int i = 0; i < 6; i++) {
+        image_free(&images[i]);
+    }
+}
+
 static void check_one_layer(const char *node, const char *choice, const char *other_choice)
 {
     char lines[4][128] = {"both = Combine l r"};
@@ -501,6 +538,7 @@ int main(void)
     check_meeting();
     check_steady();
     check_attached_order();
+    check_together();
     check_one_layer("Shade", "light From_right", "light From_bottom");
     check_one_layer("Colorize", "palette Fire", "palette Classic");
     check_one_layer("Colorize", "palette Fire", "palette Custom");

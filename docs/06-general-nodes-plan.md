@@ -202,7 +202,7 @@ Several boxes become one. It can be used again and again, and each use can be di
 | 42c | Undo and redo | Take back a mistake |
 | 42d | An empty picture | Start without the sword. **Keep surface** and **Keep material** are the new names of "Same surface" and "Same material" |
 | 42e | Plain colour | A choice in Colorize: one colour everywhere, without light |
-| 42f | One light for several shapes | Shade the leaves of a tree as one crown, or anything between that and single shapes |
+| 42f | One light for several shapes: **Together** in Shade | Shade the leaves of a tree as one crown, or anything between that and single shapes |
 | 42g | Shadows inside the picture | The leaves throw a shadow on the trunk, and it moves with Light |
 | 42h | Center, and shifting an attached object | Put an object in the middle. Move an attached one sideways without a Move node |
 | 42i | Hollow shapes, and which edges bend | A ring or a frame. A trunk that isn't dark where it stands on the ground |
