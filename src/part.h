@@ -82,6 +82,7 @@ typedef struct {
     int shadow;                // The same as in Part, and which way it falls: -1, 0 or 1.
     int shadow_x, shadow_y;
     Light facing;              // Which way the surface faces. All 0 for an outline.
+    double height;             // How many pixels it sticks out. It lies on what it covers.
 } ShadedPixel;
 
 // A picture that is shaded but has no colours yet. Pixels are stored in rows.
@@ -109,11 +110,13 @@ bool shaded_clean(ShadedImage *shaded);
 // gets the new color instead of a second line. Returns false in the same case.
 bool shaded_outline(ShadedImage *shaded, Color color);
 
-// What the pixels of an image say. The last two are for a game that has its own light.
+// What the pixels of an image say. All but the first are for a game that has its own light.
 typedef enum {
     DRAW_FINISHED,
     DRAW_COLORS,  // Without any light or shadow.
     DRAW_NORMALS, // Which way the surface faces: red is right, green is up and blue is towards the viewer.
+    DRAW_HEIGHTS, // How far it sticks out. White is as high as the image is wide.
+    DRAWING_COUNT,
 } Drawing;
 
 // Pixels of the image where nothing is shaded are left alone.
