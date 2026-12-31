@@ -814,6 +814,7 @@ static void set_color(const double *settings, bool plain, Object *object)
     }
     for (int i = 0; i < object->count; i++) {
         memcpy(object->layers[i].own, shades, sizeof(shades));
+        object->layers[i].gradient.steps = 0;
         object->layers[i].custom = true;
         object->layers[i].shine = plain ? 0 : settings[PALETTE_SHADES] / 100;
     }
@@ -1051,7 +1052,49 @@ static bool run_colorize(const double *settings, const Value *const *inputs, Val
         part->palette = to_palette(settings[0]);
         // The last node counts, so a color from an earlier one must go.
         memset(part->own, 0, sizeof(part->own));
+        part->gradient.steps = 0;
         part->custom = false;
+    }
+    return true;
+}
+
+static Color mix(Color a, Color b, double part)
+{
+    return (Color){(uint8_t)lround(a.r + (b.r - a.r) * part), (uint8_t)lround(a.g + (b.g - a.g) * part),
+        (uint8_t)lround(a.b + (b.b - a.b) * part), 255};
+}
+
+// The settings are the kind, the colors at the start, in the middle and at the end, the number of steps, how they meet,
+// and the direction. The whole object has one gradient, from one side to the other.
+static bool run_gradient(const double *settings, const Value *const *inputs, Value *output)
+{
+    Object *object = &output->object;
+    if (!object_create(object, inputs[0]->object.layers, inputs[0]->object.count)) {
+        return false;
+    }
+    Gradient gradient = {(int)settings[4], .round = settings[0] == 1, .checkered = settings[5] == 1};
+    const Color start = to_color(settings[1]), end = to_color(settings[3]);
+    const Color middle = settings[2] < 0 ? mix(start, end, 0.5) : to_color(settings[2]);
+    for (int i = 0; i < gradient.steps; i++) {
+        const double along = 2.0 * i / (gradient.steps - 1);
+        gradient.colors[i] = along < 1 ? mix(start, middle, along) : mix(middle, end, along - 1);
+    }
+    const Box box = box_around(object->layers, object->count);
+    const double right = (box.right - box.left) / 2, down = (box.bottom - box.top) / 2;
+    const Point center = {box.left + right, box.top + down};
+    const Point way = point_rotate((Point){0, 1}, (Point){0, 0}, settings[6]);
+    // As far as the corner that is the furthest away in this direction.
+    const double half = gradient.round ? fmax(right, down) : fabs(way.x) * right + fabs(way.y) * down;
+    const Point from = gradient.round ? center : point_move(center, -way.x * half, -way.y * half);
+    const Point to = point_move(center, way.x * half, way.y * half);
+    for (int i = 0; i < object->count; i++) {
+        Part *layer = &object->layers[i];
+        shape_start_grain(&layer->shape);
+        gradient.from = shape_grain(&layer->shape, from);
+        gradient.to = shape_grain(&layer->shape, to);
+        layer->gradient = gradient;
+        layer->shine = layer->custom ? layer->shine : 0;
+        layer->custom = true;
     }
     return true;
 }
@@ -1125,6 +1168,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_NOISE] = run_noise,
     [NODE_SHADE] = run_shade,
     [NODE_COLORIZE] = run_colorize,
+    [NODE_GRADIENT] = run_gradient,
     [NODE_OUTLINE] = run_outline,
     [NODE_OUTPUT] = run_output,
 };

@@ -16,6 +16,8 @@ static const char *const left_edges[] = {"Left bends", "Left flat", NULL};
 static const char *const noises[] = {"Shades", "Bumps", "Color", "Edges", NULL};
 static const char *const kinds[] = {"Single picture", "Tile", "Tile sideways", "Tile up and down", NULL};
 static const char *const curves[] = {"Line", "Line with flat ends", "Filled", NULL};
+static const char *const gradients[] = {"Straight", "Round", NULL};
+static const char *const gradient_edges[] = {"Clear edges", "Checkered", NULL};
 static const char *const turnings[] = {"Copies turn", "Copies stay upright", NULL};
 static const char *const directions[] = {"Left and right", "Up and down", NULL};
 
@@ -79,6 +81,10 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
         {{"Palette", 1, 0, 3, palettes}, {"Color", 0x9646BE, 0, 0xFFFFFF, NULL, true},
             {"Darkest", -1, -1, 0xFFFFFF, NULL, true}, {"Dark", -1, -1, 0xFFFFFF, NULL, true},
             {"Brightest", -1, -1, 0xFFFFFF, NULL, true}, {"Shine", 0, 0, 100, NULL, false, true}}},
+    [NODE_GRADIENT] = {"Gradient", VALUE_OBJECT, 1, {VALUE_OBJECT},
+        {{"Kind", 0, 0, 1, gradients}, {"Start", 0x3B5DC9, 0, 0xFFFFFF, NULL, true},
+            {"Middle", -1, -1, 0xFFFFFF, NULL, true}, {"End", 0xF4B41B, 0, 0xFFFFFF, NULL, true}, {"Steps", 6, 2, 16},
+            {"Edges", 0, 0, 1, gradient_edges}, {"Degrees", 0, -360, 360}}},
     [NODE_SHADE] = {"Shade", VALUE_OBJECT, 1, {VALUE_OBJECT}, 
         {{"Light", 0, 0, 8, lights}, {"Together", 0, 0, 100, NULL, false, true},
             {"Shadows", 0, 0, 16}, {"Raised", 0, 0, 32}}},
