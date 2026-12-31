@@ -520,6 +520,12 @@ static bool is_same_value(const Node *a, const Node *b, int setting)
         }
         return same;
     }
+    if (setting < NODE_MAX_SETTINGS) {
+        const Range *first = &a->ranges[setting], *second = &b->ranges[setting];
+        if (first->on != second->on || (first->on && (first->from != second->from || first->to != second->to))) {
+            return false;
+        }
+    }
     if (setting < NODE_MAX_SETTINGS && node_info(a->kind)->settings[setting].text) {
         return strcmp(a->text, b->text) == 0;
     }
@@ -528,6 +534,9 @@ static bool is_same_value(const Node *a, const Node *b, int setting)
 
 static void copy_value(Node *to, const Node *from, int setting)
 {
+    if (setting < NODE_MAX_SETTINGS) {
+        to->ranges[setting] = from->ranges[setting];
+    }
     if (setting == OWN_POINTS) {
         memcpy(to->points, from->points, sizeof(to->points));
         to->point_count = from->point_count;

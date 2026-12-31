@@ -21,7 +21,7 @@ add_library(options INTERFACE)
 add_library(engine STATIC
   src/animation.c src/bend.c src/curve.c src/draw.c src/font.c src/graph.c src/image.c src/letters.c src/nodes.c src/noise.c src/panel.c src/part.c src/png.c
   src/point.c src/read.c src/run.c src/seed.c src/sheet.c src/shade.c src/shape.c src/surface.c src/tileset.c src/token.c
-  src/write.c
+  src/variation.c src/write.c
   src/history.c)
 target_include_directories(engine PUBLIC src)
 target_link_libraries(engine PUBLIC options)
@@ -189,6 +189,10 @@ add_test(NAME letters COMMAND letters_test)
 add_executable(font_test tests/font_test.c)
 target_link_libraries(font_test PRIVATE engine)
 add_test(NAME font COMMAND font_test)
+
+add_executable(variation_test tests/variation_test.c)
+target_link_libraries(variation_test PRIVATE engine)
+add_test(NAME variation COMMAND variation_test)
 
 add_executable(sheet_test tests/sheet_test.c)
 target_link_libraries(sheet_test PRIVATE engine)

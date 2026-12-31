@@ -267,6 +267,16 @@ static void add_node(Writer *writer, int index)
         }
         add(text, "\"\n");
     }
+    for (int i = 0; i < NODE_MAX_SETTINGS; i++) {
+        if (node->ranges[i].on) {
+            start_line(writer, node->group, "vary");
+            add_word(text, node->name);
+            add_word(text, info->settings[i].name);
+            add_number(text, round(node->ranges[i].from * 10000.0) / 10000);
+            add_number(text, round(node->ranges[i].to * 10000.0) / 10000);
+            add(text, "\n");
+        }
+    }
     add_keys(writer, node);
     add_box(writer, index);
     add_shown(writer, index);
