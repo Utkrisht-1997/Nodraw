@@ -344,6 +344,10 @@ static int copy_node(Editor *editor, Graph *graph, int index, bool to_originals)
             (to_originals ? originals.places : editor->places)[next++] = places[i];
         }
     }
+    if (copy != NO_NODE && to_originals) {
+        // A file can only have one with each name.
+        graph_put(to, copy, NO_NODE, from->nodes[index].name);
+    }
     return copy;
 }
 
@@ -363,7 +367,7 @@ static void rename_original(const Graph *graph, int index)
 {
     if (graph->nodes[index].kind == NODE_GROUP && count_copies(graph, index) == 1) {
         const int original = graph_first_original(&originals.graph, graph->nodes[index].original);
-        SDL_strlcpy(originals.graph.nodes[original].name, graph->nodes[index].name, NODE_NAME_SIZE);
+        graph_put(&originals.graph, original, originals.graph.nodes[original].group, graph->nodes[index].name);
     }
 }
 
@@ -793,15 +797,21 @@ static void add_originals(Editor *editor, Graph *graph, int group)
     }
 }
 
-void editor_arrange(Editor *editor, Graph *graph)
+static void find_places(const Graph *graph, Point places[GRAPH_MAX_NODES])
 {
-    layout_nodes(graph, editor->places);
+    layout_nodes(graph, places);
     for (int i = 0; i < graph->count; i++) {
         const Node *node = &graph->nodes[i];
-        editor->places[i] = node->placed ? (Point){node->x, node->y} : editor->places[i];
+        places[i] = node->placed ? (Point){node->x, node->y} : places[i];
     }
+}
+
+void editor_arrange(Editor *editor, Graph *graph, const Graph *saved)
+{
+    find_places(graph, editor->places);
+    originals.graph = *saved;
+    find_places(&originals.graph, originals.places);
     editor->inside = NO_NODE;
-    originals.graph.count = 0;
     editor->fitted = true;
     editor->panning = false;
     editor->dragged = NO_NODE;
@@ -813,16 +823,25 @@ void editor_arrange(Editor *editor, Graph *graph)
     editor->target = NO_NODE;
     editor->message = "";
     editor->reason[0] = '\0';
-    add_originals(editor, graph, NO_NODE);
+    if (saved->count == 0) {
+        add_originals(editor, graph, NO_NODE);
+    }
 }
 
-void editor_store_places(const Editor *editor, Graph *graph)
+static void store_places(Graph *graph, const Point places[GRAPH_MAX_NODES])
 {
     for (int i = 0; i < graph->count; i++) {
         graph->nodes[i].placed = true;
-        graph->nodes[i].x = editor->places[i].x;
-        graph->nodes[i].y = editor->places[i].y;
+        graph->nodes[i].x = places[i].x;
+        graph->nodes[i].y = places[i].y;
     }
+}
+
+const Graph *editor_store_places(const Editor *editor, Graph *graph)
+{
+    store_places(graph, editor->places);
+    store_places(&originals.graph, originals.places);
+    return &originals.graph;
 }
 
 static bool begin_menu(const char *name)

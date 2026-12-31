@@ -15,10 +15,11 @@ void save_ask(SDL_Window *window);
 
 // Adds .txt if the name has no ending. Returns the path that was used, which must be freed with SDL_free,
 // or NULL if nothing was saved. SDL_GetError then says why.
-char *save_graph(const char *path, const Graph *graph);
+char *save_graph(const char *path, const Graph *graph, const Graph *originals);
 
 // Returns false if the file has no usable graph. SDL_GetError then says why.
-bool open_graph(const char *path, Graph *graph);
+// A file that a person wrote usually has no originals.
+bool open_graph(const char *path, Graph *graph, Graph *originals);
 
 // The part of a path after the last slash.
 const char *open_file_name(const char *path);

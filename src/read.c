@@ -7,6 +7,7 @@
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // Works like printf. Always returns false, so that callers can return it.
@@ -451,16 +452,72 @@ static bool read_result(Graph *graph, int group, Reader *reader, ReadError *erro
     return true;
 }
 
+// Reads the rest of a line such as "own guard plank width eye".
+static bool read_own(Graph *graph, int group, Reader *reader, ReadError *error)
+{
+    const int line = reader->line;
+    Token word;
+    const int index = read_path(graph, group, reader, &word);
+    bool known = index != NO_NODE && word.kind == TOKEN_WORD;
+    while (known && word.kind == TOKEN_WORD) {
+        const int setting = is_word(&word, "eye") ? NODE_MAX_SETTINGS
+                                                  : find_setting(node_info(graph->nodes[index].kind), &word);
+        known = setting >= 0;
+        graph->nodes[index].own[known ? setting : 0] |= known;
+        word = token_read(reader);
+    }
+    return (known && is_line_end(&word)) || fail(error, line, "\"own\" needs a node and its settings after it");
+}
+
+// Reads the rest of a line such as "from guard_2 plank = guard plank".
+static bool read_from(Graph *graph, const Graph *originals, Reader *reader, ReadError *error)
+{
+    const int line = reader->line;
+    Token next;
+    const int index = read_path(graph, NO_NODE, reader, &next);
+    const int original = next.kind == TOKEN_EQUALS ? read_path(originals, NO_NODE, reader, &next) : NO_NODE;
+    if (index == NO_NODE || original == NO_NODE || !is_line_end(&next)
+        || graph->nodes[index].kind != originals->nodes[original].kind) {
+        return fail(error, line, "\"from\" needs a node, a = and an original of the same kind");
+    }
+    for (int i = original; graph == originals && i != NO_NODE; i = originals->nodes[i].original) {
+        if (i == index) {
+            return fail(error, line, "%s can't be copied from itself", graph->nodes[index].name);
+        }
+    }
+    graph->nodes[index].original = original;
+    return true;
+}
+
 bool graph_read(Graph *graph, const char *text, uint32_t seed, ReadError *error)
 {
+    // Too big for the stack on Windows.
+    Graph *originals = malloc(sizeof(Graph));
+    if (originals == NULL) {
+        return fail(error, 0, "there is not enough memory");
+    }
+    const bool read = graph_read_all(graph, originals, text, seed, error);
+    for (int i = 0; i < graph->count; i++) {
+        graph->nodes[i].original = NO_NODE;
+    }
+    free(originals);
+    return read;
+}
+
+bool graph_read_all(Graph *graph, Graph *originals, const char *text, uint32_t seed, ReadError *error)
+{
     *graph = (Graph){0};
+    *originals = (Graph){0};
+    Graph *const picture = graph;
+    int originals_line = 0;
     *error = (ReadError){0};
-    enum { COMMAND_COUNT = 7 };
+    enum { COMMAND_COUNT = 8 };
     static const struct {
         const char *word;
         bool (*read)(Graph *graph, int group, Reader *reader, ReadError *error);
     } commands[COMMAND_COUNT] = {{"show", read_show}, {"hide", read_hide}, {"place", read_place},
-        {"attach", read_attach}, {"connect", read_connect}, {"open", read_open}, {"result", read_result}};
+        {"attach", read_attach}, {"connect", read_connect}, {"open", read_open}, {"result", read_result},
+        {"own", read_own}};
     // The innermost group that hasn't ended yet.
     int group = NO_NODE, first_line[GRAPH_MAX_NODES];
     Reader reader = {text, 1};
@@ -476,6 +533,15 @@ bool graph_read(Graph *graph, const char *text, uint32_t seed, ReadError *error)
             if (!commands[command].read(graph, group, &reader, error)) {
                 return false;
             }
+        } else if (group == NO_NODE && is_command(&token, "from", reader)) {
+            if (!read_from(graph, originals, &reader, error)) {
+                return false;
+            }
+        } else if (group == NO_NODE && originals_line == 0 && is_command(&token, "originals", reader)) {
+            originals_line = token.line;
+            graph = originals;
+        } else if (group == NO_NODE && graph == originals && is_command(&token, "end", reader)) {
+            graph = picture;
         } else if (is_command(&token, "end", reader)) {
             if (group == NO_NODE) {
                 return fail(error, token.line, "there is no Group that could end here");
@@ -487,9 +553,15 @@ bool graph_read(Graph *graph, const char *text, uint32_t seed, ReadError *error)
             if (!read_node(graph, group, &token, &reader, seed, error)) {
                 return false;
             }
+            if (graph == originals && graph->nodes[index].kind == NODE_OUTPUT) {
+                return fail(error, token.line, "Output can't be an original, because it shows the picture");
+            }
             first_line[index] = token.line;
             group = graph->nodes[index].kind == NODE_GROUP ? index : group;
         }
+    }
+    if (group == NO_NODE && graph == originals) {
+        return fail(error, originals_line, "\"originals\" needs an \"end\" after the last one");
     }
     return group == NO_NODE
         || fail(error, first_line[group], "%s needs an \"end\" after its last node", graph->nodes[group].name);

@@ -31,7 +31,7 @@ static bool same_picture(const Graph *a, const Graph *b, bool all)
 static bool write_and_read(const Graph *graph, Graph *again)
 {
     ReadError error = {0};
-    char *text = graph_write(graph);
+    char *text = graph_write(graph, NULL);
     const bool read = text != NULL && graph_read(again, text, 0, &error) && again->count == graph->count;
     printf("%s%s\n", text != NULL ? text : "no text", error.message);
     free(text);
@@ -251,6 +251,21 @@ static void change_randomly(Graph *graph)
     }
 }
 
+// Takes away what a file can't have and what makes no difference, such as an attached object that is gone.
+static void clean(Graph *graph)
+{
+    for (int i = 0; i < graph->count * NODE_MAX_INPUTS; i++) {
+        Node *node = &graph->nodes[i / NODE_MAX_INPUTS];
+        Attachment *attached = &node->attached[i % NODE_MAX_INPUTS];
+        const bool there = node->inputs[i % NODE_MAX_INPUTS] != NO_NODE;
+        if (!there || node->inputs[attached->to] == NO_NODE || attached->side == SIDE_NONE) {
+            *attached = (Attachment){0};
+        }
+        node->hidden_inputs[i % NODE_MAX_INPUTS] = there && node->hidden_inputs[i % NODE_MAX_INPUTS];
+        node->shown[0] = node->shown[0] && node->group != NO_NODE;
+    }
+}
+
 static void check_random(void)
 {
     static Graph graph, again;
@@ -261,18 +276,9 @@ static void check_random(void)
         for (int i = 0; i < 60; i++) {
             change_randomly(&graph);
         }
-        // Only an attached object that is there can be saved.
-        for (int i = 0; i < graph.count * NODE_MAX_INPUTS; i++) {
-            Node *node = &graph.nodes[i / NODE_MAX_INPUTS];
-            Attachment *attached = &node->attached[i % NODE_MAX_INPUTS];
-            const bool there = node->inputs[i % NODE_MAX_INPUTS] != NO_NODE;
-            *attached = there && node->inputs[attached->to] != NO_NODE && attached->side != SIDE_NONE ? *attached
-                                                                                                  : (Attachment){0};
-            node->hidden_inputs[i % NODE_MAX_INPUTS] = there && node->hidden_inputs[i % NODE_MAX_INPUTS];
-            node->shown[0] = node->shown[0] && node->group != NO_NODE;
-        }
+        clean(&graph);
         ReadError error = {0};
-        char *text = graph_write(&graph);
+        char *text = graph_write(&graph, NULL);
         const bool same = text != NULL && graph_read(&again, text, 0, &error) && same_graph(&graph, &again);
         late += text != NULL && strstr(text, "\nconnect") != NULL;
         if (!same && wrong++ == 0) {
@@ -282,6 +288,84 @@ static void check_random(void)
     }
     printf("%d of 3000 are wrong, %d have late lines\n", wrong, late);
     check(wrong == 0 && late > 0, "boxes made in any way are the same");
+}
+
+static bool same_links(const Graph *a, const Graph *from, const Graph *b, const Graph *again)
+{
+    bool same = same_graph(a, b);
+    for (int i = 0; same && i < a->count * b->count; i++) {
+        const Node *left = &a->nodes[i / b->count], *right = &b->nodes[i % b->count];
+        if (same_path(a, i / b->count, b, i % b->count)) {
+            same = same_path(from, left->original, again, right->original)
+                && (left->original == NO_NODE || memcmp(left->own, right->own, sizeof(left->own)) == 0);
+        }
+    }
+    return same;
+}
+
+// Makes an original of every box, as the editor does it, and boxes from random originals.
+static void check_originals(void)
+{
+    static Graph graph, originals, again, originals_again;
+    int wrong = 0, copied = 0;
+    for (int seed = 0; seed < 1000; seed++) {
+        srand((unsigned)seed);
+        graph = originals = (Graph){0};
+        for (int i = 0; i < 30; i++) {
+            change_randomly(&graph);
+        }
+        for (int i = 0; i < 8; i++) {
+            const bool back = i % 2 == 1 && originals.count > 0;
+            Graph *from = back ? &originals : &graph, *to = back ? &graph : &originals;
+            const int box = rand() % (from->count + 1), first = to->count;
+            if (box == from->count || from->nodes[box].kind != NODE_GROUP) {
+                continue;
+            }
+            bool marked[GRAPH_MAX_NODES] = {[0] = false};
+            marked[box] = true;
+            graph_put(to, graph_copy(to, from, box, back), NO_NODE, from->nodes[box].name);
+            for (int j = 0, next = first; j < from->count && next < to->count; j++) {
+                if (graph_is_marked(from, j, marked)) {
+                    Node *node = &graph.nodes[back ? next : j];
+                    node->original = back ? j : next;
+                    memset(node->own, 0, sizeof(node->own));
+                    // Only settings that this kind has.
+                    node->own[0] = node->kind == NODE_ELLIPSE && rand() % 2 == 0;
+                    node->own[NODE_MAX_SETTINGS] = node->kind != NODE_GROUP && rand() % 3 == 0;
+                    next++;
+                }
+            }
+        }
+        clean(&graph);
+        clean(&originals);
+        for (int i = 0; i < originals.count; i++) {
+            copied += originals.nodes[i].original != NO_NODE;
+        }
+        ReadError error = {0};
+        char *text = graph_write(&graph, &originals);
+        const bool same = text != NULL && graph_read_all(&again, &originals_again, text, 0, &error)
+            && same_links(&graph, &originals, &again, &originals_again)
+            && same_links(&originals, &originals, &originals_again, &originals_again);
+        if (!same && wrong++ == 0) {
+            printf("%s\nseed %d, line %d: %s\n", text != NULL ? text : "no text", seed, error.line, error.message);
+        }
+        free(text);
+    }
+    printf("%d of 1000 are wrong, %d originals are copies\n", wrong, copied);
+    check(wrong == 0 && copied > 0, "originals and their copies still know each other");
+
+    // The result of the first one comes last now.
+    ReadError error;
+    char reason[160];
+    graph_read(&originals, "a = Group\nb = Ellipse\nend\nc = Group\nd = Ellipse\nend", 0, &error);
+    const int last = graph_add(&originals, NODE_CUT);
+    graph_put(&originals, last, 0, "Last");
+    graph_use_result(&originals, last, reason, sizeof(reason));
+    char *text = graph_write(&graph, &originals);
+    check(text != NULL && graph_read_all(&again, &originals_again, text, 0, &error)
+            && strcmp(originals_again.nodes[0].name, "A") == 0,
+        "the menu keeps its order");
+    free(text);
 }
 
 int main(void)
@@ -296,5 +380,6 @@ int main(void)
     check_combine();
 
     check_random();
+    check_originals();
     return failures == 0 ? 0 : 1;
 }

@@ -44,9 +44,9 @@ const char *open_file_name(const char *path)
     return name;
 }
 
-char *save_graph(const char *path, const Graph *graph)
+char *save_graph(const char *path, const Graph *graph, const Graph *originals)
 {
-    char *text = graph_write(graph), *full = NULL, *unfinished = NULL;
+    char *text = graph_write(graph, originals), *full = NULL, *unfinished = NULL;
     const bool has_ending = SDL_strchr(open_file_name(path), '.') != NULL;
     SDL_asprintf(&full, "%s%s", path, has_ending ? "" : ".txt");
     SDL_asprintf(&unfinished, "%s.unfinished", path);
@@ -68,7 +68,7 @@ char *save_graph(const char *path, const Graph *graph)
     return saved ? full : NULL;
 }
 
-bool open_graph(const char *path, Graph *graph)
+bool open_graph(const char *path, Graph *graph, Graph *originals)
 {
     const char *name = open_file_name(path);
     SDL_PathInfo info;
@@ -82,7 +82,7 @@ bool open_graph(const char *path, Graph *graph)
     const char *mark = "\xEF\xBB\xBF";
     const size_t skip = SDL_strncmp(text, mark, 3) == 0 ? 3 : 0;
     ReadError error;
-    const bool read = graph_read(graph, text + skip, 0, &error);
+    const bool read = graph_read_all(graph, originals, text + skip, 0, &error);
     SDL_free(text);
     if (!read) {
         return SDL_SetError("%s, line %d: %s", name, error.line, error.message);

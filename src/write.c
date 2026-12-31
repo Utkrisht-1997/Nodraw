@@ -56,6 +56,7 @@ static void add_number(Text *text, double value)
 typedef struct {
     Text text;
     const Graph *graph;
+    bool originals; // The graph is that of the originals.
     bool written[GRAPH_MAX_NODES];                 // A group only is after its end.
     bool late[GRAPH_MAX_NODES][NODE_MAX_INPUTS]; // This line has to wait until all nodes are there.
 } Writer;
@@ -63,6 +64,9 @@ typedef struct {
 // Starts a line in this group.
 static void start_line(Writer *writer, int group, const char *word)
 {
+    if (writer->originals) {
+        add(&writer->text, "  ");
+    }
     for (int i = group; i != NO_NODE; i = writer->graph->nodes[i].group) {
         add(&writer->text, "  ");
     }
@@ -227,8 +231,10 @@ static void add_contents(Writer *writer, int group)
     for (int i = 0; i < graph->count; i++) {
         const int box = graph_box(graph, i, group);
         const int result = box != NO_NODE ? graph_result(graph, box) : NO_NODE;
-        // A group comes where its result is, because the nodes that need it are usually later.
-        if (box == NO_NODE || i != (result != NO_NODE ? result : box)) {
+        // A group comes where its result is, because the nodes that need it are usually later. The originals
+        // don't need each other, so they stay in the order of the menu.
+        const bool at_result = result != NO_NODE && !(writer->originals && group == NO_NODE);
+        if (box == NO_NODE || i != (at_result ? result : box)) {
             continue;
         }
         if (graph->nodes[box].kind != NODE_GROUP) {
@@ -271,11 +277,54 @@ static void add_late_lines(Writer *writer)
     }
 }
 
-char *graph_write(const Graph *graph)
+// Adds what every node was copied from, and what differs from that.
+static void add_links(Writer *writer, const Graph *originals)
+{
+    for (int i = 0; i < writer->graph->count; i++) {
+        const Node *node = &writer->graph->nodes[i];
+        if (node->original == NO_NODE) {
+            continue;
+        }
+        start_line(writer, NO_NODE, "from");
+        add_path(writer, NO_NODE, i);
+        add(&writer->text, " =");
+        const Graph *graph = writer->graph;
+        writer->graph = originals;
+        add_path(writer, NO_NODE, node->original);
+        writer->graph = graph;
+        add(&writer->text, "\n");
+        bool any = false;
+        // A group has no settings, and its eye is that of its result.
+        for (int j = 0; j <= NODE_MAX_SETTINGS && node->kind != NODE_GROUP; j++) {
+            if (node->own[j] && !any) {
+                start_line(writer, NO_NODE, "own");
+                add_path(writer, NO_NODE, i);
+                any = true;
+            }
+            if (node->own[j]) {
+                add_word(&writer->text, j == NODE_MAX_SETTINGS ? "eye" : node_info(node->kind)->settings[j].name);
+            }
+        }
+        add(&writer->text, any ? "\n" : "");
+    }
+}
+
+char *graph_write(const Graph *graph, const Graph *originals)
 {
     Writer writer = {.text = {malloc(1000), 0, 1000}, .graph = graph};
     add(&writer.text, "# A picture made with Nodraw\n");
     add_contents(&writer, NO_NODE);
     add_late_lines(&writer);
+    if (originals != NULL && originals->count > 0) {
+        add(&writer.text, "\n# My nodes, and which boxes were made from them\noriginals\n");
+        writer = (Writer){.text = writer.text, .graph = originals, .originals = true};
+        add_contents(&writer, NO_NODE);
+        add_late_lines(&writer);
+        add_links(&writer, originals);
+        add(&writer.text, "end\n");
+        writer.graph = graph;
+        writer.originals = false;
+        add_links(&writer, originals);
+    }
     return writer.text.start;
 }
