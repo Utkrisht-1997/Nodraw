@@ -386,7 +386,7 @@ static void draw_point(float x, float y)
     const float size = ImGui_GetFontSize() / 2;
     for (int i = 0; i < 2; i++) {
         const ImU32 color = i == 0 ? 0xFF000000u : 0xFFFFFFFFu;
-        const float thick = i == 0 ? 4 : 2, end = size + thick / 2;
+        const float thick = i == 0 ? 4.0f : 2.0f, end = size + thick / 2;
         ImDrawList_AddLineEx(list, (ImVec2){x - end, y}, (ImVec2){x + end, y}, color, thick, 0);
         ImDrawList_AddLineEx(list, (ImVec2){x, y - end}, (ImVec2){x, y + end}, color, thick, 0);
     }
