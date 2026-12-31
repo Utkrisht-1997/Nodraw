@@ -126,6 +126,7 @@ read_as_text(NODRAW_GODOT_SCRIPT godot/nodraw_picture.gd)
 read_as_text(NODRAW_HELP docs/help.md)
 # One text for each line, because a compiler only takes short ones.
 string(REPLACE "\\n\" \\\n    \"" "\",\n    \"" NODRAW_HELP "${NODRAW_HELP}")
+string(REPLACE "\\n\" \\\n    \"" "\\n\",\n    \"" NODRAW_GODOT_SHADER "${NODRAW_GODOT_SHADER}")
 # In the order of the menu. A line comes after the last one of a group.
 foreach(example sword hammer axe random_sword| snowman ghost dragon walk| tree oak flower daisy sunflower|
     bricks island meadow hills sunset| title font button flag)

@@ -3,7 +3,8 @@
 #ifndef NODRAW_GODOT_H
 #define NODRAW_GODOT_H
 
-#define GODOT_SHADER "@NODRAW_GODOT_SHADER@"
+static const char *const GODOT_SHADER[] = {
+    "@NODRAW_GODOT_SHADER@"};
 #define GODOT_SHADOW "@NODRAW_GODOT_SHADOW@"
 #define GODOT_SCRIPT "@NODRAW_GODOT_SCRIPT@"
 
