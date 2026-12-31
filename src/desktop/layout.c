@@ -29,7 +29,7 @@ int setting_count(const Node *node)
         return 5;
     }
     // A single picture has no speed.
-    if (kind == NODE_OUTPUT && node->settings[3] == 1) {
+    if (kind == NODE_OUTPUT && (node->settings[3] == 1 || node->settings[2] == KIND_PANEL)) {
         return 4;
     }
     // A round one has no direction.

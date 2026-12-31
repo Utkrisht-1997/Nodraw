@@ -9,10 +9,12 @@ Timing animation_timing(const Graph *graph)
     for (int i = 0; i < graph->count; i++) {
         if (graph->nodes[i].kind == NODE_OUTPUT) {
             const double *settings = graph->nodes[i].settings;
-            return (Timing){(int)settings[3], settings[4], settings[5] == 0};
+            const bool states = settings[2] == KIND_PANEL;
+            const int frames = states && settings[3] > MAX_STATES ? MAX_STATES : (int)settings[3];
+            return (Timing){frames, settings[4], settings[5] == 0, states};
         }
     }
-    return (Timing){1, 1, true};
+    return (Timing){1, 1, true, false};
 }
 
 bool key_set(Node *node, Key key)
@@ -133,6 +135,10 @@ static double find_value(const Key *keys, int count, Timing timing, int frame, b
     int index = -1;
     while (index + 1 < count && keys[index + 1].frame <= frame) {
         index++;
+    }
+    if (timing.states) {
+        const Key *own = index >= 0 && keys[index].frame == frame ? &keys[index] : keys;
+        return second ? own->second : own->value;
     }
     const Key from = get_key(keys, count, index, timing), to = get_key(keys, count, index + 1, timing);
     const double time = to.frame - from.frame, a = second ? from.second : from.value, b = second ? to.second : to.value;
@@ -287,7 +293,7 @@ void animation_remove(Graph *graph, int index, int frame)
             if (frame >= 0 && key->frame != frame && left > 1) {
                 node->keys[node->key_count++] = *key;
             } else if (frame >= 0 && key->frame != frame) {
-                show_keys(node, key, 1, (Timing){1, 1, false}, 0);
+                show_keys(node, key, 1, (Timing){1, 1, false, false}, 0);
             }
         }
     }
