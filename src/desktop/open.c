@@ -28,9 +28,9 @@ void open_ask(SDL_Window *window)
     SDL_ShowOpenFileDialog(send_answer, NULL, window, filters, SDL_arraysize(filters), NULL, false);
 }
 
-void save_ask(SDL_Window *window)
+void save_ask(SDL_Window *window, const char *name)
 {
-    SDL_ShowSaveFileDialog(send_answer, window, window, filters, SDL_arraysize(filters), "picture.txt");
+    SDL_ShowSaveFileDialog(send_answer, window, window, filters, SDL_arraysize(filters), name);
 }
 
 const char *open_file_name(const char *path)
@@ -68,7 +68,7 @@ char *save_graph(const char *path, const Graph *graph, const Graph *originals)
     return saved ? full : NULL;
 }
 
-bool open_graph(const char *path, Graph *graph, Graph *originals)
+bool open_graph(const char *path, Graph *graph, Graph *originals, bool *ours)
 {
     const char *name = open_file_name(path);
     SDL_PathInfo info;
@@ -81,6 +81,8 @@ bool open_graph(const char *path, Graph *graph, Graph *originals)
     // Some editors put this invisible mark at the start of a file.
     const char *mark = "\xEF\xBB\xBF";
     const size_t skip = SDL_strncmp(text, mark, 3) == 0 ? 3 : 0;
+    // Without the line end, because Windows has another one.
+    *ours = SDL_strncmp(text + skip, WRITE_FIRST_LINE, SDL_strlen(WRITE_FIRST_LINE) - 1) == 0;
     ReadError error;
     const bool read = graph_read_all(graph, originals, text + skip, 0, &error);
     SDL_free(text);

@@ -6,10 +6,12 @@
 #include "read.h"
 #include "run.h"
 #include "view.h"
+#include "write.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <dcimgui.h>
+#include <stdlib.h>
 
 #define START_BRIGHTNESS 92
 
@@ -54,6 +56,13 @@ typedef struct {
     SDL_Texture *layers[MAX_LAYERS];
     char names[MAX_LAYERS][2 * NODE_NAME_SIZE + 2];
     int layer_count;
+    bool running;
+    char name[128];   // Of the open file, for the title.
+    char *path;       // Where Ctrl+S saves. NULL if it has to ask.
+    char *saved_text; // What the open file would be without any changes.
+    // After saving, Nodraw opens the next file, or closes if that is NULL.
+    bool leaving;
+    char *next;
 } App;
 
 static void free_layers(App *app)
@@ -132,25 +141,54 @@ static bool make_first_sword(App *app)
     return reset(app);
 }
 
-static void show_file_name(App *app, const char *path)
+// Returns what a file would be now. The caller must free it with free. NULL if there is not enough memory.
+static char *make_text(App *app)
+{
+    const Graph *originals = editor_store_places(&app->editor, &app->graph);
+    return graph_write(&app->graph, originals);
+}
+
+static bool is_changed(App *app)
+{
+    char *text = make_text(app);
+    const bool same = text != NULL && app->saved_text != NULL && SDL_strcmp(text, app->saved_text) == 0;
+    free(text);
+    return !same;
+}
+
+// A * behind the name means that something isn't saved.
+static void show_title(App *app)
 {
     char title[256];
-    SDL_snprintf(title, sizeof(title), "%s - Nodraw " NODRAW_VERSION, open_file_name(path));
+    SDL_snprintf(title, sizeof(title), "%s%s - Nodraw " NODRAW_VERSION, app->name, is_changed(app) ? "*" : "");
     SDL_SetWindowTitle(app->window, title);
 }
 
-static void save_file(App *app, const char *path)
+// From now on, this is the open file, and it has no changes. Path can be NULL.
+static void set_file(App *app, const char *name, const char *path)
+{
+    char *copy = path != NULL ? SDL_strdup(path) : NULL;
+    SDL_strlcpy(app->name, name, sizeof(app->name));
+    SDL_free(app->path);
+    app->path = copy;
+    free(app->saved_text);
+    app->saved_text = make_text(app);
+    show_title(app);
+}
+
+static bool save_file(App *app, const char *path)
 {
     const Graph *originals = editor_store_places(&app->editor, &app->graph);
     char *saved = save_graph(path, &app->graph, originals);
     if (saved == NULL) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Nothing was saved", SDL_GetError(), app->window);
-        return;
+        return false;
     }
     app->start = app->graph;
     app->start_originals = *originals;
-    show_file_name(app, saved);
+    set_file(app, open_file_name(saved), saved);
     SDL_free(saved);
+    return true;
 }
 
 // If something is wrong with the file, the current sword stays.
@@ -158,8 +196,9 @@ static void open_file(App *app, const char *path)
 {
     // Too big for the stack on Windows.
     static Graph previous, originals;
+    bool ours;
     previous = app->graph;
-    if (!open_graph(path, &app->graph, &originals) || !update_picture(app)) {
+    if (!open_graph(path, &app->graph, &originals, &ours) || !update_picture(app)) {
         app->graph = previous;
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "This file can't be opened", SDL_GetError(), app->window);
         return;
@@ -167,19 +206,76 @@ static void open_file(App *app, const char *path)
     app->start = app->graph;
     app->start_originals = originals;
     editor_arrange(&app->editor, &app->graph, &app->start_originals);
-    show_file_name(app, path);
+    set_file(app, open_file_name(path), ours ? path : NULL);
+}
+
+static void ask_to_save(App *app)
+{
+    save_ask(app->window, app->path != NULL ? app->path : "picture.txt");
+}
+
+static void leave(App *app)
+{
+    char *next = app->next;
+    app->next = NULL;
+    app->leaving = false;
+    if (next == NULL) {
+        app->running = false;
+    } else {
+        open_file(app, next);
+        SDL_free(next);
+    }
+}
+
+// Opens the next file, or closes Nodraw if that is NULL. Before, the user can save what has changed.
+static void ask_and_leave(App *app, const char *next)
+{
+    enum { CANCEL, DISCARD, SAVE };
+    const SDL_MessageBoxButtonData buttons[] = {
+        {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, SAVE, "Save"},
+        {0, DISCARD, "Don't save"},
+        {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, CANCEL, "Cancel"},
+    };
+    char question[256];
+    SDL_snprintf(question, sizeof(question), "%s has changes that aren't saved. Save them now?", app->name);
+    const SDL_MessageBoxData box = {SDL_MESSAGEBOX_WARNING, app->window, "Save the changes?", question,
+        SDL_arraysize(buttons), buttons, NULL};
+    SDL_free(app->next);
+    app->next = next != NULL ? SDL_strdup(next) : NULL;
+    int answer = DISCARD;
+    // If the system can't show the question, closing must still be possible.
+    if (is_changed(app) && !SDL_ShowMessageBox(&box, &answer)) {
+        answer = DISCARD;
+    }
+    // Without a path, the answer comes later, as an event.
+    app->leaving = answer == SAVE;
+    if (answer == SAVE && app->path == NULL) {
+        ask_to_save(app);
+    } else if (answer == DISCARD || (answer == SAVE && save_file(app, app->path))) {
+        leave(app);
+    }
 }
 
 static void handle_event(App *app, const SDL_Event *event)
 {
     interface_event(event);
-    if (event->type == SDL_EVENT_DROP_FILE) {
-        open_file(app, event->drop.data);
-    } else if (event->type == SDL_EVENT_USER && event->user.data1 != NULL) {
-        if (event->user.code == 1) {
-            save_file(app, event->user.data1);
+    if (event->type == SDL_EVENT_QUIT) {
+        ask_and_leave(app, NULL);
+    } else if (event->type == SDL_EVENT_DROP_FILE) {
+        ask_and_leave(app, event->drop.data);
+    } else if (event->type == SDL_EVENT_KEY_DOWN && event->key.key == SDLK_S && !event->key.repeat
+        && (event->key.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) != 0) {
+        app->leaving = false;
+        if (app->path != NULL) {
+            save_file(app, app->path);
         } else {
-            open_file(app, event->user.data1);
+            ask_to_save(app);
+        }
+    } else if (event->type == SDL_EVENT_USER && event->user.data1 != NULL) {
+        if (event->user.code != 1) {
+            ask_and_leave(app, event->user.data1);
+        } else if (save_file(app, event->user.data1) && app->leaving) {
+            leave(app);
         }
         SDL_free(event->user.data1);
     }
@@ -278,7 +374,8 @@ static void show_panel(App *app, float width)
     }
     ImGui_SameLine();
     if (ImGui_Button("Save...")) {
-        save_ask(app->window);
+        app->leaving = false;
+        ask_to_save(app);
     }
     if (ImGui_Button("Reset everything")) {
         reset(app);
@@ -324,13 +421,17 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    App app = {0};
+    // Too big for the stack on Windows.
+    static App app;
     const SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     const SDL_Point size = window_size();
     bool opened = false;
     if (SDL_CreateWindowAndRenderer("Nodraw " NODRAW_VERSION, size.x, size.y, flags, &app.window, &app.renderer)) {
         SDL_SetRenderVSync(app.renderer, 1);
         opened = make_first_sword(&app) && interface_start(app.window, app.renderer);
+    }
+    if (opened) {
+        set_file(&app, "New picture", NULL);
     }
     if (!opened) {
         show_error();
@@ -343,16 +444,19 @@ int main(int argc, char **argv)
     // The interface handles about one key or click per frame, so fast typing needs several.
     const int frames_after_event = 20;
     int frames = frames_after_event;
-    bool running = opened;
-    while (running) {
+    app.running = opened;
+    while (app.running) {
         draw(&app);
         frames--;
+        if (frames == 1) {
+            // Not in every frame, because it has to write the whole text.
+            show_title(&app);
+        }
         // With nothing left to draw, sleep until something happens.
         SDL_Event event;
         bool happened = frames > 0 ? SDL_PollEvent(&event) : SDL_WaitEvent(&event);
         while (happened) {
             handle_event(&app, &event);
-            running = running && event.type != SDL_EVENT_QUIT;
             frames = frames_after_event;
             happened = SDL_PollEvent(&event);
         }
@@ -361,6 +465,9 @@ int main(int argc, char **argv)
     if (opened) {
         interface_stop();
     }
+    free(app.saved_text);
+    SDL_free(app.path);
+    SDL_free(app.next);
     SDL_DestroyTexture(app.picture);
     free_layers(&app);
     SDL_DestroyRenderer(app.renderer);

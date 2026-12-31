@@ -312,7 +312,7 @@ static void add_links(Writer *writer, const Graph *originals)
 char *graph_write(const Graph *graph, const Graph *originals)
 {
     Writer writer = {.text = {malloc(1000), 0, 1000}, .graph = graph};
-    add(&writer.text, "# A picture made with Nodraw\n");
+    add(&writer.text, WRITE_FIRST_LINE);
     add_contents(&writer, NO_NODE);
     add_late_lines(&writer);
     if (originals != NULL && originals->count > 0) {
