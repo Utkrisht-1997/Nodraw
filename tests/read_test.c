@@ -1139,9 +1139,9 @@ int main(void)
     check_error("blade = Ellipse !", 1, "there is something that is not a node or a setting");
     check_error("a = Ellipse\nA = Rectangle", 2, "there is already a node called \"A\"");
 
-    check_error("a = Ellipse width 500", 1, "Width of Ellipse must be from 1 to 64, not 500");
-    check_error("a = Ellipse width 5 to 500", 1, "Width of Ellipse must be from 1 to 64, not 500");
-    check_error("a = Ellipse width 0 to 5", 1, "Width of Ellipse must be from 1 to 64, not 0");
+    check_error("a = Ellipse width 5000", 1, "Width of Ellipse must be from 1 to 1024, not 5000");
+    check_error("a = Ellipse width 5 to 5000", 1, "Width of Ellipse must be from 1 to 1024, not 5000");
+    check_error("a = Ellipse width 0 to 5", 1, "Width of Ellipse must be from 1 to 1024, not 0");
     check_error("a = Ellipse width 9 to 5", 1, "Width must start with the smaller number: 5 to 9");
     check_error("a = Ellipse width 9 to", 1, "\"to\" needs a number after it");
     check_error("a = Ellipse size 5", 1, "Ellipse has no setting called \"size\"");

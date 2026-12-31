@@ -9,9 +9,9 @@
 
 // Where sliders end, because 1 to 256 is hard to aim at. 0 means at the real limit.
 static const double slider_ends[NODE_KIND_COUNT][NODE_MAX_SETTINGS] = {
-    [NODE_RECTANGLE] = {0, 0, 10},
-    [NODE_ELLIPSE] = {0, 0, 10},
-    [NODE_POLYGON] = {0, 0, 0, 0, 10},
+    [NODE_RECTANGLE] = {64, 64, 10},
+    [NODE_ELLIPSE] = {64, 64, 10},
+    [NODE_POLYGON] = {64, 64, 0, 0, 10},
     [NODE_MOVE] = {32, 32},
     [NODE_ROTATE] = {180, 32, 32},
     [NODE_ROTATE_3D] = {180, 16},

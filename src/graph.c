@@ -23,21 +23,21 @@ static const char *const surfaces[] = {"Keep surface", "Flat", "Ridge", "Round",
 
 static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_RECTANGLE] = {"Rectangle", VALUE_PART, 0, {0},
-        {{"Width", 16, 1, 64}, {"Height", 10, 1, 64}, {"Thickness", 0, 0, 32, NULL, false, false, "full"}}},
+        {{"Width", 16, 1, 1024}, {"Height", 10, 1, 1024}, {"Thickness", 0, 0, 32, NULL, false, false, "full"}}},
     [NODE_ELLIPSE] = {"Ellipse", VALUE_PART, 0, {0},
-        {{"Width", 16, 1, 64}, {"Height", 16, 1, 64}, {"Thickness", 0, 0, 32, NULL, false, false, "full"}}},
+        {{"Width", 16, 1, 1024}, {"Height", 16, 1, 1024}, {"Thickness", 0, 0, 32, NULL, false, false, "full"}}},
     [NODE_POLYGON] = {"Polygon", VALUE_PART, 0, {0},
-        {{"Width", 16, 1, 64}, {"Height", 16, 1, 64}, {"Corners", 6, 3, 12}, {"Star", 0, 0, 0.9},
+        {{"Width", 16, 1, 1024}, {"Height", 16, 1, 1024}, {"Corners", 6, 3, 12}, {"Star", 0, 0, 0.9},
             {"Thickness", 0, 0, 32, NULL, false, false, "full"}}},
     // All its inputs are parts, because VALUE_PART is 0.
     [NODE_COMBINE] = {"Combine", VALUE_OBJECT, NODE_MAX_INPUTS, {VALUE_PART}},
     // The second one may be empty, so that the picture stays while you are still connecting.
     [NODE_CUT] = {"Cut", VALUE_OBJECT, 2, {VALUE_OBJECT, VALUE_PART}},
     [NODE_LAYER] = {"Layer", VALUE_OBJECT, 1, {VALUE_OBJECT}},
-    [NODE_MOVE] = {"Move", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Right", 0, -256, 256}, {"Down", 0, -256, 256}}},
+    [NODE_MOVE] = {"Move", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Right", 0, -1024, 1024}, {"Down", 0, -1024, 1024}}},
     [NODE_CENTER] = {"Center", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Direction", 0, 0, 2, ways}}},
     [NODE_ROTATE] = {"Rotate", VALUE_OBJECT, 2, {VALUE_OBJECT, VALUE_AXIS},
-        {{"Degrees", 45, -360, 360}, {"Point right", 0, -256, 256}, {"Point down", 0, -256, 256}}},
+        {{"Degrees", 45, -360, 360}, {"Point right", 0, -1024, 1024}, {"Point down", 0, -1024, 1024}}},
     // Around an upright line through the middle, unless there is an axis.
     [NODE_ROTATE_3D] = {"Rotate 3D", VALUE_OBJECT, 2, {VALUE_OBJECT, VALUE_AXIS},
         {{"Degrees", 45, -360, 360}, {"Depth", 1, 1, 64}}},
@@ -50,7 +50,7 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
             {"Narrow end", 0, 0, 3, ends}}},
     // At 0 degrees, the line goes straight up.
     [NODE_AXIS] = {"Axis", VALUE_AXIS, 0, {0},
-        {{"Point right", 0, -256, 256}, {"Point down", 0, -256, 256}, {"Degrees", 0, -360, 360}}},
+        {{"Point right", 0, -1024, 1024}, {"Point down", 0, -1024, 1024}, {"Degrees", 0, -360, 360}}},
     [NODE_MATERIAL] = {"Material", VALUE_OBJECT, 1, {VALUE_OBJECT},
         {{"Material", 2, 0, 8, materials}, {"Surface", 0, 0, 5, surfaces}, {"Size", 4, 1, 32},
             {"Edge", 0, 0, 100, NULL, false, true}, {"Near edge", 75, 0, 100, NULL, false, true},
