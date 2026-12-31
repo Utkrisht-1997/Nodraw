@@ -69,4 +69,7 @@ void editor_restore(Editor *editor, const Graph *graph, const Graph *saved, int 
 // click adds or deletes a node. A frame selects several. Returns true if the graph changed.
 bool show_nodes(Editor *editor, Graph *graph, float width);
 
+// After a node inside of the open box was changed somewhere else, its original or its copies may have to follow.
+void editor_changed(Editor *editor, Graph *graph, int node, const Node *before);
+
 #endif

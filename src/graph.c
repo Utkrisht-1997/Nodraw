@@ -491,32 +491,44 @@ int graph_first_original(const Graph *originals, int original)
     return original;
 }
 
-static double get_value(const Node *node, int setting)
+static bool is_same_value(const Node *a, const Node *b, int setting)
 {
-    return setting < NODE_MAX_SETTINGS ? node->settings[setting] : node->hidden;
+    if (setting == OWN_POINTS) {
+        bool same = a->point_count == b->point_count;
+        for (int i = 0; same && i < a->point_count; i++) {
+            const CurvePoint *first = &a->points[i], *second = &b->points[i];
+            same = first->place.x == second->place.x && first->place.y == second->place.y
+                && first->corner == second->corner;
+        }
+        return same;
+    }
+    return setting == OWN_EYE ? a->hidden == b->hidden : a->settings[setting] == b->settings[setting];
 }
 
-static void set_value(Node *node, int setting, double value)
+static void copy_value(Node *to, const Node *from, int setting)
 {
-    if (setting < NODE_MAX_SETTINGS) {
-        node->settings[setting] = value;
+    if (setting == OWN_POINTS) {
+        memcpy(to->points, from->points, sizeof(to->points));
+        to->point_count = from->point_count;
+    } else if (setting == OWN_EYE) {
+        to->hidden = from->hidden;
     } else {
-        node->hidden = value != 0;
+        to->settings[setting] = from->settings[setting];
     }
 }
 
-// Changes a setting of an original, and of all copies of it that don't have their own.
-static void change_original(Graph *graph, Graph *originals, int original, int setting, double value)
+// Gives a setting to an original, and to all copies of it that don't have their own.
+static void change_original(Graph *graph, Graph *originals, int original, int setting, const Node *from)
 {
-    set_value(&originals->nodes[original], setting, value);
+    copy_value(&originals->nodes[original], from, setting);
     for (int i = 0; i < graph->count; i++) {
         if (graph->nodes[i].original == original && !graph->nodes[i].own[setting]) {
-            set_value(&graph->nodes[i], setting, value);
+            copy_value(&graph->nodes[i], from, setting);
         }
     }
     for (int i = 0; i < originals->count; i++) {
         if (originals->nodes[i].original == original && !originals->nodes[i].own[setting]) {
-            change_original(graph, originals, i, setting, value);
+            change_original(graph, originals, i, setting, from);
         }
     }
 }
@@ -539,11 +551,11 @@ void graph_changed(Graph *graph, Graph *originals, int box, int index, const Nod
     if (modify) {
         original = find_original(originals, node, graph_first_original(originals, graph->nodes[box].original));
     }
-    for (int i = 0; i <= NODE_MAX_SETTINGS; i++) {
-        if (get_value(node, i) != get_value(before, i)) {
+    for (int i = 0; i < OWN_COUNT; i++) {
+        if (!is_same_value(node, before, i)) {
             node->own[i] = original == NO_NODE;
             if (original != NO_NODE) {
-                change_original(graph, originals, original, i, get_value(node, i));
+                change_original(graph, originals, original, i, node);
             }
         }
     }

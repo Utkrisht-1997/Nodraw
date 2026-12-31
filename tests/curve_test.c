@@ -93,8 +93,57 @@ static void check_files(void)
         "wrong points are refused");
 }
 
+// Where the point 2 1 of the curve is in the picture.
+static bool is_at(const char *text, double x, double y)
+{
+    static Graph graph;
+    ReadError error;
+    Line frame = {{0, 0}, {0, 0}, {0, 0}};
+    const bool found = graph_read(&graph, text, 0, &error)
+        && graph_find_marks(&graph, 0, graph_output(&graph), &frame, 1) == 1;
+    const double right = frame.from.x + 2 * (frame.to.x - frame.from.x) + frame.down.x - frame.from.x;
+    const double down = frame.from.y + 2 * (frame.to.y - frame.from.y) + frame.down.y - frame.from.y;
+    return found && fabs(right - x) < 0.01 && fabs(down - y) < 0.01;
+}
+
+static void check_places(void)
+{
+    check(is_at("c = Curve\n", 18, 17), "the middle of the picture is 0 0");
+    check(is_at("c = Curve\nm = Move c right 5\ns = Scale m size 200\n", 30, 18)
+            && is_at("c = Curve\nr = Rotate c degrees 90\n", 15, 18) && is_at("c = Curve\nm = Mirror c\n", 14, 17),
+        "points are found after Move, Scale, Rotate and Mirror");
+    check(is_at("c = Curve\nr = Rectangle\no = Output r\n", 18, 17), "and also if the curve isn't used");
+}
+
+// Two copies of a curve in a box. One of them gets its own points.
+static void check_copies(void)
+{
+    static Graph graph, originals;
+    ReadError error;
+    const bool read = graph_read_all(&graph, &originals, "a = Group\n  c = Curve\nend\nb = Group\n  c = Curve\nend\n"
+        "originals\n  a = Group\n    c = Curve\n  end\nend\nfrom a = a\nfrom a c = a c\nfrom b = a\nfrom b c = a c\n",
+        0, &error);
+    check(read && graph.count == 4, "a file with two boxes can be read");
+    Node before = graph.nodes[1];
+    graph.nodes[1].points[0].place.x = 3;
+    graph_changed(&graph, &originals, 0, 1, &before, false);
+    check(graph.nodes[1].own[OWN_POINTS] && graph.nodes[3].points[0].place.x != 3, "a copy can have its own points");
+    char *text = graph_write(&graph, &originals);
+    check(text != NULL && strstr(text, "own A C points\n") != NULL
+            && graph_read_all(&graph, &originals, text, 0, &error)
+            && graph.nodes[1].own[OWN_POINTS] && !graph.nodes[3].own[OWN_POINTS], "a file knows that");
+    free(text);
+    before = graph.nodes[3];
+    graph.nodes[3].points[0].place.x = 7;
+    graph_changed(&graph, &originals, 2, 3, &before, true);
+    check(originals.nodes[1].points[0].place.x == 7 && graph.nodes[1].points[0].place.x == 3,
+        "a change of the original doesn't reach it anymore");
+}
+
 int main(void)
 {
+    check_places();
+    check_copies();
     check_lines();
     check_filled();
     check_files();

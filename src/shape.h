@@ -13,6 +13,7 @@
 enum {
     MARK_FROM, // The line of an axis, or a point if both are the same. Only used if the shape is marked.
     MARK_TO,
+    MARK_DOWN, // Only used by a curve.
     GRAIN, // Where noise begins, and one pixel to the right and down from there. All the same without noise.
     GRAIN_RIGHT,
     GRAIN_DOWN,

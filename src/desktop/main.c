@@ -5,6 +5,7 @@
 #include "interface.h"
 #include "open.h"
 #include "pictures.h"
+#include "points.h"
 #include "read.h"
 #include "run.h"
 #include "view.h"
@@ -59,7 +60,8 @@ typedef struct {
     SDL_Texture *layers[MAX_LAYERS];
     char names[MAX_LAYERS][2 * NODE_NAME_SIZE + 2];
     int layer_count;
-    // Where the selected Rotate node turns, in pixels of the picture, and for which node this was found.
+    // Where the selected Rotate node turns, or the points of a Curve are, in pixels of the picture, and for which
+    // node this was found.
     Line marks[MAX_MARKS];
     int mark_count, marked;
     bool large;          // The picture is shown instead of the nodes.
@@ -152,7 +154,7 @@ static void update_marks(App *app)
     }
     app->marked = node;
     const NodeKind kind = node == NO_NODE ? NODE_OUTPUT : app->graph.nodes[node].kind;
-    app->mark_count = kind != NODE_AXIS && node_info(kind)->inputs[1] != VALUE_AXIS ? 0
+    app->mark_count = kind != NODE_AXIS && kind != NODE_CURVE && node_info(kind)->inputs[1] != VALUE_AXIS ? 0
         : graph_find_marks(&app->graph, node, app->shown != SHOW_OUTPUT ? NO_NODE : graph_output(&app->graph),
             app->marks, MAX_MARKS);
     SDL_DestroyTexture(app->before);
@@ -554,8 +556,25 @@ static Tile find_tile(const App *app)
     return tile;
 }
 
+// Lets the user drag the points of the selected curve. Returns whether a click was for the picture itself.
+static bool show_points(App *app, Screen screen, bool clicked)
+{
+    const int index = app->editor.selected;
+    // The marks belong to the node that was selected in the last frame.
+    const bool found = index != NO_NODE && index == app->marked && app->mark_count > 0;
+    if (!found || app->graph.nodes[index].kind != NODE_CURVE) {
+        return clicked;
+    }
+    const Node before = app->graph.nodes[index];
+    if (points_show(&app->graph.nodes[index], app->marks[0], screen, &clicked)) {
+        editor_changed(&app->editor, &app->graph, index, &before);
+        app->editor.message = update_picture(app) ? "" : "The picture can't be made.";
+    }
+    return clicked;
+}
+
 // Returns true when the user clicks on it.
-static bool show_picture(const App *app, float height)
+static bool show_picture(App *app, float height)
 {
     // Whole pixels of the screen, or the picture's pixels would get different sizes.
     const float scale = ImGui_GetIO()->DisplayFramebufferScale.x;
@@ -579,17 +598,19 @@ static bool show_picture(const App *app, float height)
     }
     // A point outside of the picture must not cover the buttons.
     ImGui_PushClipRect(corner, (ImVec2){corner.x + width, corner.y + height}, true);
-    for (int i = 0; i < app->mark_count; i++) {
+    const bool curve = app->marked != NO_NODE && app->graph.nodes[app->marked].kind == NODE_CURVE;
+    for (int i = 0; i < app->mark_count && !curve; i++) {
         const Line mark = app->marks[i];
         const ImVec2 from = {left + (float)mark.from.x * zoom, top + (float)mark.from.y * zoom};
         draw_line(from, (ImVec2){left + (float)mark.to.x * zoom, top + (float)mark.to.y * zoom});
         draw_point(from.x, from.y);
     }
-    ImGui_PopClipRect();
     // Also moves on to the space below the picture.
     const bool clicked = ImGui_InvisibleButton("picture", (ImVec2){width, height}, 0);
     ImGui_SetItemTooltip(app->large ? "Click to go back to the nodes" : "Click for a large view");
-    return clicked;
+    const bool wanted = show_points(app, (Screen){{left, top}, zoom}, clicked);
+    ImGui_PopClipRect();
+    return wanted;
 }
 
 // Two next to each other, or one if they are too large for that.

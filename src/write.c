@@ -310,14 +310,16 @@ static void add_links(Writer *writer, const Graph *originals)
         add(&writer->text, "\n");
         bool any = false;
         // A group has no settings, and its eye is that of its result.
-        for (int j = 0; j <= NODE_MAX_SETTINGS && node->kind != NODE_GROUP; j++) {
+        for (int j = 0; j < OWN_COUNT && node->kind != NODE_GROUP; j++) {
             if (node->own[j] && !any) {
                 start_line(writer, NO_NODE, "own");
                 add_path(writer, NO_NODE, i);
                 any = true;
             }
             if (node->own[j]) {
-                add_word(&writer->text, j == NODE_MAX_SETTINGS ? "eye" : node_info(node->kind)->settings[j].name);
+                add_word(&writer->text, j == OWN_EYE ? "eye"
+                    : j == OWN_POINTS      ? "points"
+                                           : node_info(node->kind)->settings[j].name);
             }
         }
         add(&writer->text, any ? "\n" : "");

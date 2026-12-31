@@ -43,8 +43,9 @@ int graph_stack(const Graph *graph, int result, Layer *layers, int max);
 bool graph_run_stack(const Graph *graph, int result, const Layer *layers, int count, Image *images);
 
 // Finds where the point of a Rotate node, or the line of an Axis or a Mirror, is in the picture of this result, or in
-// that of graph_run_all for NO_NODE. If it is used more than once, there are several. An Axis without any use is
-// where its settings say. Returns how many there are, but never more than max.
+// that of graph_run_all for NO_NODE. For a Curve, it is where its points are. If it is used more than once,
+// there are several. An Axis or a Curve without any use is where its settings say. Returns how many there are, but
+// never more than max.
 int graph_find_marks(const Graph *graph, int index, int result, Line *marks, int max);
 
 // Finds an empty input that keeps this node from running, its own or one of a node

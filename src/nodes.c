@@ -1003,7 +1003,8 @@ int object_marks(const Object *object, Canvas canvas, Line *marks, int count, in
         const Shape *shape = &object->layers[i].shape;
         // Without lining up with the pixels, or it would jump at 0 and 90 degrees.
         const Line mark = {point_move(shape->guides[MARK_FROM], canvas.width / 2.0, canvas.height / 2.0),
-            point_move(shape->guides[MARK_TO], canvas.width / 2.0, canvas.height / 2.0)};
+            point_move(shape->guides[MARK_TO], canvas.width / 2.0, canvas.height / 2.0),
+            point_move(shape->guides[MARK_DOWN], canvas.width / 2.0, canvas.height / 2.0)};
         bool wanted = shape->marked && shape->count > 0 && !object->layers[i].hidden && count < max;
         // Every layer of an object has the same mark.
         for (int j = 0; j < count; j++) {

@@ -706,7 +706,11 @@ void editor_restore(Editor *editor, const Graph *graph, const Graph *saved, int 
     find_places(graph, editor->places);
     originals.graph = *saved;
     find_places(saved, originals.places);
+    // A new graph can have another node in its place, or none.
+    const int node = editor->selected;
+    const bool stays = same && node != NO_NODE && node < graph->count && graph->nodes[node].group == inside;
     look_into(editor, inside);
+    select_only(editor, stays ? node : NO_NODE);
     editor->fitted = !same || fitted;
     editor->modifies = same && modifies;
     editor->message = "";
@@ -1276,6 +1280,11 @@ static void show_way_out(Editor *editor, const Graph *graph, float normal)
     }
 }
 
+void editor_changed(Editor *editor, Graph *graph, int node, const Node *before)
+{
+    graph_changed(graph, &originals.graph, editor->inside, node, before, editor->modifies);
+}
+
 bool show_nodes(Editor *editor, Graph *graph, float width)
 {
     const float height = ImGui_GetIO()->DisplaySize.y;
@@ -1321,7 +1330,7 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
             if (show_box_settings(editor, graph, index, box_corner(editor, index, u), u, usable)) {
                 changed = true;
                 if (shown != NO_NODE) {
-                    graph_changed(graph, &originals.graph, editor->inside, shown, &before, editor->modifies);
+                    editor_changed(editor, graph, shown, &before);
                 }
             }
         }
