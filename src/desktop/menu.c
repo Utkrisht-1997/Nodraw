@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "menu.h"
+
+#include <dcimgui.h>
+
+// Key is the letter that is pressed together with Ctrl, or 0.
+typedef struct {
+    const char *menu, *name, *shortcut;
+    SDL_Keycode key;
+    bool shift, line_after;
+} Entry;
+
+// In the order of the menus.
+static const Entry entries[COMMAND_COUNT] = {
+    [COMMAND_NEW] = {"File", "New", "Ctrl+N", SDLK_N, false, false},
+    [COMMAND_OPEN] = {"File", "Open...", "Ctrl+O", SDLK_O, false, true},
+    [COMMAND_SAVE] = {"File", "Save", "Ctrl+S", SDLK_S, false, false},
+    [COMMAND_SAVE_AS] = {"File", "Save as...", "Ctrl+Shift+S", SDLK_S, true, true},
+    [COMMAND_EXPORT] = {"File", "Export for game light...", "Ctrl+E", SDLK_E, false, false},
+    [COMMAND_EXPORT_PICTURE] = {"File", "Export picture...", NULL, 0, false, false},
+    [COMMAND_EXPORT_LAYERS] = {"File", "Export layers...", NULL, 0, false, true},
+    [COMMAND_QUIT] = {"File", "Quit", "Ctrl+Q", SDLK_Q, false, false},
+    [COMMAND_UNDO] = {"Edit", "Undo", "Ctrl+Z", SDLK_Z, false, false},
+    [COMMAND_REDO] = {"Edit", "Redo", "Ctrl+Y", SDLK_Y, false, true},
+    [COMMAND_RESET] = {"Edit", "Undo everything", NULL, 0, false, false},
+    [COMMAND_VARIATIONS] = {"View", "Variations", NULL, 0, false, false},
+};
+
+static bool is_possible(Command command, MenuState state)
+{
+    return (command != COMMAND_UNDO || state.can_undo) && (command != COMMAND_REDO || state.can_redo);
+}
+
+Command menu_show(MenuState state)
+{
+    static const char *const menus[] = {"File", "Edit", "View"};
+    Command chosen = COMMAND_NONE;
+    if (!ImGui_BeginMainMenuBar()) {
+        return chosen;
+    }
+    for (int i = 0; i < (int)SDL_arraysize(menus); i++) {
+        if (!ImGui_BeginMenu(menus[i])) {
+            continue;
+        }
+        for (int j = COMMAND_NONE + 1; j < COMMAND_COUNT; j++) {
+            const Entry *entry = &entries[j];
+            if (SDL_strcmp(entry->menu, menus[i]) != 0) {
+                continue;
+            }
+            const bool ticked = j == COMMAND_VARIATIONS && state.variations;
+            if (ImGui_MenuItemEx(entry->name, entry->shortcut, ticked, is_possible((Command)j, state))) {
+                chosen = (Command)j;
+            }
+            if (entry->line_after) {
+                ImGui_Separator();
+            }
+        }
+        if (ImGui_IsKeyPressed(ImGuiKey_Escape)) {
+            ImGui_CloseCurrentPopup();
+        }
+        ImGui_EndMenu();
+    }
+    ImGui_EndMainMenuBar();
+    return chosen;
+}
+
+Command menu_find_key(const SDL_KeyboardEvent *key)
+{
+    const bool shift = (key->mod & SDL_KMOD_SHIFT) != 0;
+    if ((key->mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) == 0) {
+        return COMMAND_NONE;
+    }
+    // Many programs have this one too.
+    if (key->key == SDLK_Z && shift) {
+        return COMMAND_REDO;
+    }
+    for (int i = COMMAND_NONE + 1; i < COMMAND_COUNT; i++) {
+        // Holding a key repeats only undo and redo.
+        const bool allowed = !key->repeat || i == COMMAND_UNDO || i == COMMAND_REDO;
+        if (entries[i].key != 0 && entries[i].key == key->key && entries[i].shift == shift && allowed) {
+            return (Command)i;
+        }
+    }
+    return COMMAND_NONE;
+}

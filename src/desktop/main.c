@@ -5,6 +5,7 @@
 #include "eyedropper.h"
 #include "history.h"
 #include "interface.h"
+#include "menu.h"
 #include "open.h"
 #include "paint.h"
 #include "palette.h"
@@ -557,22 +558,30 @@ static void ask_and_leave(App *app, const char *next)
     }
 }
 
-// For a key that is pressed together with Ctrl.
-static void handle_shortcut(App *app, const SDL_KeyboardEvent *key)
+static void run_command(App *app, Command command)
 {
-    if (key->key == SDLK_Z) {
-        app->direction = (key->mod & SDL_KMOD_SHIFT) != 0 ? 1 : -1;
-    } else if (key->key == SDLK_Y) {
-        app->direction = 1;
-    } else if (key->key == SDLK_N && !key->repeat) {
-        ask_and_leave(app, "");
-    } else if (key->key == SDLK_S && !key->repeat) {
-        app->leaving = false;
+    app->leaving = app->leaving && command == COMMAND_NONE;
+    switch (command) {
+    case COMMAND_NEW: ask_and_leave(app, ""); break;
+    case COMMAND_OPEN: open_ask(app->window, ANSWER_OPEN); break;
+    case COMMAND_SAVE:
         if (app->path != NULL) {
             save_file(app, app->path);
-        } else {
-            ask_to_save(app);
+            break;
         }
+        ask_to_save(app);
+        break;
+    case COMMAND_SAVE_AS: ask_to_save(app); break;
+    case COMMAND_EXPORT: ask_to_save_picture(app, ANSWER_LIGHT); break;
+    case COMMAND_EXPORT_PICTURE: ask_to_save_picture(app, ANSWER_PICTURE); break;
+    case COMMAND_EXPORT_LAYERS: ask_to_save_picture(app, ANSWER_LAYERS); break;
+    case COMMAND_QUIT: ask_and_leave(app, NULL); break;
+    case COMMAND_UNDO: app->direction = -1; break;
+    case COMMAND_REDO: app->direction = 1; break;
+    case COMMAND_RESET: reset(app); break;
+    case COMMAND_VARIATIONS: app->choosing = !app->choosing; break;
+    case COMMAND_NONE:
+    case COMMAND_COUNT: break;
     }
 }
 
@@ -645,8 +654,8 @@ static void handle_event(App *app, const SDL_Event *event)
         use_painting_file(app, event->drop.data);
     } else if (event->type == SDL_EVENT_DROP_FILE) {
         ask_and_leave(app, event->drop.data);
-    } else if (event->type == SDL_EVENT_KEY_DOWN && (event->key.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) != 0) {
-        handle_shortcut(app, &event->key);
+    } else if (event->type == SDL_EVENT_KEY_DOWN) {
+        run_command(app, menu_find_key(&event->key));
     } else if (event->type == SDL_EVENT_USER && event->user.data1 != NULL) {
         if (event->user.code == ANSWER_OPEN) {
             ask_and_leave(app, event->user.data1);
@@ -975,8 +984,9 @@ static void show_time(App *app)
 
 static void show_panel(App *app, float width)
 {
-    const ImVec2 window = ImGui_GetIO()->DisplaySize;
-    ImGui_SetNextWindowPos((ImVec2){window.x - width, 0}, ImGuiCond_Always);
+    // The menu bar isn't part of this.
+    const ImVec2 start = ImGui_GetMainViewport()->WorkPos, window = ImGui_GetMainViewport()->WorkSize;
+    ImGui_SetNextWindowPos((ImVec2){start.x + window.x - width, start.y}, ImGuiCond_Always);
     ImGui_SetNextWindowSize((ImVec2){width, window.y}, ImGuiCond_Always);
     ImGui_Begin("Picture", NULL, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
     show_view_switch(app);
@@ -996,47 +1006,7 @@ static void show_panel(App *app, float width)
         }
         show_time(app);
     }
-    if (ImGui_Button("New")) {
-        ask_and_leave(app, "");
-    }
-    ImGui_SameLine();
-    if (ImGui_Button("Open...")) {
-        open_ask(app->window, ANSWER_OPEN);
-    }
-    ImGui_SameLine();
-    if (ImGui_Button("Save...")) {
-        app->leaving = false;
-        ask_to_save(app);
-    }
-    if (ImGui_Button("Save picture...")) {
-        ask_to_save_picture(app, ANSWER_PICTURE);
-    }
-    ImGui_SameLine();
-    if (ImGui_Button("Save layers...")) {
-        ask_to_save_picture(app, ANSWER_LAYERS);
-    }
-    if (ImGui_Button("Save for game light...")) {
-        ask_to_save_picture(app, ANSWER_LIGHT);
-    }
-    ImGui_SetItemTooltip("The colors without light, a normal map, a height map and a specular map");
-    if (ImGui_Button("Variations")) {
-        app->choosing = !app->choosing;
-    }
     show_palette(app);
-    static const char *const names[] = {"Undo", "Redo"};
-    for (int i = 0; i < 2; i++) {
-        ImGui_BeginDisabled(!history_can_go(&app->history, 2 * i - 1));
-        if (ImGui_Button(names[i])) {
-            app->direction = 2 * i - 1;
-        }
-        ImGui_EndDisabled();
-        if (i == 0) {
-            ImGui_SameLine();
-        }
-    }
-    if (ImGui_Button("Reset everything")) {
-        reset(app);
-    }
     // Leaves room for the name.
     ImGui_SetNextItemWidth(ImGui_GetFontSize() * -6);
     ImGui_SliderIntEx("Background", &app->brightness, 0, 239, "%d", ImGuiSliderFlags_AlwaysClamp);
@@ -1061,8 +1031,8 @@ static void show_variations(App *app, float width)
 // Takes the place of the nodes.
 static void show_large(App *app, float width)
 {
-    ImGui_SetNextWindowPos((ImVec2){0, 0}, ImGuiCond_Always);
-    ImGui_SetNextWindowSize((ImVec2){width, ImGui_GetIO()->DisplaySize.y}, ImGuiCond_Always);
+    ImGui_SetNextWindowPos(ImGui_GetMainViewport()->WorkPos, ImGuiCond_Always);
+    ImGui_SetNextWindowSize((ImVec2){width, ImGui_GetMainViewport()->WorkSize.y}, ImGuiCond_Always);
     ImGui_Begin("Large", NULL, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
     const bool clicked = show_picture(app, ImGui_GetContentRegionAvail().y);
     app->large = !clicked && !ImGui_IsKeyPressed(ImGuiKey_Escape);
@@ -1074,6 +1044,8 @@ static void draw(App *app)
     interface_begin();
     undo_or_redo(app);
     editor_watch(&app->graph);
+    const MenuState state = {history_can_go(&app->history, -1), history_can_go(&app->history, 1), app->choosing};
+    run_command(app, menu_show(state));
     const float width = ImGui_GetIO()->DisplaySize.x;
     const float panel = SDL_min(ImGui_GetFontSize() * 16, width / 2);
     if (app->choosing) {
