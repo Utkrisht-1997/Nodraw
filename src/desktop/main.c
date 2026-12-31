@@ -48,8 +48,10 @@ static void show_error(void)
 
 typedef enum {
     SHOW_OUTPUT,
+    SHOW_NODE,
     SHOW_ALL,
     SHOW_SEPARATE,
+    SHOW_LAYER,
 } Shown;
 
 // Reset goes back to the start graph: the first sword, or the last opened or saved file.
@@ -59,8 +61,9 @@ typedef struct {
     Graph graph, start, start_originals;
     Editor editor;
     SDL_Texture *picture;
-    bool only; // The user wants to see only the selected node.
-    int seen;  // The node that is in the picture because of that, or NO_NODE for the output.
+    int seen;  // The node that is in the picture for SHOW_NODE, or NO_NODE for the output.
+    int layer; // The node that is the layer for SHOW_LAYER, and its name. After a change, it may be another node.
+    char layer_name[2 * NODE_NAME_SIZE + 2];
     Panel panel; // How the picture can be stretched. Only used if it is a panel.
     int brightness;
     View view; // Where the picture is in its window.
@@ -113,6 +116,14 @@ static void free_frames(App *app)
     variations_clear(&app->variations);
 }
 
+// Two boxes can contain nodes with the same name.
+static void write_layer_name(const Graph *graph, int index, char *name, size_t size)
+{
+    const Node *node = &graph->nodes[index];
+    const char *box = node->group == NO_NODE ? "" : graph->nodes[node->group].name;
+    SDL_snprintf(name, size, "%s%s%s", box, box[0] == '\0' ? "" : ": ", node->name);
+}
+
 static bool update_layers(App *app)
 {
     Layer layers[MAX_LAYERS];
@@ -124,10 +135,7 @@ static bool update_layers(App *app)
             return false;
         }
         app->layers[i] = make_texture(app->renderer, &image);
-        // Two boxes can contain nodes with the same name.
-        const Node *node = &app->graph.nodes[layers[i].node];
-        const char *box = node->group == NO_NODE ? "" : app->graph.nodes[node->group].name;
-        SDL_snprintf(app->names[i], sizeof(app->names[i]), "%s%s%s", box, box[0] == '\0' ? "" : ": ", node->name);
+        write_layer_name(&app->graph, layers[i].node, app->names[i], sizeof(app->names[i]));
         image_free(&image);
         if (app->layers[i] == NULL) {
             return false;
@@ -141,8 +149,33 @@ static bool update_layers(App *app)
 static int find_seen(const App *app)
 {
     const int selected = app->editor.selected;
-    const bool usable = app->only && app->shown == SHOW_OUTPUT && selected != NO_NODE && selected < app->graph.count;
+    const bool usable = app->shown == SHOW_NODE && selected != NO_NODE && selected < app->graph.count;
     return usable && app->graph.nodes[selected].kind != NODE_OUTPUT ? selected : NO_NODE;
+}
+
+// Tells whether the layer that the user wants to see still exists.
+static bool has_layer(const App *app, const Graph *graph)
+{
+    char name[sizeof(app->layer_name)];
+    if (app->shown != SHOW_LAYER || app->layer >= graph->count) {
+        return false;
+    }
+    write_layer_name(graph, app->layer, name, sizeof(name));
+    return SDL_strcmp(name, app->layer_name) == 0;
+}
+
+// Without this layer, because of a closed eye for example, the picture is empty. The caller must free the image, but
+// only if this returns true.
+static bool run_layer(const App *app, const Graph *graph, Image *image)
+{
+    Layer layers[MAX_LAYERS];
+    const int count = graph_layers(graph, layers, MAX_LAYERS);
+    for (int i = 0; i < count; i++) {
+        if (layers[i].node == app->layer) {
+            return graph_run_layer(graph, layers[i], image);
+        }
+    }
+    return image_create(image, app->picture->w, app->picture->h);
 }
 
 // Makes what the view shows of this graph. The caller must free the image, but only if this returns true.
@@ -153,12 +186,16 @@ static bool run_shown(const App *app, Graph *graph, Image *image)
     if (seen != NO_NODE) {
         return graph_run_node(graph, seen, image);
     }
+    if (has_layer(app, graph)) {
+        return run_layer(app, graph, image);
+    }
+    if (app->shown == SHOW_ALL || app->shown == SHOW_SEPARATE) {
+        return graph_run_all(graph, image);
+    }
     // If nothing reaches the output, the picture is empty but has its size.
     const double *size = graph->nodes[output].settings;
-    const bool empty = graph_find_empty(graph, output, &node, &input);
-    return app->shown != SHOW_OUTPUT ? graph_run_all(graph, image)
-        : empty                      ? image_create(image, (int)size[0], (int)size[1])
-                                     : graph_run(graph, output, image);
+    return graph_find_empty(graph, output, &node, &input) ? image_create(image, (int)size[0], (int)size[1])
+                                                          : graph_run(graph, output, image);
 }
 
 // Shows another frame, or the same one after the graph was replaced. The picture has to be updated after that.
@@ -262,7 +299,7 @@ static void update_marks(App *app)
     const bool marked = kind == NODE_AXIS || kind == NODE_CURVE || kind == NODE_PAINT
         || node_info(kind)->inputs[1] == VALUE_AXIS;
     app->mark_count = !marked ? 0
-        : graph_find_marks(&app->graph, node, app->shown != SHOW_OUTPUT ? NO_NODE
+        : graph_find_marks(&app->graph, node, app->shown == SHOW_ALL || app->shown == SHOW_SEPARATE ? NO_NODE
             : app->seen != NO_NODE ? graph_result(&app->graph, app->seen) : graph_output(&app->graph),
             app->marks, MAX_MARKS);
     SDL_DestroyTexture(app->before);
@@ -914,7 +951,7 @@ static void show_layers(const App *app)
 {
     const float scale = ImGui_GetIO()->DisplayFramebufferScale.x, text = ImGui_GetTextLineHeightWithSpacing();
     // Leaves room for the buttons, and scrolls if there are many layers.
-    const float height = ImGui_GetContentRegionAvail().y - 7 * ImGui_GetFrameHeightWithSpacing();
+    const float height = ImGui_GetContentRegionAvail().y - ImGui_GetFrameHeightWithSpacing();
     ImGui_BeginChild("Layers", (ImVec2){0, height}, 0, 0);
     const float width = ImGui_GetContentRegionAvail().x, gap = ImGui_GetFontSize() / 2;
     const float size = (float)app->picture->w / scale, down = (float)app->picture->h / scale;
@@ -934,28 +971,52 @@ static void show_layers(const App *app)
     ImGui_EndChild();
 }
 
+static void show_as(App *app, Shown shown, int layer)
+{
+    app->shown = shown;
+    app->layer = layer;
+    write_layer_name(&app->graph, layer, app->layer_name, sizeof(app->layer_name));
+    app->editor.message = update_picture(app) ? "" : "The picture can't be made.";
+}
+
+// Lets the user choose what the picture and the animation show.
 static void show_view_switch(App *app)
 {
-    static const char *const names[] = {"Output", "All layers", "Separate"};
-    // Smaller circles, so that all three fit next to each other.
-    ImGui_PushStyleVarY(ImGuiStyleVar_FramePadding, 0);
-    for (int i = 0; i < 3; i++) {
-        if (ImGui_RadioButton(names[i], (int)app->shown == i)) {
-            app->shown = (Shown)i;
-            app->editor.message = update_picture(app) ? "" : "The picture can't be made.";
-        }
-        if (i < 2) {
-            ImGui_SameLine();
-        }
+    static const char *const names[] = {"Finished picture", "Only the selected node", "Everything, also unconnected",
+        "All layers side by side"};
+    const bool layer = has_layer(app, &app->graph);
+    app->shown = app->shown == SHOW_LAYER && !layer ? SHOW_OUTPUT : app->shown;
+    Layer layers[MAX_LAYERS];
+    const int count = graph_layers(&app->graph, layers, MAX_LAYERS);
+    bool visible = !layer;
+    for (int i = 0; i < count; i++) {
+        visible = visible || layers[i].node == app->layer;
     }
-    ImGui_PopStyleVar();
-    if (app->shown == SHOW_OUTPUT) {
-        ImGui_Checkbox("Only the selected node", &app->only);
-        ImGui_SetItemTooltip("Click on one node after the other to see what each of them does");
-        // Another one may be selected now.
-        if (app->seen != find_seen(app)) {
-            app->editor.message = update_picture(app) ? "" : "The picture can't be made.";
+    char title[sizeof(app->layer_name) + 16];
+    SDL_snprintf(title, sizeof(title), "%s%s", layer ? app->layer_name : names[app->shown], visible ? "" : " (hidden)");
+    ImGui_SetNextItemWidth(-1);
+    if (ImGui_BeginCombo("##shown", title, ImGuiComboFlags_HeightLarge)) {
+        for (int i = 0; i < 4; i++) {
+            if (ImGui_SelectableEx(names[i], (int)app->shown == i, 0, (ImVec2){0, 0})) {
+                show_as(app, (Shown)i, 0);
+            }
         }
+        ImGui_SeparatorText("One layer");
+        for (int i = 0; i < count; i++) {
+            const int node = layers[i].node;
+            char name[sizeof(app->layer_name)];
+            write_layer_name(&app->graph, node, name, sizeof(name));
+            ImGui_PushIDInt(node);
+            if (ImGui_SelectableEx(name, layer && node == app->layer, 0, (ImVec2){0, 0})) {
+                show_as(app, SHOW_LAYER, node);
+            }
+            ImGui_PopID();
+        }
+        ImGui_EndCombo();
+    }
+    // Another one may be selected now.
+    if (app->seen != find_seen(app)) {
+        app->editor.message = update_picture(app) ? "" : "The picture can't be made.";
     }
 }
 
@@ -1017,9 +1078,9 @@ static void show_time(App *app)
 
 static void show_picture_window(App *app)
 {
-    show_view_switch(app);
     if (app->shown == SHOW_SEPARATE) {
         show_layers(app);
+        show_view_switch(app);
         return;
     }
     // Leaves room for what is below.
@@ -1031,6 +1092,8 @@ static void show_picture_window(App *app)
     const float height = SDL_max(room.y - rest, line);
     show_picture(app, height);
     show_zoom(app, room.x, height);
+    ImGui_SameLine();
+    show_view_switch(app);
     if (stretches) {
         show_stretched(app);
     }
@@ -1038,7 +1101,7 @@ static void show_picture_window(App *app)
         if (paint_show_tools(&app->graph)) {
             painting_ask(app->window);
         }
-        if (app->shown == SHOW_OUTPUT && app->seen == NO_NODE && !is_connected(&app->graph, app->editor.selected)) {
+        if (app->shown == SHOW_OUTPUT && !is_connected(&app->graph, app->editor.selected)) {
             ImGui_TextColored((ImVec4){1, 0.55f, 0.45f, 1}, "Not connected to Output yet");
         }
     }
