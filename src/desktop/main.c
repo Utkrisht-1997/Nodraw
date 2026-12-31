@@ -21,6 +21,7 @@
 #include "previews.h"
 #include "read.h"
 #include "recent.h"
+#include "shades.h"
 #include "run.h"
 #include "sheet.h"
 #include "timeline.h"
@@ -759,7 +760,7 @@ static void handle_event(App *app, const SDL_Event *event)
 }
 
 // Lets the user change which colors the picture can have.
-static void show_palette(App *app)
+static void show_colors(App *app)
 {
     const PaletteChange change = palette_show(app->window, &app->graph);
     Image image;
@@ -770,6 +771,28 @@ static void show_palette(App *app)
     if (change != PALETTE_SAME) {
         app->editor.message = update_picture(app) ? "" : "The picture can't be made.";
     }
+}
+
+// The shades of one thing, and the colors of the whole picture.
+static void show_palettes(App *app)
+{
+    if (!ImGui_BeginTabBar("palettes", 0)) {
+        return;
+    }
+    if (ImGui_BeginTabItem("For Colorize", NULL, 0)) {
+        const int index = app->editor.selected;
+        const Node before = app->graph.nodes[index != NO_NODE ? index : 0];
+        if (shades_show(&app->graph, index)) {
+            editor_changed(&app->editor, &app->graph, index, &before);
+            show_change(app);
+        }
+        ImGui_EndTabItem();
+    }
+    if (ImGui_BeginTabItem("Colors", NULL, 0)) {
+        show_colors(app);
+        ImGui_EndTabItem();
+    }
+    ImGui_EndTabBar();
 }
 
 // White on black, so that it can be seen on every color.
@@ -1226,7 +1249,7 @@ static void show_window(App *app, WindowKind window)
         break;
     case WINDOW_PICTURE: show_picture_window(app); break;
     case WINDOW_ANIMATION: show_time(app); break;
-    case WINDOW_PALETTE: show_palette(app); break;
+    case WINDOW_PALETTE: show_palettes(app); break;
     case WINDOW_VARIATIONS: show_variations(app); break;
     case WINDOW_INSPECTOR:
         if (inspector_show(&app->editor, &app->graph)) {
