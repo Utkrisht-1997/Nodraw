@@ -200,7 +200,7 @@ Several boxes become one. It can be used again and again, and each use can be di
 | 42 | Save and open | Close Nodraw and continue the next day |
 | 42b | **Feedback by the owner** | Make a few things, and say what should change: node settings, a Center node, and everything else |
 | 42c | Undo and redo | Take back a mistake |
-| 42d | An empty picture | Start without the sword. **Same surface** and **Same material** get clearer names |
+| 42d | An empty picture | Start without the sword. **Keep surface** and **Keep material** are the new names of "Same surface" and "Same material" |
 | 42e | Plain colour | A choice in Colorize: one colour everywhere, without light |
 | 42f | One light for several shapes | Shade the leaves of a tree as one crown, or anything between that and single shapes |
 | 42g | Shadows inside the picture | The leaves throw a shadow on the trunk, and it moves with Light |

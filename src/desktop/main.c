@@ -61,7 +61,7 @@ typedef struct {
     char name[128];   // Of the open file, for the title.
     char *path;       // Where Ctrl+S saves. NULL if it has to ask.
     char *saved_text; // What the open file would be without any changes.
-    // After saving, Nodraw opens the next file, or closes if that is NULL.
+    // After saving, Nodraw opens the next file, makes a new picture if that is empty, or closes if it is NULL.
     bool leaving;
     char *next;
     History history;
@@ -241,6 +241,17 @@ static void open_file(App *app, const char *path)
     remember(app);
 }
 
+// Nothing but an Output, and nothing in "My nodes".
+static void make_new(App *app)
+{
+    app->start.count = app->start_originals.count = 0;
+    graph_add(&app->start, NODE_OUTPUT);
+    reset(app);
+    set_file(app, "New picture", NULL);
+    history_clear(&app->history);
+    remember(app);
+}
+
 static void ask_to_save(App *app)
 {
     save_ask(app->window, app->path != NULL ? app->path : "picture.txt");
@@ -253,13 +264,16 @@ static void leave(App *app)
     app->leaving = false;
     if (next == NULL) {
         app->running = false;
+    } else if (next[0] == '\0') {
+        make_new(app);
     } else {
         open_file(app, next);
-        SDL_free(next);
     }
+    SDL_free(next);
 }
 
-// Opens the next file, or closes Nodraw if that is NULL. Before, the user can save what has changed.
+// Opens the next file, makes a new picture if that is empty, or closes Nodraw if it is NULL. Before, the user can
+// save what has changed.
 static void ask_and_leave(App *app, const char *next)
 {
     enum { CANCEL, DISCARD, SAVE };
@@ -295,6 +309,8 @@ static void handle_shortcut(App *app, const SDL_KeyboardEvent *key)
         app->direction = (key->mod & SDL_KMOD_SHIFT) != 0 ? 1 : -1;
     } else if (key->key == SDLK_Y) {
         app->direction = 1;
+    } else if (key->key == SDLK_N && !key->repeat) {
+        ask_and_leave(app, "");
     } else if (key->key == SDLK_S && !key->repeat) {
         app->leaving = false;
         if (app->path != NULL) {
@@ -405,13 +421,17 @@ static void show_panel(App *app, float width)
     const ImVec2 window = ImGui_GetIO()->DisplaySize;
     ImGui_SetNextWindowPos((ImVec2){window.x - width, 0}, ImGuiCond_Always);
     ImGui_SetNextWindowSize((ImVec2){width, window.y}, ImGuiCond_Always);
-    ImGui_Begin("Sword", NULL, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
+    ImGui_Begin("Picture", NULL, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
     show_view_switch(app);
     if (app->shown == SHOW_SEPARATE) {
         show_layers(app);
     } else {
         show_picture(app);
     }
+    if (ImGui_Button("New")) {
+        ask_and_leave(app, "");
+    }
+    ImGui_SameLine();
     if (ImGui_Button("Open...")) {
         open_ask(app->window);
     }
