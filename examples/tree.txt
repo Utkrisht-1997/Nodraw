@@ -1,10 +1,12 @@
 # A tree. In the box Crown, Together lights the leaves as one, and Shadows lets them throw a shadow on the trunk.
+# In the box Standing, the bottom of the trunk stays flat, because it stands on the ground.
 Trunk = Rectangle Width 6 Height 18
 Bark = Colorize Trunk Palette Custom Color 8009484
+Standing = Edges Bark
 Ball = Ellipse Width 14 Height 14
 Green = Colorize Ball Palette Custom Color 5028864
 Leaves = Combine Green Green left_of Green distance -2 shift 6 Green right_of Green distance -2 shift 6
 Crown = Shade Leaves Light From_top_left Together 50 Shadows 3
-Tree = Combine Bark Crown above Bark distance -7
+Tree = Combine Standing Crown above Standing distance -7
 Middle = Center Tree
 Result = Output Middle Canvas 32

@@ -154,7 +154,7 @@ shaded from the start.
 |---|---|---|
 | Shapes | Rectangle, Ellipse, Polygon | Size; number of corners; thickness of a hollow one |
 | Change | Move, Center, Rotate, Scale, Mirror, Taper | How far, how much, which side |
-| Look | Material, Colorize, Outline, Shade | Material or own colour; surface or own curve |
+| Look | Material, Edges, Colorize, Outline, Shade | Material or own colour; surface or own curve |
 | Together | Combine, Cut | Position, attachment, order and visibility of each layer |
 | End | Output | Canvas size |
 
