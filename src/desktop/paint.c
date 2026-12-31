@@ -30,6 +30,31 @@ static struct {
     Line frame;
 } brush = {.size = 1, .color = 0x2A2440};
 
+// Where the last pixels of a painting were. Undo brings back an older number, so it also brings back its place.
+typedef struct {
+    int painting, x, y;
+} End;
+
+static End ends[64];
+static int end_count;
+
+static const End *find_end(int painting)
+{
+    for (int i = end_count - 1; i >= 0 && i >= end_count - (int)SDL_arraysize(ends); i--) {
+        if (ends[i % SDL_arraysize(ends)].painting == painting) {
+            return &ends[i % SDL_arraysize(ends)];
+        }
+    }
+    return NULL;
+}
+
+static void keep_end(int painting, int x, int y)
+{
+    const bool again = end_count > 0 && ends[(end_count - 1) % SDL_arraysize(ends)].painting == painting;
+    end_count += again ? 0 : 1;
+    ends[(end_count - 1) % SDL_arraysize(ends)] = (End){painting, x, y};
+}
+
 static Color brush_color(void)
 {
     return brush.tool == TOOL_ERASER ? (Color){0} : (Color){(Uint8)(brush.color / 65536),
@@ -105,7 +130,7 @@ bool paint_show_tools(void)
     static const struct {
         const char *name, *help;
         ImGuiKey key;
-    } tools[] = {{"Pencil", "Drag in the picture to paint (B)", ImGuiKey_B},
+    } tools[] = {{"Pencil", "Drag in the picture to paint (B). Hold Shift and click for a straight line", ImGuiKey_B},
         {"Eraser", "Drag in the picture to take pixels away (E). Press E again for the pencil", ImGuiKey_E},
         {"Fill", "Click on an area to give it the color, up to where another one begins (G)", ImGuiKey_G},
         {"Pick color", "Click on a color in the picture to paint with it (I). A right click always does that",
@@ -186,19 +211,27 @@ static bool dab(int painting, int x, int y)
     return changed;
 }
 
+// Goes from one place to another in single pixels. Returns false after the last one.
+static bool step_along(int from_x, int from_y, int step, int *x, int *y)
+{
+    const int steps = SDL_max(SDL_max(SDL_abs(*x - from_x), SDL_abs(*y - from_y)), 1);
+    *x = (int)lround(from_x + (*x - from_x) * (double)step / steps);
+    *y = (int)lround(from_y + (*y - from_y) * (double)step / steps);
+    return step <= steps;
+}
+
 // Everything between the last place and this one, because a fast mouse skips many pixels.
 static bool draw_line_to(int painting, int x, int y)
 {
-    const int steps = SDL_max(SDL_max(SDL_abs(x - brush.x), SDL_abs(y - brush.y)), 1);
     bool changed = false;
-    for (int i = 1; i <= steps; i++) {
-        const double along = (double)i / steps;
-        const int next_x = (int)lround(brush.x + (x - brush.x) * along);
-        const int next_y = (int)lround(brush.y + (y - brush.y) * along);
+    for (int i = 1, next_x = x, next_y = y; step_along(brush.x, brush.y, i, &next_x, &next_y); i++) {
         changed = dab(painting, next_x, next_y) || changed;
+        next_x = x;
+        next_y = y;
     }
     brush.x = x;
     brush.y = y;
+    keep_end(painting, x, y);
     return changed;
 }
 
@@ -222,22 +255,47 @@ static bool fill(Node *node, Line frame, Screen screen, int width, int height, i
         filled = painting_fill(filled, side == 0 ? x : -x - 1, y, brush_color(), left, top, right, bottom);
     }
     const bool changed = filled >= 0 && filled != (int)node->settings[PAINTING];
+    const End *end = find_end((int)node->settings[PAINTING]);
+    if (changed && end != NULL) {
+        keep_end(filled, end->x, end->y);
+    }
     node->settings[PAINTING] = changed ? filled : node->settings[PAINTING];
     return changed;
+}
+
+// Finds the corners of what the brush covers.
+static void find_corners(Line frame, Screen screen, int x, int y, bool mirrored, ImVec2 corners[4])
+{
+    const int size = brush.tool >= TOOL_FILL ? 1 : brush.size, start = x - size / 2;
+    const int left = mirrored ? -start - size : start, top = y - size / 2;
+    for (int i = 0; i < 4; i++) {
+        const Point place = {left + (i == 1 || i == 2 ? size : 0), top + (i >= 2 ? size : 0)};
+        corners[i] = points_show_at(frame, screen, place);
+    }
+}
+
+// Shows the straight line that a click would paint. The eraser has the gray of an empty picture.
+static void show_line(Line frame, Screen screen, const End *from, int x, int y)
+{
+    const Color color = brush_color();
+    const ImU32 shown = color.a > 0 ? IM_COL32(color.r, color.g, color.b, 255) : IM_COL32(100, 100, 100, 255);
+    for (int i = 0, next_x = x, next_y = y; step_along(from->x, from->y, i, &next_x, &next_y); i++) {
+        for (int side = 0; side < (brush.mirror ? 2 : 1); side++) {
+            ImVec2 corners[4];
+            find_corners(frame, screen, next_x, next_y, side == 1, corners);
+            ImDrawList_AddQuadFilled(ImGui_GetWindowDrawList(), corners[0], corners[1], corners[2], corners[3], shown);
+        }
+        next_x = x;
+        next_y = y;
+    }
 }
 
 // Shows which pixels a click would change.
 static void show_brush(Line frame, Screen screen, int x, int y)
 {
-    const int size = brush.tool >= TOOL_FILL ? 1 : brush.size;
     for (int side = 0; side < (brush.mirror ? 2 : 1); side++) {
-        const int start = x - size / 2;
-        const int left = side == 0 ? start : -start - size, top = y - size / 2;
         ImVec2 corners[4];
-        for (int i = 0; i < 4; i++) {
-            const Point place = {left + (i == 1 || i == 2 ? size : 0), top + (i >= 2 ? size : 0)};
-            corners[i] = points_show_at(frame, screen, place);
-        }
+        find_corners(frame, screen, x, y, side == 1, corners);
         ImDrawList *list = ImGui_GetWindowDrawList();
         ImDrawList_AddQuadEx(list, corners[0], corners[1], corners[2], corners[3], IM_COL32_BLACK, 3, 0);
         ImDrawList_AddQuadEx(list, corners[0], corners[1], corners[2], corners[3], IM_COL32_WHITE, 1, 0);
@@ -255,7 +313,11 @@ bool paint_show(Node *node, Line frame, Screen screen, int width, int height)
     // There can be a second view of the picture, so not being held here doesn't mean that the stroke is over.
     brush.busy = brush.busy && ImGui_IsMouseDown(ImGuiMouseButton_Left);
     const bool held = ImGui_IsItemActive();
+    const End *end = brush.tool < TOOL_FILL && ImGui_GetIO()->KeyShift ? find_end((int)node->settings[PAINTING]) : NULL;
     if (found && inside && (ImGui_IsItemHovered(0) || held)) {
+        if (end != NULL && !brush.busy) {
+            show_line(used, screen, end, x, y);
+        }
         show_brush(used, screen, x, y);
     }
     // A stroke can leave the picture, but it can't start outside.
@@ -274,9 +336,9 @@ bool paint_show(Node *node, Line frame, Screen screen, int width, int height)
         node->settings[PAINTING] = copy;
         brush.busy = true;
         brush.frame = frame;
-        brush.x = x;
-        brush.y = y;
-        return dab(copy, x, y);
+        brush.x = end != NULL ? end->x : x;
+        brush.y = end != NULL ? end->y : y;
+        return draw_line_to(copy, x, y);
     }
     return brush.busy && (x != brush.x || y != brush.y) && draw_line_to((int)node->settings[PAINTING], x, y);
 }
