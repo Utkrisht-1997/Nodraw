@@ -4,11 +4,13 @@
 
 // Where the picture is in the window. One picture pixel is zoom pixels wide.
 typedef struct {
-    int left, top, zoom;
+    int left, top;
+    double zoom;
 } View;
 
 // Puts the picture in the middle, as large as fits with some room around it.
-// Zoom is always a whole number, so that all pixels get the same size.
+// Zoom is a whole number, so that all pixels get the same size. A picture that is too large is made 2, 3 or more
+// times smaller.
 View view_fit(int window_width, int window_height, int picture_width, int picture_height);
 
 // Which part of the node drawing is visible. (left, top) is the point in the
