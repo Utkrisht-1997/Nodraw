@@ -2,6 +2,7 @@
 #include "run.h"
 
 #include "nodes.h"
+#include "tileset.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -168,7 +169,17 @@ static bool run_node(const Graph *graph, int index, Look look, Value *values, Se
             find_marks(graph, &values[source].object, search);
         }
     }
-    ran = ran && node_run(node, inputs, &values[index]);
+    if (ran && node->kind == NODE_TILESET) {
+        // The only node that makes an image from objects.
+        const Object *borders[4];
+        for (int i = 0; i < 4; i++) {
+            borders[i] = inputs[i + 1] != NULL ? &inputs[i + 1]->object : NULL;
+        }
+        ran = tileset_draw(&inputs[0]->object, borders, (int)node->settings[0], find_canvas(graph), look.drawing,
+            &values[index].image);
+    } else {
+        ran = ran && node_run(node, inputs, &values[index]);
+    }
     if (ran && node->kind == NODE_COMBINE) {
         hide_inputs(node, inputs, &values[index].object);
     }
@@ -262,12 +273,12 @@ static bool is_loose(const Graph *graph, int index)
     return loose;
 }
 
-// Covers what was there before. Both pictures have the same size.
+// Covers what was there before. A tileset is larger than the others, so it is cut off.
 static void put_image(Image *image, const Image *top)
 {
     for (int i = 0; i < top->width * top->height; i++) {
         if (top->pixels[i].a > 0) {
-            image->pixels[i] = top->pixels[i];
+            image_set(image, i % top->width, i / top->width, top->pixels[i]);
         }
     }
 }

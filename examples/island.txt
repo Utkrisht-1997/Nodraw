@@ -1,0 +1,12 @@
+# All tiles for an island of grass with a worn edge of earth. The other three borders are turned from this one.
+ground = Rectangle width 32 height 32
+grass  = Material ground material Leaf surface Flat
+blades = Noise grass amount 60 width 1 height 3 seed 4
+strip  = Rectangle width 32 height 7
+earth  = Material strip material Wood surface Round size 4
+sides  = Edges earth top Top_bends right Right_flat bottom Bottom_flat left Left_flat
+rough  = Noise sides changes Bumps amount 40 width 3 height 3 seed 2
+worn   = Noise rough changes Edges amount 50 width 4 height 4 seed 5
+border = Move worn right 0 down -12
+all    = Tileset blades border corners 9
+o      = Output all width 32 height 32

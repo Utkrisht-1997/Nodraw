@@ -527,6 +527,15 @@ static void draw_line(ImVec2 from, ImVec2 to)
     }
 }
 
+static int find_output(const App *app)
+{
+    int output = NO_NODE;
+    for (int i = 0; i < app->graph.count; i++) {
+        output = app->graph.nodes[i].kind == NODE_OUTPUT ? i : output;
+    }
+    return output;
+}
+
 // How many times the picture is shown next to and below itself.
 typedef struct {
     int across, down;
@@ -535,11 +544,12 @@ typedef struct {
 static Tile find_tile(const App *app)
 {
     Tile tile = {1, 1};
-    for (int i = 0; i < app->graph.count; i++) {
-        if (app->graph.nodes[i].kind == NODE_OUTPUT) {
-            const int kind = (int)app->graph.nodes[i].settings[2];
-            tile = (Tile){kind == 1 || kind == 2 ? 3 : 1, kind == 1 || kind == 3 ? 3 : 1};
-        }
+    const int output = find_output(app);
+    // A tileset has all of its neighbors in the picture already.
+    if (output != NO_NODE && app->graph.nodes[output].inputs[0] != NO_NODE
+        && app->graph.nodes[app->graph.nodes[output].inputs[0]].kind != NODE_TILESET) {
+        const int kind = (int)app->graph.nodes[output].settings[2];
+        tile = (Tile){kind == 1 || kind == 2 ? 3 : 1, kind == 1 || kind == 3 ? 3 : 1};
     }
     return tile;
 }

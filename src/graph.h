@@ -43,6 +43,7 @@ typedef enum {
     NODE_COLORIZE,
     NODE_SHADE,
     NODE_OUTLINE,
+    NODE_TILESET,
     NODE_OUTPUT,
     NODE_GROUP, // Holds other nodes. It draws nothing itself, and is never connected.
     NODE_KIND_COUNT,
