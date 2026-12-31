@@ -63,7 +63,7 @@ static double to_pixel(double place, bool edge)
 static Point pixel_move(const Part *part)
 {
     // The box around a turned shape has another size at every angle, so it would shake while it turns.
-    if (fmod(part->turned, 45) != 0) {
+    if (part->exact || fmod(part->turned, 45) != 0) {
         return (Point){0, 0};
     }
     double left = INFINITY, right = -INFINITY, top = INFINITY, bottom = -INFINITY;

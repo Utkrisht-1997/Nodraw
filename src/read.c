@@ -392,6 +392,36 @@ static bool read_place(Graph *graph, int group, Reader *reader, ReadError *error
     return true;
 }
 
+// Reads the rest of a line such as "points tail -8 4 0 0 corner 8 4".
+static bool read_points(Graph *graph, int group, Reader *reader, ReadError *error)
+{
+    const int line = reader->line;
+    Token token;
+    const int index = read_path(graph, group, reader, &token);
+    if (index == NO_NODE || graph->nodes[index].kind != NODE_CURVE) {
+        return fail(error, line, "\"points\" needs a Curve above this line");
+    }
+    Node *node = &graph->nodes[index];
+    node->point_count = 0;
+    while (token.kind == TOKEN_NUMBER && node->point_count < NODE_MAX_POINTS) {
+        const double right = token.number;
+        token = token_read(reader);
+        if (token.kind != TOKEN_NUMBER) {
+            break;
+        }
+        CurvePoint point = {{right, token.number}, false};
+        token = token_read(reader);
+        if (token.kind == TOKEN_WORD && is_word(&token, "corner")) {
+            point.corner = true;
+            token = token_read(reader);
+        }
+        node->points[node->point_count++] = point;
+    }
+    return (node->point_count >= 2 && is_line_end(&token))
+        || fail(error, line, "\"points\" needs 2 to %d points after the name, with two numbers for each",
+            NODE_MAX_POINTS);
+}
+
 // Reads the rest of a line such as "attach sword 2 above 1 distance 3 shift 2".
 static bool read_attach(Graph *graph, int group, Reader *reader, ReadError *error)
 {
@@ -528,13 +558,13 @@ bool graph_read_all(Graph *graph, Graph *originals, const char *text, uint32_t s
     Graph *const picture = graph;
     int originals_line = 0;
     *error = (ReadError){0};
-    enum { COMMAND_COUNT = 8 };
+    enum { COMMAND_COUNT = 9 };
     static const struct {
         const char *word;
         bool (*read)(Graph *graph, int group, Reader *reader, ReadError *error);
     } commands[COMMAND_COUNT] = {{"show", read_show}, {"hide", read_hide}, {"place", read_place},
         {"attach", read_attach}, {"connect", read_connect}, {"open", read_open}, {"result", read_result},
-        {"own", read_own}};
+        {"own", read_own}, {"points", read_points}};
     // The innermost group that hasn't ended yet.
     int group = NO_NODE, first_line[GRAPH_MAX_NODES];
     Reader reader = {text, 1};

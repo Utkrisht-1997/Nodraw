@@ -2,12 +2,15 @@
 #ifndef NODRAW_GRAPH_H
 #define NODRAW_GRAPH_H
 
+#include "point.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 
 #define GRAPH_MAX_NODES 256
 #define NODE_MAX_INPUTS 32
 #define NODE_MAX_SETTINGS 7
+#define NODE_MAX_POINTS 24
 #define NO_NODE (-1)
 #define NODE_NAME_SIZE 32
 
@@ -24,6 +27,7 @@ typedef enum {
     NODE_RECTANGLE,
     NODE_ELLIPSE,
     NODE_POLYGON,
+    NODE_CURVE,
     NODE_COMBINE,
     NODE_CUT,
     NODE_LAYER,
@@ -86,11 +90,19 @@ typedef struct {
     double shift; // Along that side: to the right or down.
 } Attachment;
 
+// A point that the user puts anywhere, seen from the middle of the picture.
+typedef struct {
+    Point place;
+    bool corner; // The curve has a sharp corner here.
+} CurvePoint;
+
 // Each input holds the index of the node connected to it, or NO_NODE.
 typedef struct {
     NodeKind kind;
     int inputs[NODE_MAX_INPUTS];
     double settings[NODE_MAX_SETTINGS];
+    CurvePoint points[NODE_MAX_POINTS]; // Only used by Curve, which always has at least two.
+    int point_count;
     bool hidden; // Its eye is closed, so it is not drawn but keeps its place.
     bool hidden_inputs[NODE_MAX_INPUTS]; // The same for each object of Combine, but only there.
     Attachment attached[NODE_MAX_INPUTS]; // Only used by Combine.

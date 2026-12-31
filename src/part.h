@@ -38,6 +38,7 @@ typedef struct {
     double shine; // From 0 to 1.
     bool hidden; // Takes up its space, but is not drawn.
     int group;   // Layers with the same number line up with the pixels together.
+    bool exact;    // Its points were placed by hand, so it never lines up with the pixels.
     double turned; // By how many degrees. Mirroring changes the sign.
     bool attached; // Follows the parts of its group that are not attached.
     int light;     // A choice of the Shade node. 0 is from the top left.

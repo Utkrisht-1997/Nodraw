@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "nodes.h"
 
+#include "curve.h"
 #include "seed.h"
 
 #include <math.h>
@@ -14,6 +15,9 @@
 #define DIAGONAL 1.4142135623730951
 static const Light lights[] = {{-1, -1, 1}, {0, -DIAGONAL, 1}, {1, -1, 1}, {DIAGONAL, 0, 1}, {1, 1, 1},
     {0, DIAGONAL, 1}, {-1, 1, 1}, {-DIAGONAL, 0, 1}, {0, 0, 1}};
+
+// Enough to look round at any size that fits into a picture.
+#define CIRCLE_POINTS 64
 
 // Every kind of node has a function like this one.
 typedef bool (*NodeFunction)(const double *settings, const Value *const *inputs, Value *output);
@@ -56,8 +60,8 @@ static bool run_ellipse(const double *settings, const Value *const *inputs, Valu
     (void)inputs;
     Shape shape = {0};
     // A circle that is one wide and one high, stretched to its size.
-    for (int i = 0; i < SHAPE_MAX_POINTS; i++) {
-        const Point corner = point_rotate((Point){0, 0}, (Point){0, 0.5}, 360.0 * i / SHAPE_MAX_POINTS);
+    for (int i = 0; i < CIRCLE_POINTS; i++) {
+        const Point corner = point_rotate((Point){0, 0}, (Point){0, 0.5}, 360.0 * i / CIRCLE_POINTS);
         shape_add(&shape, (Point){corner.x * settings[0], corner.y * settings[1]});
     }
     return give_part(steel_part(shape, settings[0], settings[1], settings[2]), output);
@@ -572,7 +576,7 @@ static Shape add_side(const View3D *view, const Shape *old)
     for (int i = 0; i < GUIDE_COUNT; i++) {
         shape.guides[i] = squeeze(view, old->guides[i], 0, view->front);
     }
-    int room = SHAPE_MAX_POINTS - old->count;
+    int room = CIRCLE_POINTS - old->count;
     int before = old->count > 0 ? facing(view, old, old->count - 1) : 0;
     for (int i = 0; i < old->count; i++) {
         const Point corner = squeeze(view, old->points[i], 0, view->front);
@@ -660,7 +664,7 @@ static Shape taper_shape(const Taper *taper, const Shape *old)
         shape.guides[i] = taper_point(taper, old->guides[i]);
     }
     // A side that crosses the start needs a corner there, or it could not bend.
-    int room = SHAPE_MAX_POINTS - old->count;
+    int room = CIRCLE_POINTS - old->count;
     for (int i = 0; i < old->count; i++) {
         const Point a = old->points[i], b = old->points[(i + 1) % old->count];
         shape.joined[shape.count] = old->joined[i];
@@ -1126,9 +1130,13 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
 
 bool node_run(const Node *node, const Value *const inputs[NODE_MAX_INPUTS], Value *output)
 {
-    // The only node that needs more than its settings.
+    // The only nodes that need more than their settings.
     if (node->kind == NODE_COMBINE) {
         return run_combine(node, inputs, output);
+    }
+    if (node->kind == NODE_CURVE) {
+        const Part part = curve_part(node);
+        return object_create(&output->object, &part, 1);
     }
     return functions[node->kind](node->settings, inputs, output);
 }
