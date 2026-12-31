@@ -12,6 +12,11 @@ typedef struct {
     float zoom;
 } Screen;
 
+// Where a place of the node is on the screen, and the other way round. Frame is what graph_find_marks says. The second
+// returns false if the object is so narrow that every place in it is on one line.
+ImVec2 points_show_at(Line frame, Screen screen, Point place);
+bool points_find(Line frame, Screen screen, ImVec2 mouse, Point *place);
+
 // Shows the points of a Curve node over the picture, which must be the last item. Frame is what graph_find_marks says.
 // The mouse can drag them, and a right click adds or removes some. Returns true if something has changed. Clicked
 // becomes false if the click was for a point.

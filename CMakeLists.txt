@@ -110,7 +110,7 @@ file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/start_sword.c CONTENT
 add_executable(nodraw-desktop WIN32
   src/desktop/editor.c src/desktop/eyedropper.c src/desktop/interface.c src/desktop/layout.c
   src/desktop/main.c src/desktop/open.c src/desktop/pictures.c src/desktop/points.c
-  src/desktop/settings.c src/desktop/timeline.c src/desktop/variations.c src/desktop/view.c src/desktop/picture.c src/desktop/palette.c ${CMAKE_BINARY_DIR}/font.c
+  src/desktop/settings.c src/desktop/timeline.c src/desktop/variations.c src/desktop/view.c src/desktop/picture.c src/desktop/paint.c src/desktop/palette.c ${CMAKE_BINARY_DIR}/font.c
   ${CMAKE_BINARY_DIR}/start_sword.c)
 target_link_libraries(nodraw-desktop PRIVATE engine imgui)
 target_compile_definitions(nodraw-desktop PRIVATE NODRAW_VERSION="${NODRAW_VERSION}")

@@ -47,6 +47,22 @@ static void check_drawing(void)
     check(!painting_draw(second, 5000, 0, red) && !painting_draw(1000, 0, 0, red), "far away, nothing is possible");
 }
 
+static void check_fill(void)
+{
+    const Color ring[9] = {red, red, red, red, none, red, red, red, red};
+    const int number = painting_add(0, 0, 3, 3, ring);
+    const Painting *inside = painting_get(painting_fill(number, 1, 1, blue, -4, -4, 4, 4));
+    check(is_color(painting_color(inside, 1, 1), blue) && is_color(painting_color(inside, 0, 0), red)
+            && inside->width == 3, "a hole can be filled");
+    const Painting *outside = painting_get(painting_fill(number, -1, 0, blue, -4, -4, 4, 4));
+    check(outside->width == 8 && outside->left == -4 && is_color(painting_color(outside, 1, 1), none)
+            && is_color(painting_color(outside, 3, 3), blue), "around it, it goes to the edges");
+    check(painting_fill(number, 0, 0, red, -4, -4, 4, 4) == number, "with the same color, nothing changes");
+    check(painting_get(painting_fill(number, 0, 0, none, -4, -4, 4, 4))->width == 0, "it can take a color away");
+    check(painting_fill(0, 1, 1, red, 0, 0, 4, 4) > 0 && painting_fill(0, 9, 9, red, 0, 0, 4, 4) == -1,
+        "an empty one can be filled, but not outside");
+}
+
 static void check_depths(void)
 {
     static Color pixels[81];
@@ -124,6 +140,7 @@ static void check_keys(void)
 int main(void)
 {
     check_drawing();
+    check_fill();
     check_depths();
     check_nodes();
     check_keys();
