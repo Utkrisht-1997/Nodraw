@@ -12,17 +12,29 @@
 // went wrong. SDL_GetError then says what.
 int save_layers(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name);
 
-// Saves "sword_color.png", "sword_normal.png", "sword_height.png" and "sword_specular.png", for a game that has its
-// own light. The rest is as in save_layers.
-int save_light(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name);
+// What can be exported from a drawing.
+typedef enum {
+    EXPORT_SHADED,
+    EXPORT_COLORS,
+    EXPORT_NORMALS,
+    EXPORT_HEIGHTS,
+    EXPORT_SHINE,
+    EXPORT_GODOT,
+    EXPORT_COUNT,
+} ExportPart;
 
-// If the graph makes a panel or a button, saves how Godot has to stretch it, next to the picture that was just saved.
-// Returns false if that isn't possible.
-bool save_panel(const Graph *graph, const Image *image, Sheet sheet, const char *picture_path);
+typedef struct {
+    const char *name, *ending, *purpose;
+} ExportInfo;
 
-// Saves all letters in the look of this graph as a picture, and a .fnt file next to it. Returns the path of the
-// picture, or NULL if something went wrong. Free it with SDL_free. Size is the font size that Godot needs.
-char *save_font(const Graph *graph, int result, const char *path, int *size);
+// Describes this part for this graph. The name is NULL if there is no such part, because a font has no light, for
+// example.
+ExportInfo export_part(const Graph *graph, int result, ExportPart part);
+
+// Saves all wanted parts that this graph has. Font_size is what Godot needs for a font, or else 0. The rest is as in
+// save_layers.
+int save_export(SDL_Window *window, const Graph *graph, int result, const bool wanted[EXPORT_COUNT],
+    const char *folder, const char *name, int *font_size);
 
 // Saves the variations from this seed on, as many as the window shows, as "sword_1.png" and so on. The rest is as in
 // save_layers.

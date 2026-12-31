@@ -8,7 +8,7 @@ the clear shades of pixel art.
 Open `project.godot` in this folder with Godot 4, and press F5. Move the lamp with the mouse, and turn the pictures with
 the arrow keys.
 
-To see your own picture there, click **Save for game light...** in Nodraw and choose the folder `example`. As long as
+To see your own picture there, click **File > Export...** in Nodraw and choose the folder `example`. As long as
 your drawing isn't saved as a file, the names start with `picture`, and it takes the place of the sword. Otherwise the
 names start with that of your file, so rename them.
 
@@ -17,14 +17,14 @@ names start with that of your file, so rename them.
 Open `game/game.tscn`, and press F6. Walk with the arrow keys, and click on the button: at night, the person has a lamp.
 Everything you see was drawn with Nodraw, and saved into this folder by it:
 
-| What | Drawing in `examples` | How it was saved |
+| What | Drawing in `examples` | What was ticked in **File > Export...** |
 |---|---|---|
-| Sky and hills | `hills.txt` | **Save picture...**, because a sky must not have shadows |
-| Meadow | `island.txt` | **Save for game light...** |
-| Trees and flowers | `oak.txt`, `daisy.txt` | **Save for game light...** |
-| Person and flag | `walk.txt`, `flag.txt` | **Save for game light...** |
-| Title | `title.txt` | **Save picture...** |
-| Button and its letters | `button.txt`, `font.txt` | **Save picture...** |
+| Sky and hills | `hills.txt` | Only **Shaded picture**, because a sky must not have shadows |
+| Meadow | `island.txt` | **Tileset for Godot** |
+| Trees and flowers | `oak.txt`, `daisy.txt` | **Scene for Godot** |
+| Person and flag | `walk.txt`, `flag.txt` | **Scene for Godot** |
+| Title | `title.txt` | Only **Shaded picture** |
+| Button and its letters | `button.txt`, `font.txt` | **Style for Godot**, **Font for Godot** |
 
 Only `game.tscn` and `game.gd` were made in Godot. Three things in there are good to know for your own game:
 
@@ -35,7 +35,7 @@ Only `game.tscn` and `game.gd` were made in Godot. Three things in there are goo
 
 ## Use it in your own game
 
-1. In Nodraw, click **Save for game light...** and choose a folder of your Godot project.
+1. In Nodraw, choose **File > Export...**, and then a folder of your Godot project.
 2. In Godot, drag the scene from there into your own one. Its name ends with `_scene.tscn`, or with `_animation.tscn` if
    your drawing has several frames.
 3. Add a **DirectionalLight2D** or a **PointLight2D**, and give it some **Height**. Without height, the light comes
@@ -73,7 +73,7 @@ first. Also turn on **Y Sort** for the node with your characters, or their order
 
 ## Play an animation
 
-If your drawing has several **Frames**, **Save for game light...** saves them next to each other in each picture.
+If your drawing has several **Frames**, **Export...** saves them next to each other in each picture.
 The scene then ends with `_animation.tscn`.
 
 1. Drag that scene into your own one. It plays on its own. To change the speed in a script, set `speed_scale` of its
@@ -85,7 +85,7 @@ own, such as a **CharacterBody2D**.
 
 ## Panels and buttons of any size
 
-Choose **Panel** as the kind of the Output. **Save picture...** then also saves a file that ends with `.tres`.
+Choose **Panel** as the kind of the Output. **File > Export...** then also saves a file that ends with `.tres`.
 
 | Frames | What it is in Godot | How to use it |
 |---|---|---|
@@ -98,7 +98,7 @@ If it looks blurred, set **Texture > Filter** of the node to **Nearest**. For th
 ## Write with your own font
 
 Choose **Font** as the kind of the Output. The drawing needs a **Text** node, and the picture shows how that one looks.
-**Save picture...** then saves all letters in this look, and a file that ends with `.fnt`. Godot knows it as a font.
+**File > Export...** then saves all letters in this look, and a file that ends with `.fnt`. Godot knows it as a font.
 
 1. Copy both files into your project.
 2. Select a **Label**, and drag the `.fnt` file to **Theme Overrides > Fonts > Font**.
@@ -108,7 +108,7 @@ Choose **Font** as the kind of the Output. The drawing needs a **Text** node, an
 
 ## Paint with a tileset
 
-If your drawing ends with a **Tileset** node, **Save for game light...** also saves a file that ends with
+If your drawing ends with a **Tileset** node, **Export...** also saves a file that ends with
 `_tileset.tres`, and a map that ends with `_map.tscn`.
 
 1. Drag the map into your scene, and select it. It is a **TileMapLayer** with the right settings, and with the light.
