@@ -2,6 +2,7 @@
 #include "menu.h"
 
 #include "examples.h"
+#include "number.h"
 #include "open.h"
 #include "recent.h"
 #include "windows.h"
@@ -55,7 +56,11 @@ static void show_view(bool *small_pictures, int *brightness)
         *small_pictures = !*small_pictures;
     }
     ImGui_SetNextItemWidth(ImGui_GetFontSize() * 7);
-    ImGui_SliderIntEx("Background", brightness, 0, 239, "%d", ImGuiSliderFlags_AlwaysClamp);
+    double number = *brightness;
+    show_number("##background", &(NumberInfo){0, 239, 239, "%.0f", NULL, false}, &number);
+    *brightness = (int)number;
+    ImGui_SameLine();
+    ImGui_TextUnformatted("Background");
 }
 
 static void show_examples(const char **file)

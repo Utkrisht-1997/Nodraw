@@ -3,6 +3,7 @@
 
 #include "animation.h"
 #include "help_window.h"
+#include "number.h"
 #include "picture.h"
 #include "run.h"
 #include "settings.h"
@@ -1278,10 +1279,9 @@ static bool can_attach(const Graph *graph, int index, int input, int to)
 // Released becomes true at the end of a drag.
 static bool show_length(const char *id, const char *format, double *length, bool *released)
 {
-    float value = (float)*length;
+    const NumberInfo info = {-1024, 1024, 32, format, NULL, false};
     ImGui_SetNextItemWidth(ImGui_GetFontSize() * 9);
-    const bool changed = ImGui_SliderFloatEx(id, &value, -16, 16, format, 0);
-    *length = changed ? value : *length;
+    const bool changed = show_number(id, &info, length);
     *released = *released || ImGui_IsItemDeactivatedAfterEdit();
     return changed;
 }
