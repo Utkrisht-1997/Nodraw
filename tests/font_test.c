@@ -4,6 +4,7 @@
 #include "run.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int failures = 0;
@@ -70,6 +71,9 @@ int main(void)
     const int length = font_write(&font, &image, "gold.png", text, sizeof(text));
     check(length == (int)strlen(text) && strstr(text, "file=\"gold.png\"\nchars count=95\n") != NULL
             && strstr(text, "char id=126 ") != NULL, "all letters are in the file");
+    const char *base = strstr(text, "base=");
+    const int above = base == NULL ? 0 : atoi(base + 5) - font.base;
+    check(abs(2 * above - (font.line - font.base)) <= 1, "large letters are in the middle of their line");
     check(font_write(&font, &image, "gold.png", text, 50) == length, "it says how much room it needs");
     image_free(&image);
     check(!make_font("r = Rectangle\no = Output r\n", &image), "without a Text, there is no font");
