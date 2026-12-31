@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "tileset.h"
+
+#include "nodes.h"
+
+#include <math.h>
+
+enum { TOP, RIGHT, BOTTOM, LEFT, SIDES };
+
+static bool has(int mask, int neighbor)
+{
+    return (mask >> neighbor & 1) != 0;
+}
+
+int tileset_masks(int masks[TILESET_COLUMNS * TILESET_ROWS])
+{
+    int count = 0;
+    for (int mask = 0; mask < 1 << NEIGHBOR_COUNT; mask++) {
+        bool possible = true;
+        for (int corner = NEIGHBOR_TOP_RIGHT; corner < NEIGHBOR_COUNT; corner += 2) {
+            const bool sides = has(mask, corner - 1) && has(mask, (corner + 1) % NEIGHBOR_COUNT);
+            possible = possible && (sides || !has(mask, corner));
+        }
+        if (possible) {
+            masks[count++] = mask;
+        }
+    }
+    return count;
+}
+
+// The pictures that all tiles are made of. A border has no pixels if there is none at all.
+typedef struct {
+    Image fill, borders[SIDES];
+    int width, height;
+} Pieces;
+
+// Turns the border of another side to this one, so that the light still falls on it from the same direction.
+static bool draw_border(const Object *border, int from, int side, Canvas canvas, Drawing drawing, Image *image)
+{
+    static const Point outside[SIDES] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    Object turned;
+    bool made = object_create(&turned, border->layers, border->count);
+    const double degrees = 90.0 * (side - from);
+    // If the tile isn't square, the other side is nearer or further away.
+    const double before = from % 2 == 0 ? canvas.height : canvas.width;
+    const double away = ((side % 2 == 0 ? canvas.height : canvas.width) - before) / 2;
+    for (int i = 0; made && i < turned.count; i++) {
+        Part *layer = &turned.layers[i];
+        layer->shape = shape_move(layer->shape, outside[from].x * away, outside[from].y * away);
+        layer->shape = shape_rotate(layer->shape, (Point){0, 0}, degrees);
+        layer->turned += degrees;
+    }
+    canvas.across = side % 2 == 0;
+    canvas.down = !canvas.across;
+    made = made && object_draw(&turned, canvas, drawing, image);
+    object_free(&turned);
+    return made;
+}
+
+// Along goes along the side, and depth goes away from it.
+static Color get_border(const Pieces *pieces, int side, int along, int depth)
+{
+    const Image *image = &pieces->borders[side];
+    return side == TOP    ? image_get(image, along, depth)
+        : side == RIGHT   ? image_get(image, pieces->width - 1 - depth, along)
+        : side == BOTTOM  ? image_get(image, along, pieces->height - 1 - depth)
+                          : image_get(image, depth, along);
+}
+
+static Color find_color(const Pieces *pieces, int side, int along, int depth, Color fill)
+{
+    if (depth < 0) {
+        return (Color){0};
+    }
+    const Color color = get_border(pieces, side, along, depth);
+    if (color.a > 0) {
+        return color;
+    }
+    // Further inside, there is the border. So this is already outside of it.
+    for (int i = depth + 1; i < (side % 2 == 0 ? pieces->height : pieces->width) / 2; i++) {
+        if (get_border(pieces, side, along, i).a > 0) {
+            return (Color){0};
+        }
+    }
+    return fill;
+}
+
+// Each quarter of a tile only depends on its two sides and the corner between them.
+static Color find_pixel(const Pieces *pieces, int mask, int corner, int x, int y)
+{
+    const bool left = x < pieces->width / 2, top = y < pieces->height / 2;
+    const int flat = top ? TOP : BOTTOM, upright = left ? LEFT : RIGHT;
+    // From the corner of the tile.
+    const int across = left ? x : pieces->width - 1 - x, down = top ? y : pieces->height - 1 - y;
+    const bool flat_there = has(mask, 2 * flat), upright_there = has(mask, 2 * upright);
+    const Color fill = image_get(&pieces->fill, x, y);
+    if (!flat_there && !upright_there) {
+        const bool round = across < corner && down < corner;
+        const int nearest = down <= across ? down : across;
+        const int depth = round ? (int)floor(corner - hypot(corner - across - 0.5, corner - down - 0.5)) : nearest;
+        return down <= across ? find_color(pieces, flat, x, depth, fill) : find_color(pieces, upright, y, depth, fill);
+    }
+    if (!flat_there) {
+        return find_color(pieces, flat, x, down, fill);
+    }
+    if (!upright_there) {
+        return find_color(pieces, upright, y, across, fill);
+    }
+    const int diagonal = top ? (left ? NEIGHBOR_TOP_LEFT : NEIGHBOR_TOP_RIGHT)
+                             : (left ? NEIGHBOR_BOTTOM_LEFT : NEIGHBOR_BOTTOM_RIGHT);
+    if (has(mask, diagonal)) {
+        return fill;
+    }
+    // Only the corner of the other ground is there, and the border goes around it.
+    const int depth = corner > 0 ? (int)floor(hypot(across + 0.5, down + 0.5)) : down >= across ? down : across;
+    return down >= across ? find_color(pieces, flat, x, depth, fill) : find_color(pieces, upright, y, depth, fill);
+}
+
+static bool draw_pieces(const Object *fill, const Object *const borders[4], Canvas canvas, Drawing drawing,
+    Pieces *pieces)
+{
+    canvas.across = true;
+    canvas.down = true;
+    bool made = object_draw(fill, canvas, drawing, &pieces->fill);
+    int first = TOP;
+    while (first < LEFT && borders[first] == NULL) {
+        first++;
+    }
+    for (int side = TOP; made && side < SIDES && borders[first] != NULL; side++) {
+        const int from = borders[side] != NULL ? side : first;
+        made = draw_border(borders[from], from, side, canvas, drawing, &pieces->borders[side]);
+    }
+    return made;
+}
+
+bool tileset_draw(const Object *fill, const Object *const borders[4], int corner, Canvas canvas, Drawing drawing,
+    Image *image)
+{
+    int masks[TILESET_COLUMNS * TILESET_ROWS];
+    const int count = tileset_masks(masks);
+    Pieces pieces = {.width = canvas.width, .height = canvas.height};
+    *image = (Image){0};
+    const bool made = draw_pieces(fill, borders, canvas, drawing, &pieces)
+        && image_create(image, canvas.width * TILESET_COLUMNS, canvas.height * TILESET_ROWS);
+    for (int i = 0; made && i < count * canvas.width * canvas.height; i++) {
+        const int tile = i / (canvas.width * canvas.height), pixel = i % (canvas.width * canvas.height);
+        const int x = pixel % canvas.width, y = pixel / canvas.width;
+        Color color = find_pixel(&pieces, masks[tile], corner, x, y);
+        if (drawing == DRAW_HEIGHTS) {
+            // White means as high as the picture is wide, and the whole picture is wider than a tile.
+            color.r = color.g = color.b = (uint8_t)(color.r / TILESET_COLUMNS);
+        }
+        image_set(image, tile % TILESET_COLUMNS * canvas.width + x, tile / TILESET_COLUMNS * canvas.height + y, color);
+    }
+    image_free(&pieces.fill);
+    for (int side = TOP; side < SIDES; side++) {
+        image_free(&pieces.borders[side]);
+    }
+    return made;
+}

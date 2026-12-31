@@ -20,7 +20,7 @@ add_library(options INTERFACE)
 
 add_library(engine STATIC
   src/draw.c src/graph.c src/image.c src/nodes.c src/noise.c src/part.c src/png.c
-  src/point.c src/read.c src/run.c src/seed.c src/shade.c src/shape.c src/surface.c src/token.c
+  src/point.c src/read.c src/run.c src/seed.c src/shade.c src/shape.c src/surface.c src/tileset.c src/token.c
   src/write.c
   src/history.c)
 target_include_directories(engine PUBLIC src)
@@ -128,7 +128,7 @@ add_test(NAME refuses_wrong_seed COMMAND nodraw missing.txt sword.png 1.5)
 set_tests_properties(refuses_wrong_seed PROPERTIES PASS_REGULAR_EXPRESSION "The seed must be a whole number")
 add_test(NAME makes_random_sword COMMAND nodraw
   ${CMAKE_SOURCE_DIR}/examples/random_sword.txt ${CMAKE_BINARY_DIR}/random_sword.png 7)
-foreach(example axe bricks flower hammer hills meadow snowman sunflower tree)
+foreach(example axe bricks flower hammer hills island meadow snowman sunflower tree)
   add_test(NAME makes_${example} COMMAND nodraw ${CMAKE_SOURCE_DIR}/examples/${example}.txt
     ${CMAKE_BINARY_DIR}/${example}.png)
 endforeach()
@@ -159,6 +159,10 @@ add_test(NAME tile COMMAND tile_test)
 add_executable(repeat_test tests/repeat_test.c)
 target_link_libraries(repeat_test PRIVATE engine)
 add_test(NAME repeat COMMAND repeat_test)
+
+add_executable(tileset_test tests/tileset_test.c)
+target_link_libraries(tileset_test PRIVATE engine)
+add_test(NAME tileset COMMAND tileset_test)
 
 add_executable(shape_test tests/shape_test.c)
 target_link_libraries(shape_test PRIVATE engine)

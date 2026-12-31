@@ -290,7 +290,8 @@ static bool read_node(Graph *graph, int group, const Token *name, Reader *reader
     // Not simply kind, because an input may have changed it.
     const NodeInfo *info = node_info(graph->nodes[index].kind);
     // An axis comes last, and can be left out.
-    const int least = info->input_count - (info->input_count > 0 && info->inputs[info->input_count - 1] == VALUE_AXIS);
+    const bool axis = info->input_count > 0 && info->inputs[info->input_count - 1] == VALUE_AXIS;
+    const int least = info == node_info(NODE_TILESET) ? 1 : info->input_count - axis;
     // Combine takes any number of objects.
     return info == node_info(NODE_COMBINE) || (inputs >= least && inputs <= info->input_count)
         || fail(error, name->line, "%s needs %d node%s, not %d", info->name, least, least == 1 ? "" : "s", inputs);

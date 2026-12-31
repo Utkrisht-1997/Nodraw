@@ -26,7 +26,8 @@ static const char *input_name(NodeKind kind, int input)
     if (kind == NODE_CUT && input == 1) {
         return "Cutter";
     }
-    return types[node_info(kind)->inputs[input]];
+    static const char *const pieces[] = {"Ground", "Top", "Right", "Bottom", "Left"};
+    return kind == NODE_TILESET ? pieces[input] : types[node_info(kind)->inputs[input]];
 }
 
 // Here and below, u is how many pixels of the screen one unit is.
@@ -1055,7 +1056,7 @@ static bool change_node(Editor *editor, Graph *graph, Point mouse)
 static const struct {
     const char *name;
     NodeKind last;
-} groups[] = {{"Shapes", NODE_POLYGON}, {"Place", NODE_AXIS}, {"Look", NODE_OUTLINE}};
+} groups[] = {{"Shapes", NODE_POLYGON}, {"Place", NODE_AXIS}, {"Look", NODE_OUTLINE}, {"Finish", NODE_TILESET}};
 
 // Lists the nodes the user has made. Returns the new copy of one, or NO_NODE.
 static int show_originals(Editor *editor, Graph *graph)
