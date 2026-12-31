@@ -61,6 +61,7 @@ typedef struct {
     // Where the selected Rotate node turns, in pixels of the picture, and for which node this was found.
     Point points[MAX_POINTS];
     int point_count, pointed;
+    SDL_Texture *before; // The picture without that turn. NULL if no Rotate node is selected.
     bool running;
     char name[128];   // Of the open file, for the title.
     char *path;       // Where Ctrl+S saves. NULL if it has to ask.
@@ -104,19 +105,24 @@ static bool update_layers(App *app)
     return true;
 }
 
+// Makes what the view shows of this graph. The caller must free the image, but only if this returns true.
+static bool run_shown(const App *app, Graph *graph, Image *image)
+{
+    const int output = graph_output(graph);
+    int node, input;
+    // If nothing reaches the output, the picture is empty but keeps its size.
+    const int size = app->picture != NULL ? app->picture->w : 32;
+    const bool empty = graph_find_empty(graph, output, &node, &input);
+    return app->shown != SHOW_OUTPUT ? graph_run_all(graph, image)
+        : empty                      ? image_create(image, size, size)
+                                     : graph_run(graph, output, image);
+}
+
 // Returns false, keeping the old picture, if the graph can't make one.
 static bool update_picture(App *app)
 {
     Image image;
-    const int output = graph_output(&app->graph);
-    int node, input;
-    // If nothing reaches the output, the picture is empty but keeps its size.
-    const int size = app->picture != NULL ? app->picture->w : 32;
-    const bool empty = graph_find_empty(&app->graph, output, &node, &input);
-    const bool made = app->shown != SHOW_OUTPUT ? graph_run_all(&app->graph, &image)
-        : empty                                 ? image_create(&image, size, size)
-                                                : graph_run(&app->graph, output, &image);
-    if (!made) {
+    if (!run_shown(app, &app->graph, &image)) {
         SDL_SetError("The picture can't be made.");
         return false;
     }
@@ -142,6 +148,19 @@ static void update_points(App *app)
     app->point_count = node == NO_NODE || app->graph.nodes[node].kind != NODE_ROTATE ? 0
         : graph_find_points(&app->graph, node, app->shown != SHOW_OUTPUT ? NO_NODE : graph_output(&app->graph),
             app->points, MAX_POINTS);
+    SDL_DestroyTexture(app->before);
+    app->before = NULL;
+    // Too big for the stack on Windows.
+    static Graph straight;
+    Image image;
+    if (app->point_count > 0) {
+        straight = app->graph;
+        straight.nodes[node].settings[0] = 0;
+        if (run_shown(app, &straight, &image)) {
+            app->before = make_texture(app->renderer, &image);
+            image_free(&image);
+        }
+    }
 }
 
 static bool reset(App *app)
@@ -358,8 +377,8 @@ static void handle_event(App *app, const SDL_Event *event)
     }
 }
 
-// The checkerboard shows which parts of the picture are transparent.
-static void draw_picture(SDL_Texture *picture, float left, float top, float zoom, int brightness)
+// The checkerboard shows which parts of the picture are transparent. Before is pale and behind it, or NULL.
+static void draw_picture(SDL_Texture *picture, SDL_Texture *before, float left, float top, float zoom, int brightness)
 {
     ImDrawList *list = ImGui_GetWindowDrawList();
     const int size = 4;
@@ -375,6 +394,10 @@ static void draw_picture(SDL_Texture *picture, float left, float top, float zoom
     // Dear ImGui smooths all pictures, unless we switch that off around ours.
     const ImGuiPlatformIO *platform = ImGui_GetPlatformIO();
     ImDrawList_AddCallback(list, platform->DrawCallback_SetSamplerNearest);
+    if (before != NULL) {
+        const ImTextureRef pale = {._TexID = (ImTextureID)(uintptr_t)before};
+        ImDrawList_AddImageEx(list, pale, (ImVec2){left, top}, end, (ImVec2){0, 0}, (ImVec2){1, 1}, 0x60FFFFFFu);
+    }
     ImDrawList_AddImage(list, texture, (ImVec2){left, top}, end);
     ImDrawList_AddCallback(list, platform->DrawCallback_SetSamplerLinear);
 }
@@ -402,7 +425,9 @@ static void show_picture(const App *app)
     const View view = view_fit((int)(width * scale), (int)(height * scale), app->picture->w, app->picture->h);
     const float left = SDL_floorf(corner.x) + view.left / scale, top = SDL_floorf(corner.y) + view.top / scale;
     const float zoom = view.zoom / scale;
-    draw_picture(app->picture, left, top, zoom, app->brightness);
+    // While a slider in a box moves, it explains why the object goes where it goes. The panel has a slider too.
+    const bool moving = ImGui_IsAnyItemActive() && ImGui_GetIO()->MouseClickedPos[0].x < ImGui_GetWindowPos().x;
+    draw_picture(app->picture, moving ? app->before : NULL, left, top, zoom, app->brightness);
     // A point outside of the picture must not cover the buttons.
     ImGui_PushClipRect(corner, (ImVec2){corner.x + width, corner.y + height}, true);
     for (int i = 0; i < app->point_count; i++) {
@@ -430,7 +455,7 @@ static void show_layers(const App *app)
         const float top = SDL_floorf(start.y + (float)(i / columns) * (size * zoom + gap + text));
         ImGui_SetCursorScreenPos((ImVec2){left, top});
         ImGui_Text("%s", app->names[i]);
-        draw_picture(app->layers[i], left, top + text, zoom / scale, app->brightness);
+        draw_picture(app->layers[i], NULL, left, top + text, zoom / scale, app->brightness);
         ImGui_SetCursorScreenPos((ImVec2){left, top + text});
         ImGui_Dummy((ImVec2){size * zoom, size * zoom});
     }
@@ -592,6 +617,7 @@ int main(int argc, char **argv)
     SDL_free(app.path);
     SDL_free(app.next);
     SDL_DestroyTexture(app.picture);
+    SDL_DestroyTexture(app.before);
     free_layers(&app);
     SDL_DestroyRenderer(app.renderer);
     SDL_DestroyWindow(app.window);

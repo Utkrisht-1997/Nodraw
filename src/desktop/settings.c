@@ -120,6 +120,9 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
     const bool moved = info->choices != NULL ? show_choice(info, &value)
         : info->color ? show_color(info, find_color(settings + first, setting - first), &value)
                       : show_slider(info, slider_ends[kind][setting], &value);
+    if (kind == NODE_ROTATE && setting > 0 && ImGui_IsItemActive()) {
+        ImGui_SetTooltip("Turns the pale object, which is at 0 degrees, around the cross");
+    }
     ImGui_PopID();
     return moved && graph_set(graph, index, setting, value);
 }
