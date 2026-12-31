@@ -3,6 +3,7 @@
 #define NODRAW_SHAPE_H
 
 #include "noise.h"
+#include "painting.h"
 #include "point.h"
 
 #include <stdbool.h>
@@ -31,6 +32,7 @@ typedef struct {
     Noise rough; // Takes this away from the edges, but not from joined sides.
     Point guides[GUIDE_COUNT];
     bool marked;
+    const Painting *painting; // If it isn't NULL, only its pixels are left. They go with the noise.
 } Shape;
 
 // Returns false if the shape is full.

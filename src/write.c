@@ -2,6 +2,7 @@
 #include "write.h"
 
 #include "animation.h"
+#include "painting.h"
 
 #include <math.h>
 #include <stdarg.h>
@@ -62,7 +63,65 @@ typedef struct {
     bool originals; // The graph is that of the originals.
     bool written[GRAPH_MAX_NODES];                 // A group only is after its end.
     bool late[GRAPH_MAX_NODES][NODE_MAX_INPUTS]; // This line has to wait until all nodes are there.
+    int *paintings; // Their numbers in the program. In the file, the first one is 1.
+    int painting_count;
 } Writer;
+
+// Returns the number in the file.
+static int find_painting(const Writer *writer, int number)
+{
+    int found = 0;
+    for (int i = 0; i < writer->painting_count; i++) {
+        found = writer->paintings[i] == number ? i + 1 : found;
+    }
+    return found;
+}
+
+// Adds a painting, unless it is empty or was there already. It has how many pixels there are of a color, that color,
+// and so on, row after row. -1 means nothing.
+static void add_painting(Writer *writer, int number)
+{
+    const Painting *painting = painting_get(number);
+    if (painting->width == 0 || find_painting(writer, number) > 0) {
+        return;
+    }
+    int *larger = realloc(writer->paintings, (size_t)(writer->painting_count + 1) * sizeof(int));
+    if (larger == NULL) {
+        return;
+    }
+    writer->paintings = larger;
+    writer->paintings[writer->painting_count++] = number;
+    Text *text = &writer->text;
+    add(text, "%spainting %d %d %d %d", writer->painting_count == 1 ? "\n" : "", writer->painting_count, painting->left,
+        painting->top, painting->width);
+    const int size = painting->width * painting->height;
+    for (int i = 0, same = 1; i < size; i++, same++) {
+        const Color color = painting->pixels[i];
+        if (i + 1 == size || memcmp(&color, &painting->pixels[i + 1], sizeof(color)) != 0) {
+            add(text, " %d %d", same, color.a > 0 ? color.r * 65536 + color.g * 256 + color.b : -1);
+            same = 0;
+        }
+    }
+    add(text, "\n");
+}
+
+static void add_paintings(Writer *writer, const Graph *graph)
+{
+    for (int i = 0; graph != NULL && i < graph->count; i++) {
+        const Node *node = &graph->nodes[i];
+        for (int j = 0; j < NODE_MAX_SETTINGS; j++) {
+            if (node_info(node->kind)->settings[j].painting) {
+                add_painting(writer, (int)node->settings[j]);
+            }
+        }
+        for (int j = 0; j < node->key_count; j++) {
+            const int setting = node->keys[j].setting;
+            if (setting < NODE_MAX_SETTINGS && node_info(node->kind)->settings[setting].painting) {
+                add_painting(writer, (int)node->keys[j].value);
+            }
+        }
+    }
+}
 
 // Starts a line in this group.
 static void start_line(Writer *writer, int group, const char *word)
@@ -201,7 +260,9 @@ static void add_keys(Writer *writer, const Node *node)
         }
         add_number(text, key->frame + 1);
         // A float is only almost 0.1.
-        add_number(text, round(key->value * 10000.0) / 10000);
+        const bool painting = key->setting < NODE_MAX_SETTINGS
+            && node_info(node->kind)->settings[key->setting].painting;
+        add_number(text, painting ? find_painting(writer, (int)key->value) : round(key->value * 10000.0) / 10000);
         if (key->setting >= KEY_POINT) {
             add_number(text, round(key->second * 10000.0) / 10000);
         }
@@ -242,6 +303,8 @@ static void add_node(Writer *writer, int index)
         add_word(text, info->settings[i].name);
         if (info->settings[i].choices != NULL) {
             add_word(text, info->settings[i].choices[(int)node->settings[i]]);
+        } else if (info->settings[i].painting) {
+            add(text, " %d", find_painting(writer, (int)node->settings[i]));
         } else {
             add_number(text, node->settings[i]);
         }
@@ -391,6 +454,8 @@ char *graph_write(const Graph *shown, const Graph *originals)
     animation_show(graph, animation_timing(graph), 0);
     Writer writer = {.text = {malloc(1000), 0, 1000}, .graph = graph};
     add(&writer.text, WRITE_FIRST_LINE);
+    add_paintings(&writer, graph);
+    add_paintings(&writer, originals);
     add_contents(&writer, NO_NODE);
     add_late_lines(&writer);
     for (int i = 0; i < graph->color_count; i++) {
@@ -399,7 +464,8 @@ char *graph_write(const Graph *shown, const Graph *originals)
     add(&writer.text, graph->color_count > 0 ? "\n" : "");
     if (originals != NULL && originals->count > 0) {
         add(&writer.text, "\n# My nodes, and which boxes were made from them\noriginals\n");
-        writer = (Writer){.text = writer.text, .graph = originals, .originals = true};
+        writer = (Writer){.text = writer.text, .graph = originals, .originals = true,
+            .paintings = writer.paintings, .painting_count = writer.painting_count};
         add_contents(&writer, NO_NODE);
         add_late_lines(&writer);
         add_links(&writer, originals);
@@ -409,5 +475,6 @@ char *graph_write(const Graph *shown, const Graph *originals)
         add_links(&writer, originals);
     }
     free(graph);
+    free(writer.paintings);
     return writer.text.start;
 }

@@ -97,7 +97,9 @@ static void check_everything(void)
         graph.nodes[index].y = kind % 3 > 0 ? kind * -7 : 0;
         for (int i = 0; i < NODE_MAX_SETTINGS && info->settings[i].name != NULL; i++) {
             const double low = info->settings[i].min, high = info->settings[i].max;
-            graph_set(&graph, index, i, info->settings[i].choices != NULL ? high : low + (high - low) / 3);
+            // There is only the empty painting. The others have their own test.
+            const double middle = info->settings[i].painting ? 0 : low + (high - low) / 3;
+            graph_set(&graph, index, i, info->settings[i].choices != NULL ? high : middle);
         }
     }
     for (int i = 0; i < graph.count - 1; i++) {
@@ -408,6 +410,7 @@ int main(void)
     check_example("snowman");
     check_example("button");
     check_example("font");
+    check_example("ghost");
     check_example("title");
     check_example("tree");
     check_example("walk");

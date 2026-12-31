@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+static const char *const painted_colors[] = {"As painted", "With light", NULL};
 static const char *const palettes[] = {"Classic", "Fire", "Custom", "Plain", NULL};
 static const char *const ends[] = {"Top", "Bottom", "Left", "Right", NULL};
 static const char *const lights[] = {"From top left", "From top", "From top right", "From right", "From bottom right",
@@ -44,6 +45,9 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     // All its inputs are parts, because VALUE_PART is 0.
     [NODE_TEXT] = {"Text", VALUE_PART, 0, {0},
         {{"Text", .text = true}, {"Size", 1, 1, 16}, {"Spacing", 1, 0, 16}}},
+    [NODE_PAINT] = {"Paint", VALUE_PART, 0, {0},
+        // More than that wouldn't be exact in a key.
+        {{"Colors", 0, 0, 1, painted_colors}, {"Painting", 0, 0, 16000000, .painting = true}}},
     [NODE_COMBINE] = {"Combine", VALUE_OBJECT, NODE_MAX_INPUTS, {VALUE_PART}},
     // The second one may be empty, so that the picture stays while you are still connecting.
     [NODE_CUT] = {"Cut", VALUE_OBJECT, 2, {VALUE_OBJECT, VALUE_PART}},

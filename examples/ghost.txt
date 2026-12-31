@@ -1,0 +1,10 @@
+# A ghost. Its silhouette and its face were painted by hand. The light comes from Nodraw.
+painting 1 -10 -13 20 7 -1 6 15265016 12 -1 10 15265016 8 -1 14 15265016 5 -1 16 15265016 4 -1 16 15265016 3 -1 18 15265016 2 -1 18 15265016 1 -1 320 15265016 1 -1 6 15265016 2 -1 2 15265016 2 -1 6 15265016 3 -1 4 15265016 8 -1 4 15265016 5 -1 2 15265016 10 -1 2 15265016 3 -1
+painting 2 -6 -9 14 2 -1 2 2761792 6 -1 2 2761792 4 -1 2 2761792 6 -1 2 2761792 3 -1 4 2761792 4 -1 4 2761792 2 -1 1 2761792 1 16777215 2 2761792 4 -1 1 2761792 1 16777215 2 2761792 2 -1 4 2761792 4 -1 4 2761792 3 -1 2 2761792 6 -1 2 2761792 2 -1 2 15769784 4 -1 2 2761792 4 -1 3 15769784 4 -1 4 2761792 4 -1 1 15769784 5 -1 4 2761792 11 -1 2 2761792 6 -1
+
+Silhouette = Paint colors with_light painting 1
+Body = Material Silhouette material Keep_material surface Round
+Face = Paint colors as_painted painting 2
+Ghost = Combine Body Face
+Lines = Outline Ghost color 2761280
+Output = Output Lines width 32 height 40

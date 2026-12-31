@@ -2,6 +2,7 @@
 #include "shape.h"
 
 #include <math.h>
+#include <stddef.h>
 
 bool shape_add(Shape *shape, Point point)
 {
@@ -31,6 +32,11 @@ static double square_to_side(Point a, Point b, Point point)
 
 static double distance_to_outline(const Shape *shape, Point point, bool all)
 {
+    if (shape->painting != NULL) {
+        const Point *guides = shape->guides;
+        const double x = guides[GRAIN_RIGHT].x - guides[GRAIN].x, y = guides[GRAIN_RIGHT].y - guides[GRAIN].y;
+        return painting_depth(shape->painting, shape_grain(shape, point)) * hypot(x, y);
+    }
     double nearest = INFINITY;
     for (int i = 0; i < shape->count; i++) {
         if (all || !shape->joined[i]) {
@@ -60,7 +66,7 @@ static bool is_inside_outline(const Shape *shape, Point point)
             around += b.y > a.y ? 1 : -1;
         }
     }
-    return around != 0;
+    return around != 0 && (shape->painting == NULL || painting_contains(shape->painting, shape_grain(shape, point)));
 }
 
 bool shape_contains(const Shape *shape, Point point)

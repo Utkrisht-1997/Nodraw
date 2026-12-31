@@ -1090,7 +1090,7 @@ static bool change_node(Editor *editor, Graph *graph, Point mouse)
 static const struct {
     const char *name;
     NodeKind last;
-} groups[] = {{"Shapes", NODE_TEXT}, {"Place", NODE_AXIS}, {"Look", NODE_OUTLINE}, {"Finish", NODE_TILESET}};
+} groups[] = {{"Shapes", NODE_PAINT}, {"Place", NODE_AXIS}, {"Look", NODE_OUTLINE}, {"Finish", NODE_TILESET}};
 
 // Lists the nodes the user has made. Returns the new copy of one, or NO_NODE.
 static int show_originals(Editor *editor, Graph *graph)

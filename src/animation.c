@@ -187,7 +187,7 @@ static void show_keys(Node *node, const Key *keys, int count, Timing timing, int
         return;
     }
     const SettingInfo *info = &node_info(node->kind)->settings[setting];
-    bool jumps = info->choices != NULL;
+    bool jumps = info->choices != NULL || info->painting;
     for (int i = 0; i < count; i++) {
         // Nodraw makes this color itself, so there is nothing in between.
         jumps = jumps || keys[i].value < info->min || (info->color && keys[i].value < 0);

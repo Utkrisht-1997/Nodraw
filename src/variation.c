@@ -10,7 +10,7 @@
 bool variation_is_possible(NodeKind kind, int setting)
 {
     const SettingInfo *info = &node_info(kind)->settings[setting];
-    return kind != NODE_OUTPUT && kind != NODE_GROUP && info->name != NULL && !info->text;
+    return kind != NODE_OUTPUT && kind != NODE_GROUP && info->name != NULL && !info->text && !info->painting;
 }
 
 static double limit(double value, const SettingInfo *info)

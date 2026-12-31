@@ -35,6 +35,7 @@ typedef enum {
     NODE_POLYGON,
     NODE_CURVE,
     NODE_TEXT,
+    NODE_PAINT,
     NODE_COMBINE,
     NODE_CUT,
     NODE_LAYER,
@@ -73,6 +74,7 @@ typedef struct {
     bool percent;
     const char *zero; // Shown instead of the number 0, unless it is NULL.
     bool text; // The value is what is written in the node, and not a number.
+    bool painting; // The value is the number of a painting.
 } SettingInfo;
 
 typedef struct {

@@ -663,6 +663,22 @@ static bool run_text(const Node *node, Value *output)
     return object_create(&output->object, parts, count);
 }
 
+static bool run_paint(const Node *node, Value *output)
+{
+    const Painting *painting = painting_get((int)node->settings[1]);
+    const double left = painting->left, top = painting->top;
+    // An empty one still has a place, so that you can paint where it is.
+    const double right = left + fmax(painting->width, 1), bottom = top + fmax(painting->height, 1);
+    const double narrow = fmin(right - left, bottom - top) / 2;
+    Part part = {.shape = {{{left, top}, {right, top}, {right, bottom}, {left, bottom}}, 4, .painting = painting},
+        .surface = {SURFACE_FLAT, fmin(narrow, painting_deepest(painting))}, .material = MATERIAL_STEEL,
+        .painted = 1 + (int)node->settings[0], .custom = true, .exact = true, .letter = true};
+    shape_start_grain(&part.shape);
+    // The same reason as for a curve.
+    part.shape = shape_move(part.shape, 0.0000001, 0.0000001);
+    return object_create(&output->object, &part, 1);
+}
+
 static bool run_rotate_3d(const double *settings, const Value *const *inputs, Value *output)
 {
     Object *object = &output->object;
@@ -785,6 +801,7 @@ static bool run_material(const double *settings, const Value *const *inputs, Val
             object->layers[i].material = (Material)material;
             memset(object->layers[i].own, 0, sizeof(object->layers[i].own));
             object->layers[i].custom = false;
+            object->layers[i].painted = 0;
         }
         if (surface >= 0) {
             Surface *own = &object->layers[i].surface;
@@ -867,7 +884,7 @@ static void set_color(const double *settings, bool plain, Object *object)
     }
     for (int i = 0; i < object->count; i++) {
         memcpy(object->layers[i].own, shades, sizeof(shades));
-        object->layers[i].gradient.steps = 0;
+        object->layers[i].gradient.steps = object->layers[i].painted = 0;
         object->layers[i].custom = true;
         object->layers[i].shine = plain ? 0 : settings[PALETTE_SHADES] / 100;
     }
@@ -1105,7 +1122,7 @@ static bool run_colorize(const double *settings, const Value *const *inputs, Val
         part->palette = to_palette(settings[0]);
         // The last node counts, so a color from an earlier one must go.
         memset(part->own, 0, sizeof(part->own));
-        part->gradient.steps = 0;
+        part->gradient.steps = part->painted = 0;
         part->custom = false;
     }
     return true;
@@ -1146,6 +1163,7 @@ static bool run_gradient(const double *settings, const Value *const *inputs, Val
         gradient.from = shape_grain(&layer->shape, from);
         gradient.to = shape_grain(&layer->shape, to);
         layer->gradient = gradient;
+        layer->painted = 0;
         layer->shine = layer->custom ? layer->shine : 0;
         layer->custom = true;
     }
@@ -1239,6 +1257,9 @@ bool node_run(const Node *node, const Value *const inputs[NODE_MAX_INPUTS], Valu
     }
     if (node->kind == NODE_TEXT) {
         return run_text(node, output);
+    }
+    if (node->kind == NODE_PAINT) {
+        return run_paint(node, output);
     }
     return functions[node->kind](node->settings, inputs, output);
 }
