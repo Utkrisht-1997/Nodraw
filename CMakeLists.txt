@@ -156,6 +156,10 @@ add_executable(tile_test tests/tile_test.c)
 target_link_libraries(tile_test PRIVATE engine)
 add_test(NAME tile COMMAND tile_test)
 
+add_executable(repeat_test tests/repeat_test.c)
+target_link_libraries(repeat_test PRIVATE engine)
+add_test(NAME repeat COMMAND repeat_test)
+
 add_executable(shape_test tests/shape_test.c)
 target_link_libraries(shape_test PRIVATE engine)
 add_test(NAME shape COMMAND shape_test)

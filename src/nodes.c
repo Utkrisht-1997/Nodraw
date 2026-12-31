@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "nodes.h"
 
+#include "seed.h"
+
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -88,6 +90,19 @@ static bool run_polygon(const double *settings, const Value *const *inputs, Valu
     return give_part(steel_part(shape, width, height, settings[4]), output);
 }
 
+// Every object keeps its own groups, so that it looks the same next to others. Next is the first free number.
+static void separate(Part *layers, int count, int *next)
+{
+    const int first = *next;
+    for (int i = 0; i < count; i++) {
+        layers[i].group += first;
+        layers[i].crown += layers[i].crown > 0 ? first : 0;
+        // Attached layers have the group of another one, so the last layer may not have the last group.
+        *next = layers[i].group >= *next ? layers[i].group + 1 : *next;
+        *next = layers[i].crown > *next ? layers[i].crown : *next;
+    }
+}
+
 // Puts the layers of all inputs into one object, the first input at the back. Each section
 // is the part of it that came from one input, so sections must not be freed.
 static bool join_inputs(const Value *const *inputs, Object *object, Object sections[NODE_MAX_INPUTS])
@@ -113,17 +128,9 @@ static bool join_inputs(const Value *const *inputs, Object *object, Object secti
             layers += sections[i].count;
         }
     }
-    // Every object keeps its own groups, so that it looks the same as before.
     int next = 0;
     for (int i = 0; i < NODE_MAX_INPUTS; i++) {
-        const int first = next;
-        for (int j = 0; j < sections[i].count; j++) {
-            sections[i].layers[j].group += first;
-            sections[i].layers[j].crown += sections[i].layers[j].crown > 0 ? first : 0;
-            // Attached layers have the group of another one, so the last layer may not have the last group.
-            next = sections[i].layers[j].group >= next ? sections[i].layers[j].group + 1 : next;
-            next = sections[i].layers[j].crown > next ? sections[i].layers[j].crown : next;
-        }
+        separate(sections[i].layers, sections[i].count, &next);
     }
     return true;
 }
@@ -455,6 +462,49 @@ static bool run_mirror(const double *settings, const Value *const *inputs, Value
     const bool made = turn_object(&upright, (double[]){2 * axis.degrees, axis.point.x, axis.point.y}, object);
     object_free(&upright);
     return made;
+}
+
+// Makes several copies, which are next to each other in memory. If there are too many, the last ones are missing.
+static int copy_object(const Object *source, int copies, Object *output)
+{
+    *output = (Object){0};
+    copies = source->count > 0 && copies > MAX_LAYERS / source->count ? MAX_LAYERS / source->count : copies;
+    // One more than needed, so that an empty object asks for some memory too.
+    output->layers = malloc(((size_t)source->count * copies + 1) * sizeof(Part));
+    int next = 0;
+    for (int i = 0; output->layers != NULL && source->count > 0 && i < copies; i++) {
+        memcpy(output->layers + output->count, source->layers, (size_t)source->count * sizeof(Part));
+        separate(output->layers + output->count, source->count, &next);
+        output->count += source->count;
+    }
+    return output->layers == NULL ? 0 : copies;
+}
+
+// The settings are columns, rows, the way to the next one, the shift of every second row, scatter and seed.
+static bool run_repeat(const double *settings, const Value *const *inputs, Value *output)
+{
+    const Object *source = &inputs[0]->object;
+    const int columns = (int)settings[0], rows = (int)settings[1];
+    const uint32_t seed = (uint32_t)settings[6];
+    const int copies = copy_object(source, columns * rows, &output->object);
+    // The middle of all stays in place, but on whole pixels, or the copies would get blurred edges.
+    const double left = floor((columns - 1) * settings[2] / 2), up = floor((rows - 1) * settings[3] / 2);
+    for (int i = 0; i < copies; i++) {
+        Object copy = {output->object.layers + i * source->count, source->count};
+        const int row = i / columns;
+        const double right = (i % columns) * settings[2] + (row % 2) * settings[4] - left;
+        move_object(&copy, right + round((2 * seed_place(seed, i, 0) - 1) * settings[5]),
+            row * settings[3] - up + round((2 * seed_place(seed, i, 1) - 1) * settings[5]));
+        for (int j = 0; seed > 0 && j < copy.count; j++) {
+            Part *layer = &copy.layers[j];
+            const uint32_t own = seed * 1000 + (uint32_t)i;
+            layer->patches.seed += own;
+            layer->spots.seed += own;
+            layer->surface.bumps.seed += own;
+            layer->shape.rough.seed += own;
+        }
+    }
+    return copies > 0;
 }
 
 // How far a point is to the right of a line, if right is the direction away from it.
@@ -1043,6 +1093,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_SCALE] = run_scale,
     [NODE_MIRROR] = run_mirror,
     [NODE_TAPER] = run_taper,
+    [NODE_REPEAT] = run_repeat,
     [NODE_AXIS] = run_axis,
     [NODE_MATERIAL] = run_material,
     [NODE_EDGES] = run_edges,

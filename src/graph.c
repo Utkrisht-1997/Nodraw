@@ -49,6 +49,10 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_TAPER] = {"Taper", VALUE_OBJECT, 1, {VALUE_OBJECT},
         {{"Amount", 50, 0, 100, NULL, false, true}, {"Length", 100, 1, 100, NULL, false, true},
             {"Narrow end", 0, 0, 3, ends}}},
+    [NODE_REPEAT] = {"Repeat", VALUE_OBJECT, 1, {VALUE_OBJECT},
+        {{"Columns", 3, 1, 64}, {"Rows", 1, 1, 64}, {"Right", 16, -1024, 1024}, {"Down", 16, -1024, 1024},
+            {"Shift", 0, -1024, 1024}, {"Scatter", 0, 0, 1024},
+            {"Seed", 1, 0, 9999, NULL, false, false, "all the same"}}},
     // At 0 degrees, the line goes straight up.
     [NODE_AXIS] = {"Axis", VALUE_AXIS, 0, {0},
         {{"Point right", 0, -1024, 1024}, {"Point down", 0, -1024, 1024}, {"Degrees", 0, -360, 360}}},
