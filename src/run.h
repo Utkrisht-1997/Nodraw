@@ -21,6 +21,10 @@ bool graph_run_as(const Graph *graph, int index, Drawing drawing, Image *image);
 // The caller must free the image with image_free.
 bool graph_run_all(const Graph *graph, Image *image);
 
+// Makes an image of what this node gives, whatever comes after it. For a Group, it is its result. An axis, or a node
+// with an input that is still empty, gives an empty image.
+bool graph_run_node(const Graph *graph, int index, Image *image);
+
 // A Layer node, or a shape that goes through none, and a result that it is part of.
 typedef struct {
     int node, result;

@@ -176,6 +176,24 @@ static void check_empty_inputs(void)
     check(!graph_find_empty(&graph, NO_NODE, &node, &input), "a missing node has no inputs");
 }
 
+static void check_one_node(void)
+{
+    Graph graph = {0};
+    Image one = {0};
+    const int shape = graph_add(&graph, NODE_ELLIPSE), turned = graph_add(&graph, NODE_ROTATE);
+    const int axis = graph_add(&graph, NODE_AXIS), output = graph_add(&graph, NODE_OUTPUT);
+    Image alone = picture_of(&graph, shape, output);
+    check(graph_run_node(&graph, turned, &one) && count_pixels(&one) == 0, "a node with an empty input shows nothing");
+    image_free(&one);
+    check(graph_run_node(&graph, axis, &one) && count_pixels(&one) == 0, "neither does an axis");
+    image_free(&one);
+    graph_connect(&graph, shape, turned, 0);
+    graph_connect(&graph, turned, output, 0);
+    check(graph_run_node(&graph, shape, &one) && same_image(&one, &alone), "a node shows only what it gives");
+    image_free(&one);
+    image_free(&alone);
+}
+
 static void check_all_layers(void)
 {
     Graph graph = {0};
@@ -1140,6 +1158,7 @@ int main(void)
     check_missing_shapes();
     check_left_out_nodes();
     check_single_parts();
+    check_one_node();
     check_all_layers();
     check_hidden_parts();
     check_combine();
