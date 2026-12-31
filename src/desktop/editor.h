@@ -68,10 +68,10 @@ const Graph *editor_store_places(const Editor *editor, Graph *graph);
 // everything if it is NO_NODE. If that was shown already, the view stays.
 void editor_restore(Editor *editor, const Graph *graph, const Graph *saved, int inside);
 
-// Shows every node as a box, in the left part of the window. The mouse can drag
+// Shows every node as a box, in the current window. The mouse can drag
 // and connect them, move the view and zoom. A right
 // click adds or deletes a node. A frame selects several. Returns true if the graph changed.
-bool show_nodes(Editor *editor, Graph *graph, float width);
+bool show_nodes(Editor *editor, Graph *graph);
 
 // Adds a whole drawing as one box with this name, where the menu was, and puts it into "My nodes". Changes the other
 // graph. Returns false if that isn't possible. The user then sees why.

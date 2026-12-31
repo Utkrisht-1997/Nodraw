@@ -43,9 +43,6 @@ static bool show_colors(Graph *graph)
 PaletteChange palette_show(SDL_Window *window, Graph *graph)
 {
     PaletteChange change = PALETTE_SAME;
-    if (!ImGui_CollapsingHeader("Palette", 0)) {
-        return change;
-    }
     if (graph->color_count == 0) {
         ImGui_TextDisabled("Every color is allowed.");
     } else if (show_colors(graph)) {

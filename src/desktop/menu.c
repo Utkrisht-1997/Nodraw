@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "menu.h"
 
+#include "windows.h"
+
 #include <dcimgui.h>
 
 // Key is the letter that is pressed together with Ctrl, or 0.
@@ -22,7 +24,6 @@ static const Entry entries[COMMAND_COUNT] = {
     [COMMAND_UNDO] = {"Edit", "Undo", "Ctrl+Z", SDLK_Z, false, false},
     [COMMAND_REDO] = {"Edit", "Redo", "Ctrl+Y", SDLK_Y, false, true},
     [COMMAND_RESET] = {"Edit", "Undo everything", NULL, 0, false, false},
-    [COMMAND_VARIATIONS] = {"View", "Variations", NULL, 0, false, false},
 };
 
 static bool is_possible(Command command, MenuState state)
@@ -30,7 +31,24 @@ static bool is_possible(Command command, MenuState state)
     return (command != COMMAND_UNDO || state.can_undo) && (command != COMMAND_REDO || state.can_redo);
 }
 
-Command menu_show(MenuState state)
+static void show_view(int *brightness)
+{
+    for (int i = 0; i < WINDOW_COUNT; i++) {
+        const bool open = windows_is_open((WindowKind)i);
+        if (ImGui_MenuItemEx(windows_name((WindowKind)i), NULL, open, true)) {
+            windows_set_open((WindowKind)i, !open);
+        }
+    }
+    ImGui_Separator();
+    if (ImGui_MenuItem("Reset the windows")) {
+        windows_reset();
+    }
+    ImGui_Separator();
+    ImGui_SetNextItemWidth(ImGui_GetFontSize() * 7);
+    ImGui_SliderIntEx("Background", brightness, 0, 239, "%d", ImGuiSliderFlags_AlwaysClamp);
+}
+
+Command menu_show(MenuState state, int *brightness)
 {
     static const char *const menus[] = {"File", "Edit", "View"};
     Command chosen = COMMAND_NONE;
@@ -46,13 +64,15 @@ Command menu_show(MenuState state)
             if (SDL_strcmp(entry->menu, menus[i]) != 0) {
                 continue;
             }
-            const bool ticked = j == COMMAND_VARIATIONS && state.variations;
-            if (ImGui_MenuItemEx(entry->name, entry->shortcut, ticked, is_possible((Command)j, state))) {
+            if (ImGui_MenuItemEx(entry->name, entry->shortcut, false, is_possible((Command)j, state))) {
                 chosen = (Command)j;
             }
             if (entry->line_after) {
                 ImGui_Separator();
             }
+        }
+        if (i == 2) {
+            show_view(brightness);
         }
         if (ImGui_IsKeyPressed(ImGuiKey_Escape)) {
             ImGui_CloseCurrentPopup();

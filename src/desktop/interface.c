@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "interface.h"
 
+#include "windows.h"
+
 #include <backends/dcimgui_impl_sdl3.h>
 #include <backends/dcimgui_impl_sdlrenderer3.h>
 #include <dcimgui.h>
@@ -21,8 +23,12 @@ static void use_font(void)
 bool interface_start(SDL_Window *window, SDL_Renderer *renderer)
 {
     ImGui_CreateContext(NULL);
-    // Otherwise it would leave a settings file wherever Nodraw is started.
+    // Otherwise it would leave a settings file wherever Nodraw is started. See windows.c.
     ImGui_GetIO()->IniFilename = NULL;
+    ImGui_GetIO()->ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    // A drag inside of a window is for the nodes or the picture.
+    ImGui_GetIO()->ConfigWindowsMoveFromTitleBarOnly = true;
+    windows_start();
 
     // SDL's software renderer leaves gaps in ready-made round corners.
     ImGui_GetIO()->Fonts->Flags |= ImFontAtlasFlags_NoBakedRoundCorners;
@@ -32,10 +38,19 @@ bool interface_start(SDL_Window *window, SDL_Renderer *renderer)
     style->FrameRounding = 4;
     style->GrabRounding = 4;
     style->FramePadding = (ImVec2){8, 4};
+    // The menu View has all windows already.
+    style->WindowMenuButtonPosition = ImGuiDir_None;
     // Behind the export window.
     style->Colors[ImGuiCol_ModalWindowDimBg] = (ImVec4){0, 0, 0, 0.5f};
-    // Without this, the panel's title turns black after a click on a node.
-    style->Colors[ImGuiCol_TitleBg] = style->Colors[ImGuiCol_TitleBgActive];
+    // Dark bars, so that only the names of the windows stand out.
+    const ImVec4 bar = {0.1f, 0.106f, 0.13f, 1}, tab = {0.17f, 0.18f, 0.22f, 1};
+    const ImGuiCol bars[] = {ImGuiCol_TitleBg, ImGuiCol_TitleBgActive, ImGuiCol_Tab, ImGuiCol_TabDimmed};
+    for (int i = 0; i < 4; i++) {
+        style->Colors[bars[i]] = bar;
+    }
+    style->Colors[ImGuiCol_TabSelected] = style->Colors[ImGuiCol_TabDimmedSelected] = tab;
+    style->Colors[ImGuiCol_TabDimmedSelectedOverline] = style->Colors[ImGuiCol_TabSelectedOverline];
+    style->DockingNodeHasCloseButton = false;
     // Follows the text size chosen in Windows, for example 150%.
     const float scale = SDL_GetWindowDisplayScale(window) / SDL_GetWindowPixelDensity(window);
     ImGuiStyle_ScaleAllSizes(style, scale);
@@ -46,6 +61,7 @@ bool interface_start(SDL_Window *window, SDL_Renderer *renderer)
 
 void interface_stop(void)
 {
+    windows_stop();
     cImGui_ImplSDLRenderer3_Shutdown();
     cImGui_ImplSDL3_Shutdown();
     ImGui_DestroyContext(NULL);
@@ -60,6 +76,7 @@ void interface_begin(void)
 {
     cImGui_ImplSDLRenderer3_NewFrame();
     cImGui_ImplSDL3_NewFrame();
+    windows_prepare();
     ImGui_NewFrame();
 }
 

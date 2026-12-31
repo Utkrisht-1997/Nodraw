@@ -76,22 +76,14 @@ static int show_grid(const Variations *variations, int brightness)
     return clicked;
 }
 
-Choice variations_show(Variations *variations, SDL_Renderer *renderer, const Graph *graph, float width, int brightness,
+Choice variations_show(Variations *variations, SDL_Renderer *renderer, const Graph *graph, int brightness,
     uint32_t *seed)
 {
     Choice choice = CHOICE_NONE;
-    ImGui_SetNextWindowPos(ImGui_GetMainViewport()->WorkPos, ImGuiCond_Always);
-    ImGui_SetNextWindowSize((ImVec2){width, ImGui_GetMainViewport()->WorkSize.y}, ImGuiCond_Always);
-    ImGui_Begin("Variations", NULL, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
-    if (ImGui_Button("Back") || ImGui_IsKeyPressed(ImGuiKey_Escape)) {
-        choice = CHOICE_CLOSE;
-    }
     if (!variation_exists(graph)) {
-        ImGui_Text("Nothing can vary yet. Right-click on a node, choose Vary, and tick some of its settings.");
-        ImGui_End();
+        ImGui_TextWrapped("Nothing can vary yet. Right-click on a node, choose Vary, and tick some of its settings.");
         return choice;
     }
-    ImGui_SameLine();
     ImGui_BeginDisabled(variations->page == 0);
     const bool earlier = ImGui_Button("Earlier ones");
     ImGui_EndDisabled();
@@ -112,6 +104,5 @@ Choice variations_show(Variations *variations, SDL_Renderer *renderer, const Gra
         *seed = variations_first(variations) + (uint32_t)clicked;
         choice = CHOICE_TAKE;
     }
-    ImGui_End();
     return choice;
 }

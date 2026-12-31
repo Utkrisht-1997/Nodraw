@@ -60,7 +60,7 @@ static void show_swatches(const Graph *graph)
     }
 }
 
-bool paint_show_tools(const Graph *graph, bool *large)
+bool paint_show_tools(const Graph *graph)
 {
     static const char *const names[] = {"Pencil", "Eraser", "Fill"};
     static const char *const help[] = {"Drag in the picture to paint", "Drag in the picture to take pixels away",
@@ -89,10 +89,6 @@ bool paint_show_tools(const Graph *graph, bool *large)
     ImGui_SameLine();
     ImGui_Checkbox("Mirror", &brush.mirror);
     ImGui_SetItemTooltip("Paints the other side too, for faces and everything else that is the same on both sides");
-    if (ImGui_Button(*large ? "Back to the nodes" : "Large view")) {
-        *large = !*large;
-    }
-    ImGui_SameLine();
     const bool opens = ImGui_Button("Open PNG...");
     ImGui_SetItemTooltip("Makes a painting of a picture that you have already. It replaces this one");
     return opens;

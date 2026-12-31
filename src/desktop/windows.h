@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#ifndef NODRAW_WINDOWS_H
+#define NODRAW_WINDOWS_H
+
+#include <stdbool.h>
+
+// The windows that can be dragged, resized and hidden.
+typedef enum {
+    WINDOW_NODES,
+    WINDOW_PICTURE,
+    WINDOW_ANIMATION,
+    WINDOW_PALETTE,
+    WINDOW_VARIATIONS,
+    WINDOW_COUNT,
+} WindowKind;
+
+// Where they were the last time, or where they are at first. Must be called before the first frame.
+void windows_start(void);
+
+// Remembers where they are, for the next time.
+void windows_stop(void);
+
+// Puts every window back to its first place, in the next frame.
+void windows_reset(void);
+
+// Must be called at the beginning of every frame, before the library begins it.
+void windows_prepare(void);
+
+// Makes the space that the windows share. Must come before them.
+void windows_show_space(void);
+
+const char *windows_name(WindowKind window);
+
+bool windows_is_open(WindowKind window);
+void windows_set_open(WindowKind window, bool open);
+
+// Returns whether there is something to draw. If so, windows_end must follow.
+bool windows_begin(WindowKind window);
+void windows_end(void);
+
+#endif
