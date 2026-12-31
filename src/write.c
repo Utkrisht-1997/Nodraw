@@ -393,6 +393,10 @@ char *graph_write(const Graph *shown, const Graph *originals)
     add(&writer.text, WRITE_FIRST_LINE);
     add_contents(&writer, NO_NODE);
     add_late_lines(&writer);
+    for (int i = 0; i < graph->color_count; i++) {
+        add(&writer.text, i == 0 ? "\n# The only colors of this picture\npalette %d" : " %d", graph->colors[i]);
+    }
+    add(&writer.text, graph->color_count > 0 ? "\n" : "");
     if (originals != NULL && originals->count > 0) {
         add(&writer.text, "\n# My nodes, and which boxes were made from them\noriginals\n");
         writer = (Writer){.text = writer.text, .graph = originals, .originals = true};

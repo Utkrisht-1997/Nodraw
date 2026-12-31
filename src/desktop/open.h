@@ -15,6 +15,8 @@ typedef enum {
     ANSWER_LAYERS,
     ANSWER_LIGHT,
     ANSWER_VARIATIONS,
+    ANSWER_COLORS,
+    ANSWER_SAVE_COLORS,
     ANSWER_COUNT,
 } Answer;
 
@@ -24,6 +26,9 @@ void open_ask(SDL_Window *window);
 
 // The same for a new file or one that will be replaced. Name is what it suggests.
 void save_ask(SDL_Window *window, Answer answer, const char *name);
+
+// The same for a palette, to open or to save.
+void colors_ask(SDL_Window *window, Answer answer);
 
 // The same for a folder. It starts in this one, or wherever the system likes for NULL.
 void folder_ask(SDL_Window *window, Answer answer, const char *folder);

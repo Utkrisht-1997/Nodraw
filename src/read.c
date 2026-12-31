@@ -6,6 +6,7 @@
 #include "variation.h"
 #include "token.h"
 
+#include <math.h>
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -455,6 +456,22 @@ static bool read_text(Graph *graph, int group, Reader *reader, ReadError *error)
     return is_line_end(&token) || fail(error, line, "Nothing can come after the text");
 }
 
+// Reads the rest of a line such as "palette 1710124 6110045".
+static bool read_palette(Graph *graph, int group, Reader *reader, ReadError *error)
+{
+    (void)group;
+    const int line = reader->line;
+    Token token = token_read(reader);
+    graph->color_count = 0;
+    while (token.kind == TOKEN_NUMBER && graph->color_count < GRAPH_MAX_COLORS && token.number >= 0
+        && token.number <= 0xFFFFFF && token.number == floor(token.number)) {
+        graph->colors[graph->color_count++] = (int)token.number;
+        token = token_read(reader);
+    }
+    return (graph->color_count > 0 && is_line_end(&token))
+        || fail(error, line, "\"palette\" needs 1 to %d colors from 0 to %d", GRAPH_MAX_COLORS, 0xFFFFFF);
+}
+
 // Reads the rest of a line such as "vary blade height 14 26".
 static bool read_range(Graph *graph, int group, Reader *reader, ReadError *error)
 {
@@ -662,14 +679,14 @@ bool graph_read_all(Graph *graph, Graph *originals, const char *text, uint32_t s
     Graph *const picture = graph;
     int originals_line = 0;
     *error = (ReadError){0};
-    enum { COMMAND_COUNT = 12 };
+    enum { COMMAND_COUNT = 13 };
     static const struct {
         const char *word;
         bool (*read)(Graph *graph, int group, Reader *reader, ReadError *error);
     } commands[COMMAND_COUNT] = {{"show", read_show}, {"hide", read_hide}, {"place", read_place},
         {"attach", read_attach}, {"connect", read_connect}, {"open", read_open}, {"result", read_result},
         {"own", read_own}, {"points", read_points}, {"write", read_text}, {"vary", read_range},
-        {"keys", read_keys}};
+        {"palette", read_palette}, {"keys", read_keys}};
     // The innermost group that hasn't ended yet.
     int group = NO_NODE, first_line[GRAPH_MAX_NODES];
     Reader reader = {text, 1};

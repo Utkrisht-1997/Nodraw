@@ -35,6 +35,8 @@
 *.i*86
 *.x86_64
 *.hex
+# Palettes, not something that a compiler made.
+!examples/*.hex
 
 # Debug files
 *.dSYM/

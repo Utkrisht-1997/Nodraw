@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "animation.h"
+#include "colors.h"
 #include "editor.h"
 #include "eyedropper.h"
 #include "history.h"
 #include "interface.h"
 #include "open.h"
+#include "palette.h"
 #include "panel.h"
 #include "picture.h"
 #include "pictures.h"
@@ -478,7 +480,7 @@ static void open_file(App *app, const char *path)
 // Nothing but an Output, and nothing in "My nodes".
 static void make_new(App *app)
 {
-    app->start.count = app->start_originals.count = 0;
+    app->start.count = app->start.color_count = app->start_originals.count = 0;
     graph_add(&app->start, NODE_OUTPUT);
     reset(app);
     set_file(app, "New picture", NULL);
@@ -556,6 +558,16 @@ static void handle_shortcut(App *app, const SDL_KeyboardEvent *key)
     }
 }
 
+static void use_palette_file(App *app, Answer answer, const char *path)
+{
+    if (answer == ANSWER_SAVE_COLORS ? palette_save(&app->graph, path) : palette_open(&app->graph, path)) {
+        app->editor.message = update_picture(app) ? "" : "The picture can't be made.";
+        remember(app);
+    } else {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "The palette can't be used", SDL_GetError(), app->window);
+    }
+}
+
 static void handle_event(App *app, const SDL_Event *event)
 {
     interface_event(event);
@@ -573,10 +585,26 @@ static void handle_event(App *app, const SDL_Event *event)
         } else if (event->user.code == ANSWER_LAYERS || event->user.code == ANSWER_LIGHT
             || event->user.code == ANSWER_VARIATIONS) {
             save_pictures(app, (Answer)event->user.code, event->user.data1);
+        } else if (event->user.code == ANSWER_COLORS || event->user.code == ANSWER_SAVE_COLORS) {
+            use_palette_file(app, (Answer)event->user.code, event->user.data1);
         } else if (save_file(app, event->user.data1) && app->leaving) {
             leave(app);
         }
         SDL_free(event->user.data1);
+    }
+}
+
+// Lets the user change which colors the picture can have.
+static void show_palette(App *app)
+{
+    const PaletteChange change = palette_show(app->window, &app->graph);
+    Image image;
+    if (change == PALETTE_COLLECT && run_shown(app, &app->graph, &image)) {
+        colors_collect(&app->graph, &image);
+        image_free(&image);
+    }
+    if (change != PALETTE_SAME) {
+        app->editor.message = update_picture(app) ? "" : "The picture can't be made.";
     }
 }
 
@@ -838,6 +866,7 @@ static void show_panel(App *app, float width)
     if (ImGui_Button("Variations")) {
         app->choosing = !app->choosing;
     }
+    show_palette(app);
     static const char *const names[] = {"Undo", "Redo"};
     for (int i = 0; i < 2; i++) {
         ImGui_BeginDisabled(!history_can_go(&app->history, 2 * i - 1));

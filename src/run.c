@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "run.h"
 
+#include "colors.h"
 #include "nodes.h"
 #include "tileset.h"
 
@@ -254,6 +255,10 @@ static bool run_result(const Graph *graph, int index, Look look, Image *image, S
         // The caller owns this image now, so it must not be freed below.
         *image = values[index].image;
         values[index].image = (Image){0};
+    }
+    // Not the pictures for game light, where a color means something else.
+    if (ran && (look.drawing == DRAW_FINISHED || look.drawing == DRAW_COLORS)) {
+        colors_limit(graph, image);
     }
     for (int i = 0; i < graph->count; i++) {
         value_free(graph->nodes[i].kind, &values[i]);
