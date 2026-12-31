@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "editor.h"
+
+#include "animation.h"
 #include "run.h"
 #include "settings.h"
 #include "surface.h"
@@ -1278,6 +1280,21 @@ static void show_way_out(Editor *editor, const Graph *graph, float normal)
     if (leaves) {
         look_into(editor, graph->nodes[editor->inside].group);
     }
+}
+
+// The graph and the originals before a change.
+static Graph watched[2];
+
+void editor_watch(const Graph *graph)
+{
+    watched[0] = *graph;
+    watched[1] = originals.graph;
+}
+
+bool editor_record(Graph *graph, int frame, bool all)
+{
+    const bool room = animation_record(graph, &watched[0], frame, all);
+    return animation_record(&originals.graph, &watched[1], frame, all) && room;
 }
 
 void editor_changed(Editor *editor, Graph *graph, int node, const Node *before)

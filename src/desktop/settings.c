@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "settings.h"
 
+#include "animation.h"
+
 #include "eyedropper.h"
 #include "part.h"
 
@@ -137,6 +139,9 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
         : mixed                      ? find_middle(settings)
                                      : find_color(settings + first, setting - first);
     ImGui_PushIDInt(index * NODE_MAX_SETTINGS + setting);
+    // What moves in an animation is red.
+    const bool keys = key_find(&graph->nodes[index], setting, 0) != NULL;
+    ImGui_PushStyleColor(ImGuiCol_FrameBg, keys ? IM_COL32(110, 35, 45, 255) : ImGui_GetColorU32(ImGuiCol_FrameBg));
     const bool moved = info->choices != NULL ? show_choice(info, &value)
         : info->color ? show_color(info, color, &value)
                       : show_slider(info, slider_ends[kind][setting], &value);
@@ -149,6 +154,7 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
     if (kind == NODE_COLORIZE && SDL_strcmp(node_info(kind)->settings[setting].name, "Shine") == 0) {
         ImGui_SetItemTooltip("Only for game light: how strongly it glints");
     }
+    ImGui_PopStyleColor();
     ImGui_PopID();
     return moved && graph_set(graph, index, setting, value);
 }

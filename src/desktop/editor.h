@@ -72,4 +72,10 @@ bool show_nodes(Editor *editor, Graph *graph, float width);
 // After a node inside of the open box was changed somewhere else, its original or its copies may have to follow.
 void editor_changed(Editor *editor, Graph *graph, int node, const Node *before);
 
+// Remembers how everything is now, before the user can change something.
+void editor_watch(const Graph *graph);
+
+// Makes keys for what has changed since then. See animation_record.
+bool editor_record(Graph *graph, int frame, bool all);
+
 #endif

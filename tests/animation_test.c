@@ -107,6 +107,34 @@ static void check_files(void)
     check(refused, "wrong keys are refused");
 }
 
+static void check_record(void)
+{
+    static Graph graph, before;
+    ReadError error;
+    graph_read(&graph, "r = Rectangle width 10\nc = Curve\nm = Move r\nkeys m right 1 0 even 5 8\n"
+        "o = Output m frames 8\n", 0, &error);
+    Node *nodes = graph.nodes;
+    before = graph;
+    nodes[0].settings[0] = 20;
+    check(animation_record(&graph, &before, 3, false) && nodes[0].key_count == 0,
+        "without all, nothing new gets a key");
+    check(animation_record(&graph, &before, 0, true) && nodes[0].key_count == 0, "at the first frame, it isn't needed");
+    check(animation_record(&graph, &before, 3, true) && nodes[0].key_count == 2 && nodes[0].keys[0].value == 10
+            && nodes[0].keys[1].frame == 3 && nodes[0].keys[1].value == 20,
+        "a change makes a key, and one at the start");
+    animation_show(&graph, animation_timing(&graph), 2);
+    before = graph;
+    nodes[2].settings[0] = 1;
+    nodes[1].points[1].place.y = 9;
+    check(animation_record(&graph, &before, 2, false) && nodes[2].key_count == 3 && nodes[2].keys[1].way == KEY_EVEN,
+        "what has keys always gets one, in the same way as the last");
+    check(animation_record(&graph, &before, 2, true) && nodes[1].key_count == 2 && nodes[1].keys[1].second == 9,
+        "a point gets keys too");
+    before = graph;
+    graph_remove(&graph, 1);
+    check(animation_record(&graph, &before, 2, true) && nodes[1].key_count == 3, "removing a node makes no keys");
+}
+
 static void check_room(void)
 {
     static Node node;
@@ -124,6 +152,7 @@ int main(void)
     check_values();
     check_kinds();
     check_files();
+    check_record();
     check_room();
     return failures == 0 ? 0 : 1;
 }

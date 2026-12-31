@@ -3,6 +3,7 @@
 
 #include "animation.h"
 
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -199,9 +200,10 @@ static void add_keys(Writer *writer, const Node *node)
             }
         }
         add_number(text, key->frame + 1);
-        add_number(text, key->value);
+        // A float is only almost 0.1.
+        add_number(text, round(key->value * 10000.0) / 10000);
         if (key->setting >= KEY_POINT) {
-            add_number(text, key->second);
+            add_number(text, round(key->second * 10000.0) / 10000);
         }
         add(text, key->way == KEY_EVEN ? " even" : key->way == KEY_JUMP ? " jump" : "");
         if (i == node->key_count - 1 || node->keys[i + 1].setting != key->setting) {
