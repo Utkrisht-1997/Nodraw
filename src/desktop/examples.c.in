@@ -1,0 +1,7 @@
+// Made by CMake from the folder examples.
+#include "examples.h"
+
+#include <stddef.h>
+
+const Example examples[] = {
+@NODRAW_EXAMPLES@    {NULL, NULL, false}};

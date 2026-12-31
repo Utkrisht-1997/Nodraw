@@ -98,14 +98,6 @@ ${font_bytes}};
 const int font_size = sizeof(font_data);
 ")
 
-# So does the first sword. It ends with a 0, like every text in C.
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS examples/sword.txt)
-file(READ examples/sword.txt sword_bytes HEX)
-string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," sword_bytes "${sword_bytes}")
-file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/start_sword.c CONTENT
-"const char start_sword[] = {${sword_bytes}0};
-")
-
 # WIN32 means that no console window opens next to ours.
 add_executable(nodraw-desktop WIN32
   src/desktop/editor.c src/desktop/export.c src/desktop/eyedropper.c src/desktop/help.c src/desktop/help_example.c
@@ -113,7 +105,7 @@ add_executable(nodraw-desktop WIN32
   src/desktop/layout.c src/desktop/main.c src/desktop/menu.c src/desktop/open.c src/desktop/paint.c
   src/desktop/palette.c src/desktop/picture.c src/desktop/pictures.c src/desktop/points.c src/desktop/previews.c
   src/desktop/settings.c src/desktop/timeline.c src/desktop/variations.c src/desktop/view.c src/desktop/windows.c
-  ${CMAKE_BINARY_DIR}/font.c ${CMAKE_BINARY_DIR}/start_sword.c)
+  ${CMAKE_BINARY_DIR}/font.c ${CMAKE_BINARY_DIR}/examples.c)
 target_link_libraries(nodraw-desktop PRIVATE engine imgui)
 
 # The files for Godot and the help become texts in the program. A change to one of them runs CMake again.
@@ -132,9 +124,22 @@ read_as_text(NODRAW_GODOT_SCRIPT godot/nodraw_picture.gd)
 read_as_text(NODRAW_HELP docs/help.md)
 # One text for each line, because a compiler only takes short ones.
 string(REPLACE "\\n\" \\\n    \"" "\",\n    \"" NODRAW_HELP "${NODRAW_HELP}")
+# In the order of the menu. A line comes after the last one of a group.
+foreach(example sword hammer axe random_sword| snowman ghost dragon walk| tree oak flower daisy sunflower|
+    bricks island meadow hills sunset| title font button flag)
+  string(REPLACE "|" "" file ${example})
+  read_as_text(text examples/${file}.txt)
+  string(REPLACE "_" " " name ${file})
+  string(SUBSTRING ${name} 0 1 first)
+  string(TOUPPER ${first} first)
+  string(SUBSTRING ${name} 1 -1 rest)
+  string(COMPARE NOTEQUAL ${example} ${file} line_after)
+  string(APPEND NODRAW_EXAMPLES "    {\"${first}${rest}\", \"${text}\", ${line_after}},\n")
+endforeach()
+configure_file(src/desktop/examples.c.in ${CMAKE_BINARY_DIR}/examples.c @ONLY)
 configure_file(src/desktop/help_text.h.in ${CMAKE_BINARY_DIR}/generated/help_text.h @ONLY)
 configure_file(src/desktop/godot.h.in ${CMAKE_BINARY_DIR}/generated/godot.h @ONLY)
-target_include_directories(nodraw-desktop PRIVATE ${CMAKE_BINARY_DIR}/generated)
+target_include_directories(nodraw-desktop PRIVATE src/desktop ${CMAKE_BINARY_DIR}/generated)
 target_compile_definitions(nodraw-desktop PRIVATE NODRAW_VERSION="${NODRAW_VERSION}")
 
 enable_testing()

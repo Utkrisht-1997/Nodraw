@@ -2,6 +2,7 @@
 #include "open.h"
 
 #include "painting.h"
+#include "examples.h"
 #include "read.h"
 #include "write.h"
 
@@ -125,6 +126,10 @@ bool open_graph(const char *path, Graph *graph, Graph *originals, bool *ours)
     SDL_PathInfo info;
     const bool usable = SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_FILE && info.size <= MAX_FILE_SIZE;
     char *text = usable ? SDL_LoadFile(path, NULL) : NULL;
+    const size_t length = SDL_strlen(EXAMPLE_PATH);
+    for (int i = 0; text == NULL && examples[i].name != NULL && SDL_strncmp(path, EXAMPLE_PATH, length) == 0; i++) {
+        text = SDL_strcmp(examples[i].name, path + length) == 0 ? SDL_strdup(examples[i].text) : NULL;
+    }
     if (text == NULL) {
         return SDL_SetError("%s can't be opened, or it is too big.", name);
     }

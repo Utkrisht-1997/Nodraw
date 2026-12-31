@@ -2,6 +2,7 @@
 #include "animation.h"
 #include "colors.h"
 #include "editor.h"
+#include "examples.h"
 #include "export.h"
 #include "eyedropper.h"
 #include "help_example.h"
@@ -35,8 +36,6 @@
 
 #define START_BRIGHTNESS 92
 
-// What a new window shows. CMake makes start_sword.c from examples/sword.txt.
-extern const char start_sword[];
 
 // A program without a console has nowhere else to show a message.
 static void show_error(void)
@@ -365,7 +364,7 @@ static bool reset(App *app)
 static bool make_first_sword(App *app)
 {
     ReadError error;
-    if (!graph_read(&app->start, start_sword, 0, &error)) {
+    if (!graph_read(&app->start, examples[0].text, 0, &error)) {
         return SDL_SetError("The first sword can't be read. %s", error.message);
     }
     return reset(app);
@@ -1209,7 +1208,11 @@ static void draw(App *app)
     undo_or_redo(app);
     editor_watch(&app->graph);
     const MenuState state = {history_can_go(&app->history, -1), history_can_go(&app->history, 1)};
-    run_command(app, menu_show(state, &app->small_pictures, &app->brightness));
+    const char *file = NULL;
+    run_command(app, menu_show(state, &app->small_pictures, &app->brightness, &file));
+    if (file != NULL) {
+        ask_and_leave(app, file);
+    }
     // While it plays, everything stays where it is.
     app->grows = !app->playing && windows_let_paint(find_canvas_node(app) != NO_NODE);
     windows_show_space();
