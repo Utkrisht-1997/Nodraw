@@ -3,18 +3,26 @@
 shader_type canvas_item;
 
 uniform sampler2D height_map : hint_default_black, filter_nearest, repeat_disable;
+// Every shade of the picture, the darkest at the top. With own_shades, the light only chooses one of them, so the
+// picture has the same colors as in Nodraw. Without it, the light makes one color darker.
+uniform sampler2D shade_map : source_color, filter_nearest, repeat_disable;
+uniform bool own_shades = false;
+// Whether metal and glass glint, which they don't in Nodraw.
+uniform bool glints = true;
 // How many frames of an animation or tiles are next to each other, and how many rows there are.
 uniform ivec2 frames = ivec2(1, 1);
 uniform bool shadows = true;
-// How many clear steps the light has, as in pixel art. 0 makes it smooth.
+// How many clear steps the light has, as in pixel art. 0 makes it smooth. With own_shades, the shade map decides.
 uniform int shades : hint_range(0, 8) = 4;
 
 varying vec2 corner;
+varying flat vec4 tint;
 varying flat mat2 to_sprite;
 varying vec2 flip;
 
 void vertex() {
 	corner = VERTEX;
+	tint = COLOR;
 	// Which way the light goes in the picture, even if the sprite or the camera is turned.
 	to_sprite = inverse(mat2(CANVAS_MATRIX * MODEL_MATRIX));
 }
@@ -59,6 +67,14 @@ float to_steps(float brightness) {
 	return shades > 1 ? min(1.0, floor(brightness * float(shades)) / float(shades - 1)) : brightness;
 }
 
+// A shadow makes the picture one shade of its material darker, as in Nodraw. With 8 shades, that is two steps.
+vec3 find_shade(vec2 uv, float brightness, bool in_shadow) {
+	int count = textureSize(shade_map, 0).y / textureSize(height_map, 0).y;
+	int step = clamp(int(floor(brightness * float(count))), 0, count - 1);
+	step = max(step - (in_shadow ? count / 4 : 0), 0);
+	return texture(shade_map, vec2(uv.x, (float(step) + uv.y) / float(count))).rgb;
+}
+
 // How bright the glint is. Focus makes it smaller. Godot's own glint is weaker on slanted sides.
 float find_glint(vec3 normal, vec3 light, float focus) {
 	float power = exp2(15.0 * focus + 1.0) * 0.25;
@@ -74,14 +90,16 @@ void light() {
 		vec2 to_middle = inverse(to_sprite) * (flip * (floor(pixel) + 0.5 - pixel));
 		direction = normalize(LIGHT_POSITION - LIGHT_VERTEX - vec3(to_middle, 0.0));
 	}
-	vec3 lit = COLOR.rgb * to_steps(max(0.0, dot(NORMAL, direction)));
+	float brightness = max(0.0, dot(NORMAL, direction));
+	bool in_shadow = shadows && is_in_shadow(UV, direction);
+	vec3 lit = own_shades ? tint.rgb * find_shade(UV, brightness, in_shadow) : COLOR.rgb * to_steps(brightness);
 	// Without a specular map, this is 1, or almost. What glints has less than half of that.
-	if (SPECULAR_SHININESS.a < 0.9) {
+	if (glints && SPECULAR_SHININESS.a < 0.9 && !in_shadow) {
 		float glint = find_glint(NORMAL, direction, SPECULAR_SHININESS.a);
 		// Rounded, because a weak glint would disappear otherwise.
 		lit += SPECULAR_SHININESS.rgb * (shades > 1 ? round(min(1.0, glint) * float(shades - 1)) / float(shades - 1) : glint);
 	}
-	if (shadows && is_in_shadow(UV, direction)) {
+	if (in_shadow && !own_shades) {
 		lit = vec3(0.0);
 	}
 	LIGHT = vec4(lit * LIGHT_COLOR.rgb * LIGHT_ENERGY, LIGHT_COLOR.a);

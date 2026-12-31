@@ -118,6 +118,45 @@ static bool save_once(const char *folder, const char *name, const char *ending, 
     return saved;
 }
 
+// The shaders of older versions, as shader_mark sees them. When the shader changes, the last one belongs here too.
+static const Uint32 old_shaders[] = {0xD5A49AE9, 0x65DEEDAF, 0xB17E0E96};
+
+// Another number for every text. Git may have changed the ends of the lines.
+static Uint32 shader_mark(const char *text)
+{
+    Uint32 mark = 2166136261u;
+    for (; *text != 0; text++) {
+        mark = *text == '\r' ? mark : (mark ^ (Uint8)*text) * 16777619u;
+    }
+    return mark;
+}
+
+// Replaces an older shader, but not one that somebody has changed.
+static bool save_shader(const char *folder)
+{
+    char *path = NULL, *text = NULL;
+    SDL_asprintf(&path, "%s/%s", folder, SHEET_SHADER);
+    char *there = path != NULL ? SDL_LoadFile(path, NULL) : NULL;
+    bool old = false;
+    for (size_t i = 0; there != NULL && i < SDL_arraysize(old_shaders); i++) {
+        old = old || shader_mark(there) == old_shaders[i];
+    }
+    SDL_free(there);
+    size_t size = 1;
+    for (size_t i = 0; i < SDL_arraysize(GODOT_SHADER); i++) {
+        size += SDL_strlen(GODOT_SHADER[i]);
+    }
+    text = SDL_calloc(size, 1);
+    for (size_t i = 0; text != NULL && i < SDL_arraysize(GODOT_SHADER); i++) {
+        SDL_strlcat(text, GODOT_SHADER[i], size);
+    }
+    const bool saved = path != NULL && text != NULL
+        && (old ? SDL_SaveFile(path, text, size - 1) : save_once(folder, SHEET_SHADER, "", text));
+    SDL_free(path);
+    SDL_free(text);
+    return saved;
+}
+
 // Saves what Godot needs to paint with a tileset. Files that are already there stay, because collisions may have been
 // added in Godot, or a whole level. They still fit, since the order of the tiles never changes.
 static bool save_tileset(const Graph *graph, int result, const char *folder, const char *name)
@@ -237,7 +276,7 @@ static bool save_for_godot(const Graph *graph, int result, const Image *shaded, 
         return save_panel(graph, shaded, sheet, folder, name);
     }
     const bool tiles = is_tileset(graph, result);
-    return save_once(folder, SHEET_SHADER, "", GODOT_SHADER)
+    return save_shader(folder)
         && (tiles || (save_once(folder, SHEET_SHADOW, "", GODOT_SHADOW)
                 && save_once(folder, SHEET_SCRIPT, "", GODOT_SCRIPT)))
         && (tiles ? save_tileset(graph, result, folder, name)
