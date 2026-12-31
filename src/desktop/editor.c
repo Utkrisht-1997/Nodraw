@@ -2,6 +2,7 @@
 #include "editor.h"
 
 #include "animation.h"
+#include "picture.h"
 #include "run.h"
 #include "settings.h"
 #include "surface.h"
@@ -170,18 +171,8 @@ static void show_small_picture(ImDrawList *list, const Editor *editor, const Gra
     ImDrawList_AddRectFilledEx(list, from, to, RGB(76, 76, 90), 4 * u, 0);
     const int result = graph_result(graph, index);
     SDL_Texture *picture = result == NO_NODE ? NULL : editor->pictures[result];
-    if (picture == NULL) {
-        return;
-    }
-    const ImTextureRef texture = {._TexID = (ImTextureID)(uintptr_t)picture};
-    // If it is made smaller, it needs the smoothing, or some of its pixels would be missing.
-    const bool sharp = PICTURE_SIZE * u >= (float)picture->w;
-    if (sharp) {
-        ImDrawList_AddCallback(list, ImGui_GetPlatformIO()->DrawCallback_SetSamplerNearest);
-    }
-    ImDrawList_AddImage(list, texture, from, to);
-    if (sharp) {
-        ImDrawList_AddCallback(list, ImGui_GetPlatformIO()->DrawCallback_SetSamplerLinear);
+    if (picture != NULL) {
+        draw_small_picture(picture, from.x, from.y, PICTURE_SIZE * u, PICTURE_SIZE * u);
     }
 }
 

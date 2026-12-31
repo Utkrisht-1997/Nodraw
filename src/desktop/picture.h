@@ -13,4 +13,7 @@ SDL_Texture *make_texture(SDL_Renderer *renderer, const Image *image);
 // NULL. Zoom is the size of a pixel.
 void draw_picture(SDL_Texture *picture, SDL_Texture *before, float left, float top, float zoom, int brightness);
 
+// Draws a picture into this area of the current window, as large as it fits.
+void draw_small_picture(SDL_Texture *picture, float left, float top, float width, float height);
+
 #endif
