@@ -181,16 +181,23 @@ static double height_at(const Part *part, Point point)
     return 1 + fmax(0, surface_height(part->surface, &part->shape, point));
 }
 
+// How far the front must at least be above this pixel. Layers of the same crown are raised together, not one by one.
+static double find_gap(const ShadedPixel *behind, int crown, double raised)
+{
+    return behind->crown == crown && crown > 0 ? 1 : 1 + raised;
+}
+
 // How far to lift the part, so that it lies on what it covers without going through it.
 static double find_below(const ShadedImage *shaded, const Part *part)
 {
-    double below = 0;
+    double below = part->raised;
     for (int i = 0; i < shaded->width * shaded->height; i++) {
+        const double needed = shaded->pixels[i].height + find_gap(&shaded->pixels[i], part->crown, part->raised);
         const Point middle = {i % shaded->width + 0.5, i / shaded->width + 0.5};
-        // Where nothing sticks out more than this, the exact height doesn't matter.
-        if (shaded->pixels[i].height > below && shape_contains(&part->shape, middle)) {
+        // The part itself is at least 1 high, so most places can't change anything.
+        if (shaded->pixels[i].filled && needed - 1 > below && shape_contains(&part->shape, middle)) {
             const double own = height_at(part, middle);
-            below = own > 0 ? fmax(below, shaded->pixels[i].height + 1 - own) : below;
+            below = own > 0 ? fmax(below, needed - own) : below;
         }
     }
     return below;
@@ -208,7 +215,8 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
             if (shape_contains(&part->shape, middle)) {
                 const int step = shade_step(part->surface, &part->shape, middle, light, PALETTE_SHADES);
                 ShadedPixel *pixel = &shaded->pixels[y * shaded->width + x];
-                *pixel = (ShadedPixel){true, part->material, step, .shadow = part->shadow};
+                *pixel = (ShadedPixel){true, part->material, step, .shadow = part->shadow, .crown = part->crown,
+                    .raised = part->raised};
                 pixel->shadow_x = (light.x < 0) - (light.x > 0);
                 pixel->shadow_y = (light.y < 0) - (light.y > 0);
                 pixel->facing = shade_facing(part->surface, &part->shape, middle);
@@ -243,7 +251,9 @@ void shaded_cover(ShadedImage *shaded, const ShadedImage *front)
     for (int i = 0; i < count; i++) {
         // The line is part of the front, but it would lift a ball as if that were a box.
         if (front->pixels[i].filled && !front->pixels[i].line && shaded->pixels[i].filled) {
-            below = fmax(below, shaded->pixels[i].height + 1 - front->pixels[i].height);
+            const ShadedPixel *pixel = &front->pixels[i];
+            const double gap = find_gap(&shaded->pixels[i], pixel->crown, pixel->raised);
+            below = fmax(below, shaded->pixels[i].height + gap - pixel->height);
         }
         if (front->pixels[i].filled && (front->pixels[i].shadow_x != 0 || front->pixels[i].shadow_y != 0)) {
             throw_shadow(shaded, &front->pixels[i], i % shaded->width, i / shaded->width);
