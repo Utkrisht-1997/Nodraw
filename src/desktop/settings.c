@@ -6,6 +6,7 @@
 #include "eyedropper.h"
 #include "number.h"
 #include "part.h"
+#include "shades.h"
 #include "variation.h"
 
 #include <SDL3/SDL.h>
@@ -157,6 +158,12 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
         ImGui_PopStyleColor();
         ImGui_PopID();
         return typed;
+    }
+    if (kind == NODE_COLORIZE && setting == 0) {
+        const bool chosen = shades_choose(&graph->nodes[index]);
+        ImGui_PopStyleColor();
+        ImGui_PopID();
+        return chosen;
     }
     const NumberInfo number = find_number(info, usual_ends[kind][setting]);
     const bool moved = info->choices != NULL ? show_choice(info, &value)

@@ -514,7 +514,7 @@ Gives something your own color, with the right shades for light and shadow.
 
 | Setting | What it does |
 |---|---|
-| Palette | Custom takes your color. Plain takes it without any light and shadow. Classic and Fire are ready ones |
+| Palette | The four shades from dark to bright. There are many ready ones, such as Leaf or Water. Custom takes your color. Plain takes it without any light and shadow. Classic and Fire give every material another color |
 | Color | The color. Click on it to choose another one, or to pick it from the picture |
 | Darkest, Dark, Brightest | The shades. Automatic means that Nodraw makes them from Color. Click on one to choose it yourself |
 | Shine | Only for the lamps in a game: how strongly it glints, like metal or water |

@@ -106,7 +106,7 @@ add_executable(nodraw-desktop WIN32
   src/desktop/open.c src/desktop/paint.c
   src/desktop/palette.c src/desktop/picture.c src/desktop/pictures.c src/desktop/points.c src/desktop/previews.c
   src/desktop/recent.c
-  src/desktop/settings.c src/desktop/timeline.c src/desktop/variations.c src/desktop/view.c src/desktop/windows.c
+  src/desktop/settings.c src/desktop/shades.c src/desktop/timeline.c src/desktop/variations.c src/desktop/view.c src/desktop/windows.c
   ${CMAKE_BINARY_DIR}/font.c ${CMAKE_BINARY_DIR}/examples.c)
 target_link_libraries(nodraw-desktop PRIVATE engine imgui)
 
