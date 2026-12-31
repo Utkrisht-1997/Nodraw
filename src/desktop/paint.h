@@ -5,10 +5,18 @@
 #include "graph.h"
 #include "points.h"
 
-// Shows the tools for a Paint node: what the mouse does, the color and the size. The colors are those of the palette,
-// or some to begin with.
-// Returns true if the user wants to open a picture.
-bool paint_show_tools(const Graph *graph);
+// As a multiple of the font size.
+#define PAINT_TOOLS_WIDTH 6
+
+// Shows the tools for a Paint node in a column. Each has a key too. Returns true if the user wants to open a picture.
+bool paint_show_tools(void);
+
+// Shows the colors of the palette, or some to begin with.
+void paint_show_colors(const Graph *graph);
+float paint_colors_height(const Graph *graph);
+
+// Whether a click takes a color out of the picture.
+bool paint_picks(void);
 
 // Lets the mouse paint on the picture, which must be the last item and has this size in pixels. Frame is what
 // graph_find_marks says. Returns true if something has changed.

@@ -863,7 +863,10 @@ static void take_color(App *app, Screen screen)
 
 static void show_paint(App *app, Screen screen, int index)
 {
-    if (ImGui_IsItemHovered(0) && ImGui_IsMouseClicked(ImGuiMouseButton_Right)) {
+    // First, or the click that picks would already paint.
+    const bool picks = ImGui_IsMouseClicked(ImGuiMouseButton_Right)
+        || (paint_picks() && ImGui_IsMouseReleased(ImGuiMouseButton_Left));
+    if (ImGui_IsItemHovered(0) && picks) {
         take_color(app, screen);
     }
     // The marks belong to the node that was selected in the last frame.
@@ -1114,23 +1117,31 @@ static void show_picture_window(App *app)
     const bool paints = find_canvas_node(app) != NO_NODE;
     const float line = ImGui_GetFrameHeightWithSpacing();
     const bool stretches = animation_timing(&app->graph).states;
-    const float rest = (paints ? 6.5f * line : 0) + (stretches ? 3 * line : 0) + (app->note[0] != '\0' ? 2 : 1) * line;
+    const float rest = (paints ? paint_colors_height(&app->graph) : 0) + (stretches ? 3 * line : 0)
+        + (app->note[0] != '\0' ? 2 : 1) * line;
     const ImVec2 room = ImGui_GetContentRegionAvail();
     const float height = SDL_max(room.y - rest, line);
+    if (paints) {
+        if (paint_show_tools()) {
+            painting_ask(app->window);
+        }
+        ImGui_SameLine();
+        ImGui_SetCursorPosY(ImGui_GetCursorStartPos().y);
+    }
+    const float width = ImGui_GetContentRegionAvail().x;
     show_picture(app, height);
-    show_zoom(app, room.x, height);
-    ImGui_SameLine();
-    show_view_switch(app);
+    if (paints) {
+        ImGui_SetCursorPosX(ImGui_GetCursorStartPos().x);
+        paint_show_colors(&app->graph);
+    }
     if (stretches) {
         show_stretched(app);
     }
-    if (paints) {
-        if (paint_show_tools(&app->graph)) {
-            painting_ask(app->window);
-        }
-        if (app->shown == SHOW_OUTPUT && !is_connected(&app->graph, app->editor.selected)) {
-            ImGui_TextColored((ImVec4){1, 0.55f, 0.45f, 1}, "Not connected to Output yet");
-        }
+    show_zoom(app, width, height);
+    ImGui_SameLine();
+    show_view_switch(app);
+    if (paints && app->shown == SHOW_OUTPUT && !is_connected(&app->graph, app->editor.selected)) {
+        app->editor.message = "This painting isn't connected to Output yet.";
     }
     ImGui_TextUnformatted(app->note);
 }

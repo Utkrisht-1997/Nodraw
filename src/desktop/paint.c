@@ -13,6 +13,7 @@ typedef enum {
     TOOL_PENCIL,
     TOOL_ERASER,
     TOOL_FILL,
+    TOOL_PICK,
 } Tool;
 
 // What the user has chosen stays for the next node.
@@ -33,65 +34,108 @@ static Color brush_color(void)
         (Uint8)(brush.color / 256 % 256), (Uint8)(brush.color % 256), 255};
 }
 
-static void show_swatches(const Graph *graph)
+static const int first_colors[] = {0x1B1726, 0x514C66, 0x8A8799, 0xC5D5D8, 0xFBF0D0, 0xF2C078, 0xD98452, 0xA8504A,
+    0x6B3A4A, 0x5C3A2E, 0x9A6A44, 0xA9BF6A, 0x5A8F58, 0x2F5D5A, 0x3F6FA0, 0x74B4C9};
+
+static int count_colors(const Graph *graph)
 {
-    static const int first[] = {0x1B1726, 0x514C66, 0x8A8799, 0xC5D5D8, 0xFBF0D0, 0xF2C078, 0xD98452, 0xA8504A,
-        0x6B3A4A, 0x5C3A2E, 0x9A6A44, 0xA9BF6A, 0x5A8F58, 0x2F5D5A, 0x3F6FA0, 0x74B4C9};
-    const bool own = graph->color_count > 0;
-    const int count = own ? graph->color_count : (int)SDL_arraysize(first), columns = 8;
+    return graph->color_count > 0 ? graph->color_count : (int)SDL_arraysize(first_colors);
+}
+
+static int count_columns(void)
+{
+    return SDL_max((int)(ImGui_GetContentRegionAvail().x / (ImGui_GetFrameHeight() + 2)), 1);
+}
+
+float paint_colors_height(const Graph *graph)
+{
+    const int rows = (count_colors(graph) + count_columns() - 1) / count_columns();
+    return (float)rows * (ImGui_GetFrameHeight() + ImGui_GetStyle()->ItemSpacing.y);
+}
+
+void paint_show_colors(const Graph *graph)
+{
+    const int count = count_colors(graph), columns = count_columns();
     const float size = ImGui_GetFrameHeight();
     for (int i = 0; i < count; i++) {
-        const int color = own ? graph->colors[i] : first[i];
+        const int color = graph->color_count > 0 ? graph->colors[i] : first_colors[i];
         const ImVec4 shown = {(float)(color / 65536) / 255, (float)(color / 256 % 256) / 255,
             (float)(color % 256) / 255, 1};
         ImGui_PushIDInt(i);
-        if (i % columns > 0) {
-            ImGui_SameLineEx(0, 2);
-        }
         if (ImGui_ColorButtonEx("##color", shown, ImGuiColorEditFlags_NoTooltip, (ImVec2){size, size})) {
-            brush.color = color;
-            brush.tool = brush.tool == TOOL_ERASER ? TOOL_PENCIL : brush.tool;
+            paint_take(color);
         }
         if (color == brush.color) {
             const ImVec2 from = ImGui_GetItemRectMin(), to = ImGui_GetItemRectMax();
             ImDrawList_AddRectEx(ImGui_GetWindowDrawList(), from, to, IM_COL32_WHITE, 2, 2, 0);
         }
         ImGui_PopID();
+        if ((i + 1) % columns > 0 && i + 1 < count) {
+            ImGui_SameLineEx(0, 2);
+        }
     }
 }
 
-bool paint_show_tools(const Graph *graph)
+static void show_own_color(void)
 {
-    static const char *const names[] = {"Pencil", "Eraser", "Fill"};
-    static const char *const help[] = {"Drag in the picture to paint", "Drag in the picture to take pixels away",
-        "Click on an area to give it the color, up to where another one begins"};
-    ImGui_SeparatorText("Paint");
-    for (int i = 0; i < 3; i++) {
-        if (i > 0) {
-            ImGui_SameLine();
-        }
-        if (ImGui_RadioButton(names[i], (int)brush.tool == i)) {
-            brush.tool = (Tool)i;
-        }
-        ImGui_SetItemTooltip("%s", help[i]);
-    }
-    show_swatches(graph);
     float parts[] = {(float)(brush.color / 65536) / 255, (float)(brush.color / 256 % 256) / 255,
         (float)(brush.color % 256) / 255};
-    if (ImGui_ColorEdit3("##own", parts, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_DisplayHex)) {
+    if (ImGui_ColorEdit3("Color", parts, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_DisplayHex)) {
         brush.color = (int)(SDL_lroundf(parts[0] * 255) * 65536 + SDL_lroundf(parts[1] * 255) * 256
             + SDL_lroundf(parts[2] * 255));
     }
-    ImGui_SetItemTooltip("Any other color. Or right-click in the picture, to take the color that is there");
-    ImGui_SameLine();
-    ImGui_SetNextItemWidth(ImGui_GetFontSize() * 5);
+    ImGui_SetItemTooltip("The color you paint with. Click on it for any other one");
+}
+
+// A button that stays lit while it is on.
+static bool show_switch(const char *name, bool on, const char *help)
+{
+    ImGui_PushStyleColor(ImGuiCol_Button, on ? IM_COL32(66, 104, 170, 255) : IM_COL32(48, 48, 58, 255));
+    const bool pressed = ImGui_ButtonEx(name, (ImVec2){PAINT_TOOLS_WIDTH * ImGui_GetFontSize(), 0});
+    ImGui_PopStyleColor();
+    ImGui_SetItemTooltip("%s", help);
+    return pressed;
+}
+
+bool paint_show_tools(void)
+{
+    // The keys are those of Aseprite.
+    static const struct {
+        const char *name, *help;
+        ImGuiKey key;
+    } tools[] = {{"Pencil", "Drag in the picture to paint (B)", ImGuiKey_B},
+        {"Eraser", "Drag in the picture to take pixels away (E)", ImGuiKey_E},
+        {"Fill", "Click on an area to give it the color, up to where another one begins (G)", ImGuiKey_G},
+        {"Pick color", "Click on a color in the picture to paint with it (I). A right click always does that",
+            ImGuiKey_I}};
+    const bool keys = !ImGui_GetIO()->WantTextInput && !ImGui_GetIO()->KeyCtrl
+        && !ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup);
+    ImGui_BeginGroup();
+    for (int i = 0; i < 4; i++) {
+        if (show_switch(tools[i].name, (int)brush.tool == i, tools[i].help)
+            || (keys && ImGui_IsKeyPressed(tools[i].key))) {
+            brush.tool = (Tool)i;
+        }
+    }
+    ImGui_Spacing();
+    if (show_switch("Mirror", brush.mirror, "Paints the other side too, for faces and everything else that is the "
+                                            "same on both sides")) {
+        brush.mirror = !brush.mirror;
+    }
+    ImGui_Spacing();
+    show_own_color();
+    ImGui_SetNextItemWidth(PAINT_TOOLS_WIDTH * ImGui_GetFontSize());
     ImGui_SliderIntEx("##size", &brush.size, 1, 8, "Size %d", ImGuiSliderFlags_AlwaysClamp);
-    ImGui_SameLine();
-    ImGui_Checkbox("Mirror", &brush.mirror);
-    ImGui_SetItemTooltip("Paints the other side too, for faces and everything else that is the same on both sides");
-    const bool opens = ImGui_Button("Open PNG...");
-    ImGui_SetItemTooltip("Makes a painting of a picture that you have already. It replaces this one");
+    ImGui_Spacing();
+    const bool opens = show_switch("Open PNG...", false, "Makes a painting of a picture that you have already. "
+                                                         "It replaces this one");
+    ImGui_EndGroup();
     return opens;
+}
+
+bool paint_picks(void)
+{
+    return brush.tool == TOOL_PICK;
 }
 
 // The pixel below the mouse, seen from the middle of the painting. Returns false if there is none.
@@ -103,7 +147,7 @@ static bool find_pixel(Line frame, Screen screen, ImVec2 mouse, int *x, int *y)
         return false;
     }
     // A brush with an even size has its middle between two pixels.
-    const double shift = brush.tool != TOOL_FILL && brush.size % 2 == 0 ? 0.5 : 0;
+    const double shift = brush.tool < TOOL_FILL && brush.size % 2 == 0 ? 0.5 : 0;
     *x = (int)floor(place.x + shift);
     *y = (int)floor(place.y + shift);
     return true;
@@ -172,7 +216,7 @@ static bool fill(Node *node, Line frame, Screen screen, int width, int height, i
 // Shows which pixels a click would change.
 static void show_brush(Line frame, Screen screen, int x, int y)
 {
-    const int size = brush.tool == TOOL_FILL ? 1 : brush.size;
+    const int size = brush.tool >= TOOL_FILL ? 1 : brush.size;
     for (int side = 0; side < (brush.mirror ? 2 : 1); side++) {
         const int start = x - size / 2;
         const int left = side == 0 ? start : -start - size, top = y - size / 2;
@@ -202,7 +246,7 @@ bool paint_show(Node *node, Line frame, Screen screen, int width, int height)
         show_brush(used, screen, x, y);
     }
     // A stroke can leave the picture, but it can't start outside.
-    if (!held || !found || (!inside && !brush.busy)) {
+    if (paint_picks() || !held || !found || (!inside && !brush.busy)) {
         return false;
     }
     if (ImGui_IsItemActivated() && brush.tool == TOOL_FILL) {
@@ -232,5 +276,5 @@ void paint_set(Node *node, int painting)
 void paint_take(int color)
 {
     brush.color = color;
-    brush.tool = brush.tool == TOOL_ERASER ? TOOL_PENCIL : brush.tool;
+    brush.tool = brush.tool == TOOL_ERASER || brush.tool == TOOL_PICK ? TOOL_PENCIL : brush.tool;
 }
