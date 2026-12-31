@@ -153,7 +153,7 @@ shaded from the start.
 | Group | Nodes | Main settings |
 |---|---|---|
 | Shapes | Rectangle, Ellipse, Polygon | Size; number of corners |
-| Change | Move, Rotate, Scale, Mirror, Taper | How far, how much, which side |
+| Change | Move, Center, Rotate, Scale, Mirror, Taper | How far, how much, which side |
 | Look | Material, Colorize, Outline, Shade | Material or own colour; surface or own curve |
 | Together | Combine, Cut | Position, attachment, order and visibility of each layer |
 | End | Output | Canvas size |

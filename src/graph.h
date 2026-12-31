@@ -27,6 +27,7 @@ typedef enum {
     NODE_CUT,
     NODE_LAYER,
     NODE_MOVE,
+    NODE_CENTER,
     NODE_ROTATE,
     NODE_SCALE,
     NODE_MIRROR,

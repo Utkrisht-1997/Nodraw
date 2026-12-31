@@ -61,7 +61,7 @@ static void check_example(const char *name)
 static void check_everything(void)
 {
     static const char *const names[] = {"Width", "Above", "Place", "To", "Fire", "Palette", "Degrees", "Show",
-        "End", "Flat", "Large hat 2", "Left of", "On", "Size", "Material", "Custom"};
+        "End", "Flat", "Large hat 2", "Left of", "On", "Size", "Material", "Custom", "Both ways"};
     static Graph graph, again;
     graph = (Graph){0};
     // Backwards, so that the numbers are not the order.

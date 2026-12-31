@@ -320,6 +320,22 @@ static bool run_move(const double *settings, const Value *const *inputs, Value *
     return true;
 }
 
+// Moves the middle of the whole object to (0, 0), which is the middle of the canvas.
+static bool run_center(const double *settings, const Value *const *inputs, Value *output)
+{
+    Object *object = &output->object;
+    if (!object_create(object, inputs[0]->object.layers, inputs[0]->object.count)) {
+        return false;
+    }
+    const Box box = box_around(object->layers, object->count);
+    // Without any corners, the box has no size and no middle.
+    if (box.left <= box.right) {
+        move_object(object, settings[0] == 2 ? 0 : -(box.left + box.right) / 2,
+            settings[0] == 1 ? 0 : -(box.top + box.bottom) / 2);
+    }
+    return true;
+}
+
 static bool run_rotate(const double *settings, const Value *const *inputs, Value *output)
 {
     Object *object = &output->object;
@@ -743,6 +759,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_CUT] = run_cut,
     [NODE_LAYER] = run_layer,
     [NODE_MOVE] = run_move,
+    [NODE_CENTER] = run_center,
     [NODE_ROTATE] = run_rotate,
     [NODE_SCALE] = run_scale,
     [NODE_MIRROR] = run_mirror,
