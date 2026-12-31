@@ -354,7 +354,7 @@ static bool run_rotate(const double *settings, const Value *const *inputs, Value
         return false;
     }
     for (int i = 0; i < object->count; i++) {
-        object->layers[i].shape = shape_rotate(object->layers[i].shape, (Point){0, 0}, settings[0]);
+        object->layers[i].shape = shape_rotate(object->layers[i].shape, (Point){settings[1], settings[2]}, settings[0]);
     }
     return true;
 }

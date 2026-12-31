@@ -13,7 +13,7 @@ static const double slider_ends[NODE_KIND_COUNT][NODE_MAX_SETTINGS] = {
     [NODE_ELLIPSE] = {0, 0, 10},
     [NODE_POLYGON] = {0, 0, 0, 0, 10},
     [NODE_MOVE] = {32, 32},
-    [NODE_ROTATE] = {180},
+    [NODE_ROTATE] = {180, 32, 32},
     [NODE_SCALE] = {200, 200, 200},
     [NODE_OUTPUT] = {64},
 };
