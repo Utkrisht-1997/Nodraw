@@ -14,6 +14,7 @@ typedef enum {
     ANSWER_PICTURE,
     ANSWER_LAYERS,
     ANSWER_LIGHT,
+    ANSWER_VARIATIONS,
     ANSWER_COUNT,
 } Answer;
 

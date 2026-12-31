@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#ifndef NODRAW_PICTURE_H
+#define NODRAW_PICTURE_H
+
+#include "image.h"
+
+#include <SDL3/SDL.h>
+
+// Returns NULL if there is no memory for it. Free it with SDL_DestroyTexture.
+SDL_Texture *make_texture(SDL_Renderer *renderer, const Image *image);
+
+// Draws a picture into the current window, on squares that show where it is empty. Before is a pale one behind it, or
+// NULL. Zoom is the size of a pixel.
+void draw_picture(SDL_Texture *picture, SDL_Texture *before, float left, float top, float zoom, int brightness);
+
+#endif
