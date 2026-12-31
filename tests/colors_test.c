@@ -68,6 +68,13 @@ int main(void)
     check(!graph_read(&other, "r = Rectangle\no = Output r\npalette 1 -5\n", 0, &error) && error.line == 3,
         "a color can't be less than 0");
 
+    check(graph_read(&graph, "r = Rectangle\nl = Outline r\no = Output l\ncolors 0 16777215\n", 0, &error)
+            && graph.color_count == 2 && !has_only(DRAW_FINISHED, 0, 0xFFFFFF), "some are only there to choose from");
+    written = graph_write(&graph, NULL);
+    check(written != NULL && graph_read(&other, written, 0, &error) && other.color_count == 2 && other.only_offered,
+        "that is saved too");
+    free(written);
+
     Image image = {0};
     graph.color_count = 0;
     check(graph_run(&graph, graph_output(&graph), &image), "without a palette, it runs too");

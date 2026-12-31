@@ -208,7 +208,13 @@ static PaletteChange show_own_colors(SDL_Window *window, Graph *graph)
 
 PaletteChange palette_show(SDL_Window *window, Graph *graph)
 {
-    const PaletteChange change = show_own_colors(window, graph);
+    PaletteChange change = show_own_colors(window, graph);
+    bool only = !graph->only_offered;
+    if (ImGui_Checkbox("The picture has only these", &only)) {
+        graph->only_offered = !only;
+        change = PALETTE_CHANGED;
+    }
+    ImGui_SetItemTooltip("Without this, you only choose from them, and the shades between them stay");
     return show_all_named(graph) ? PALETTE_CHANGED : change;
 }
 

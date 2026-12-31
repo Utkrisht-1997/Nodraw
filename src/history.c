@@ -24,7 +24,7 @@ void history_clear(History *history)
 void history_add(History *history, const Graph *graph, const Graph *originals, int inside)
 {
     Step step = {.count = graph->count, .original_count = originals->count, .inside = inside,
-        .color_count = graph->color_count};
+        .color_count = graph->color_count, .only_offered = graph->only_offered};
     memcpy(step.colors, graph->colors, sizeof(step.colors));
     step.text = graph_write(graph, originals);
     if (step.text == NULL) {
@@ -75,6 +75,7 @@ bool history_go(History *history, int direction, Graph *graph, Graph *originals,
     memcpy(originals->nodes, step->nodes + step->count, (size_t)step->original_count * sizeof(Node));
     memcpy(graph->colors, step->colors, sizeof(graph->colors));
     graph->color_count = step->color_count;
+    graph->only_offered = step->only_offered;
     *inside = step->inside;
     return true;
 }

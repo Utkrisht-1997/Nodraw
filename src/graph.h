@@ -166,6 +166,7 @@ typedef struct {
     int count;
     int colors[GRAPH_MAX_COLORS]; // The only ones that a finished picture can have. Any, if there are none.
     int color_count;
+    bool only_offered; // The colors are only there to choose from, and the picture can have any other too.
 } Graph;
 
 const NodeInfo *node_info(NodeKind kind);

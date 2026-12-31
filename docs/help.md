@@ -94,7 +94,7 @@ For Colorize shows palettes with the four shades of one thing, such as Leaf, Gol
 
 To make your own, open New palette. Choose the Color. Nodraw makes the other three shades from it, unless you choose them too. Write a name, and click on Keep. It is then there in all of your drawings. The same name again replaces the old one. Right-click on one of yours to remove it. Drawings that use it keep their colors.
 
-Colors is about the whole picture. It is a list of colors, and the picture only uses these. That makes different drawings fit together.
+Colors is about the whole picture. It is a list of colors, and the picture only uses these. That makes different drawings fit together. Without the tick at The picture has only these, the list is only there to choose from, and the shades that Nodraw makes stay as they are.
 
 Click on one of the ready ones to use it. You can change it afterwards: click on a color for another one, right-click on it to remove it, or add one with Add color. To keep them for all of your drawings, write a name below My colors, and click on Keep.
 

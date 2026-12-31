@@ -36,6 +36,9 @@ static int to_number(Color color)
 
 void colors_limit(const Graph *graph, Image *image)
 {
+    if (graph->only_offered) {
+        return;
+    }
     Seen seen[GRAPH_MAX_COLORS];
     for (int i = 0; i < graph->color_count; i++) {
         seen[i] = see(graph->colors[i]);

@@ -532,6 +532,13 @@ static bool read_palette(Graph *graph, int group, Reader *reader, ReadError *err
         || fail(error, line, "\"palette\" needs 1 to %d colors from 0 to %d", GRAPH_MAX_COLORS, 0xFFFFFF);
 }
 
+// The same for "colors 1710124 6110045", which doesn't limit the picture.
+static bool read_colors(Graph *graph, int group, Reader *reader, ReadError *error)
+{
+    graph->only_offered = true;
+    return read_palette(graph, group, reader, error);
+}
+
 // Reads the rest of a line such as "vary blade height 14 26".
 static bool read_range(Graph *graph, int group, Reader *reader, ReadError *error)
 {
@@ -743,14 +750,15 @@ bool graph_read_all(Graph *graph, Graph *originals, const char *text, uint32_t s
     int originals_line = 0;
     paintings.count = 0;
     *error = (ReadError){0};
-    enum { COMMAND_COUNT = 14 };
+    enum { COMMAND_COUNT = 15 };
     static const struct {
         const char *word;
         bool (*read)(Graph *graph, int group, Reader *reader, ReadError *error);
     } commands[COMMAND_COUNT] = {{"show", read_show}, {"hide", read_hide}, {"place", read_place},
         {"attach", read_attach}, {"connect", read_connect}, {"open", read_open}, {"result", read_result},
         {"own", read_own}, {"points", read_points}, {"write", read_text}, {"vary", read_range},
-        {"palette", read_palette}, {"painting", read_painting}, {"keys", read_keys}};
+        {"palette", read_palette}, {"painting", read_painting}, {"keys", read_keys},
+        {"colors", read_colors}};
     // The innermost group that hasn't ended yet.
     int group = NO_NODE, first_line[GRAPH_MAX_NODES];
     Reader reader = {text, 1};

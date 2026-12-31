@@ -561,6 +561,7 @@ static void open_file(App *app, const char *path)
 static void make_new(App *app)
 {
     app->start.count = app->start.color_count = app->start_originals.count = 0;
+    app->start.only_offered = false;
     graph_add(&app->start, NODE_OUTPUT);
     reset(app);
     set_file(app, "New picture", NULL);

@@ -21,8 +21,10 @@ static void check_palette(void)
     history_add(&history, &picture, &others, NO_NODE);
     picture.colors[0] = 255;
     picture.color_count = 1;
+    picture.only_offered = true;
     history_add(&history, &picture, &others, NO_NODE);
-    check(history_go(&history, -1, &picture, &others, &inside) && picture.color_count == 0,
+    check(history_go(&history, -1, &picture, &others, &inside) && picture.color_count == 0
+            && !picture.only_offered,
         "undo takes back a palette");
     check(history_go(&history, 1, &picture, &others, &inside) && picture.color_count == 1 && picture.colors[0] == 255,
         "and redo brings it again");
