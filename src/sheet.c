@@ -23,6 +23,14 @@ static void put_frame(Image *image, const Image *frame, int left, int top, int s
     }
 }
 
+static int find_foot(const Image *frame, int least)
+{
+    for (int i = (least + 1) * frame->width; i < frame->width * frame->height; i++) {
+        least = frame->pixels[i].a > 0 ? i / frame->width : least;
+    }
+    return least;
+}
+
 bool sheet_draw(const Graph *graph, int result, Drawing drawing, Image *image, Sheet *sheet)
 {
     *image = (Image){0};
@@ -42,6 +50,7 @@ bool sheet_draw(const Graph *graph, int result, Drawing drawing, Image *image, S
         }
         if (made) {
             // White means as high as the picture is wide, and the whole picture is wider than a frame.
+            sheet->foot = find_foot(&frame, i == 0 ? 0 : sheet->foot);
             put_frame(image, &frame, i % sheet->columns * frame.width, i / sheet->columns * frame.height,
                 drawing == DRAW_HEIGHTS ? sheet->columns : 1);
         }
@@ -96,7 +105,8 @@ int sheet_write(const Graph *graph, Sheet sheet, const char *name, char *text, s
         "[ext_resource type=\"Texture2D\" path=\"%s_normal.png\" id=\"normal\"]\n"
         "[ext_resource type=\"Texture2D\" path=\"%s_specular.png\" id=\"specular\"]\n"
         "[ext_resource type=\"Texture2D\" path=\"%s_height.png\" id=\"height\"]\n"
-        "[ext_resource type=\"Shader\" path=\"" SHEET_SHADER "\" id=\"shader\"]\n\n"
+        "[ext_resource type=\"Shader\" path=\"" SHEET_SHADER "\" id=\"shader\"]\n"
+        "[ext_resource type=\"Script\" path=\"" SHEET_SCRIPT "\" id=\"script\"]\n\n"
         "[sub_resource type=\"CanvasTexture\" id=\"light\"]\n"
         "diffuse_texture = ExtResource(\"color\")\n"
         "normal_texture = ExtResource(\"normal\")\n"
@@ -110,8 +120,9 @@ int sheet_write(const Graph *graph, Sheet sheet, const char *name, char *text, s
     length = moves ? add_animation(timing, text, size, length) : length;
     length = add(text, size, length,
         "[node name=\"%s\" type=\"Sprite2D\"]\ntexture_filter = 1\nmaterial = SubResource(\"material\")\n"
-        "texture = SubResource(\"light\")\nhframes = %d\nvframes = %d\n",
-        moves ? "Animation" : "Picture", sheet.columns, sheet.rows);
+        "texture = SubResource(\"light\")\nhframes = %d\nvframes = %d\n"
+        "script = ExtResource(\"script\")\nfoot = %d\n",
+        moves ? "Animation" : "Picture", sheet.columns, sheet.rows, sheet.foot);
     return !moves ? length : add(text, size, length,
         "\n[node name=\"AnimationPlayer\" type=\"AnimationPlayer\" parent=\".\"]\n"
         "libraries = {\n&\"\": SubResource(\"library\")\n}\nautoplay = \"play\"\n");

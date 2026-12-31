@@ -10,10 +10,14 @@
 
 // The file with the light for Godot, which must be in the same folder as the scene.
 #define SHEET_SHADER "nodraw_light.gdshader"
+// The same for the script that throws a shadow on the ground, and for the shader that it needs.
+#define SHEET_SCRIPT "nodraw_picture.gd"
+#define SHEET_SHADOW "nodraw_shadow.gdshader"
 
-// How many frames are next to each other in a sheet, and how many rows there are.
+// How many frames are next to each other in a sheet, and how many rows there are. Foot is where a frame touches the
+// ground: the last row with a pixel, or 0.
 typedef struct {
-    int columns, rows;
+    int columns, rows, foot;
 } Sheet;
 
 // Makes one picture with every frame of the animation. The rows are full from left to right. Returns false if a frame

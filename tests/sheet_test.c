@@ -31,6 +31,7 @@ int main(void)
     Sheet sheet;
     check(sheet_draw(&graph, graph_output(&graph), DRAW_FINISHED, &image, &sheet) && image.width == 64
             && image.height == 16 && sheet.columns == 4 && sheet.rows == 1, "four frames are next to each other");
+    check(sheet.foot == 9, "it stands on its lowest pixel");
     bool right = true;
     for (int i = 0; i < 4; i++) {
         const int left = i * 16 + 2 + i * 2;
@@ -62,6 +63,9 @@ int main(void)
     image_free(&image);
     check(sheet_write(&graph, sheet, "box", text, sizeof(text)) < (int)sizeof(text)
             && strstr(text, "box_height.png") != NULL && strstr(text, "Animation") == NULL, "it has a scene too");
+    char foot[20];
+    snprintf(foot, sizeof(foot), "foot = %d\n", sheet.foot);
+    check(sheet.foot > 16 && strstr(text, foot) != NULL, "and it knows where the ground is");
     check(sheet_write(&graph, sheet, "box", NULL, 0) == (int)strlen(text), "the length is known before");
     return failures == 0 ? 0 : 1;
 }
