@@ -2,6 +2,7 @@
 #include "tileset.h"
 
 #include "nodes.h"
+#include "sheet.h"
 
 #include <math.h>
 #include <stdarg.h>
@@ -201,4 +202,18 @@ int tileset_write(const char *name, int width, int height, char *text, size_t si
     return add(text, size, length, "\n[resource]\ntile_size = Vector2i(%d, %d)\nterrain_set_0/mode = 0\n"
         "terrain_set_0/terrain_0/name = \"%s\"\nterrain_set_0/terrain_0/color = Color(0.4, 0.8, 0.3, 1)\n"
         "sources/0 = SubResource(\"tiles\")\n", width, height, name);
+}
+
+int tileset_write_map(const char *name, char *text, size_t size)
+{
+    return add(text, size, 0, "[gd_scene format=3]\n\n"
+        "[ext_resource type=\"TileSet\" path=\"%s_tileset.tres\" id=\"tileset\"]\n"
+        "[ext_resource type=\"Texture2D\" path=\"%s_height.png\" id=\"height\"]\n"
+        "[ext_resource type=\"Shader\" path=\"" SHEET_SHADER "\" id=\"shader\"]\n\n"
+        "[sub_resource type=\"ShaderMaterial\" id=\"material\"]\nshader = ExtResource(\"shader\")\n"
+        "shader_parameter/height_map = ExtResource(\"height\")\n"
+        "shader_parameter/frames = Vector2i(%d, %d)\n"
+        "shader_parameter/shadows = true\nshader_parameter/shades = 4\n\n"
+        "[node name=\"Map\" type=\"TileMapLayer\"]\ntexture_filter = 1\nmaterial = SubResource(\"material\")\n"
+        "tile_set = ExtResource(\"tileset\")\n", name, name, TILESET_COLUMNS, TILESET_ROWS);
 }

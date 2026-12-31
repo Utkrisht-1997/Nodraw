@@ -109,32 +109,27 @@ int save_layers(SDL_Window *window, const Graph *graph, int result, const char *
     return made ? saved : fail();
 }
 
-// Saves what Godot needs to paint with a tileset. A file that is already there stays, because collisions may have been
-// added to it in Godot. It still fits, since the order of the tiles never changes.
+// Saves a text in this folder, unless there is such a file already.
+static bool save_once(const char *folder, const char *name, const char *ending, const char *text)
+{
+    char *path = NULL;
+    SDL_asprintf(&path, "%s/%s%s", folder, name, ending);
+    const bool saved = path != NULL && (SDL_GetPathInfo(path, NULL) || SDL_SaveFile(path, text, SDL_strlen(text)));
+    SDL_free(path);
+    return saved;
+}
+
+// Saves what Godot needs to paint with a tileset. Files that are already there stay, because collisions may have been
+// added in Godot, or a whole level. They still fit, since the order of the tiles never changes.
 static bool save_tileset(const Node *output, const char *folder, const char *name)
 {
     const int width = (int)output->settings[0], height = (int)output->settings[1];
     const size_t size = (size_t)tileset_write(name, width, height, NULL, 0) + 1;
-    char *path = NULL, *text = SDL_malloc(size);
-    SDL_asprintf(&path, "%s/%s_tileset.tres", folder, name);
-    bool saved = path != NULL && text != NULL;
-    if (saved && !SDL_GetPathInfo(path, NULL)) {
-        tileset_write(name, width, height, text, size);
-        saved = SDL_SaveFile(path, text, size - 1);
-    }
-    SDL_free(path);
+    char *text = SDL_malloc(size), map[4096];
+    const bool saved = text != NULL && tileset_write(name, width, height, text, size) > 0
+        && save_once(folder, name, "_tileset.tres", text)
+        && tileset_write_map(name, map, sizeof(map)) < (int)sizeof(map) && save_once(folder, name, "_map.tscn", map);
     SDL_free(text);
-    return saved;
-}
-
-// Saves the shader for Godot. One that is already there stays, because somebody may have changed it.
-static bool save_shader(const char *folder)
-{
-    char *path = NULL;
-    SDL_asprintf(&path, "%s/" SHEET_SHADER, folder);
-    const bool saved = path != NULL
-        && (SDL_GetPathInfo(path, NULL) || SDL_SaveFile(path, GODOT_SHADER, SDL_strlen(GODOT_SHADER)));
-    SDL_free(path);
     return saved;
 }
 
@@ -220,16 +215,14 @@ int save_light(SDL_Window *window, const Graph *graph, int result, const char *f
     int saved = save_all(window, images, paths, LIGHT_PICTURES);
     const Node *output = &graph->nodes[result];
     const int source = output->kind == NODE_OUTPUT ? output->inputs[0] : NO_NODE;
-    if (made && saved == LIGHT_PICTURES && source != NO_NODE && graph->nodes[source].kind == NODE_TILESET
-        && !save_tileset(output, folder, name)) {
-        return -1;
-    }
     const bool tiles = source != NO_NODE && graph->nodes[source].kind == NODE_TILESET;
-    if (made && !tiles && !animation_timing(graph).states && saved == LIGHT_PICTURES
-        && !(save_shader(folder) && save_scene(graph, sheet, folder, name))) {
-        return -1;
+    // A button has no light. Somebody may have changed the shader, so an older one stays.
+    if (!made || saved != LIGHT_PICTURES || animation_timing(graph).states) {
+        return made ? saved : fail();
     }
-    return made ? saved : fail();
+    const bool complete = save_once(folder, SHEET_SHADER, "", GODOT_SHADER)
+        && (tiles ? save_tileset(output, folder, name) : save_scene(graph, sheet, folder, name));
+    return complete ? saved : -1;
 }
 
 int save_variations(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name,
