@@ -17,15 +17,15 @@ static SDL_Texture *result, *inputs[NODE_MAX_INPUTS];
 
 void help_example_clear(void)
 {
-    SDL_DestroyTexture(result);
+    drop_texture(result);
     result = NULL;
     for (int i = 0; i < NODE_MAX_INPUTS; i++) {
-        SDL_DestroyTexture(inputs[i]);
+        drop_texture(inputs[i]);
         inputs[i] = NULL;
     }
 }
 
-// The caller must free it with SDL_DestroyTexture.
+// The caller must free it with drop_texture.
 static SDL_Texture *make_picture(SDL_Renderer *renderer, int node)
 {
     Image image;

@@ -13,7 +13,7 @@
 void variations_clear(Variations *variations)
 {
     for (int i = 0; i < VARIATION_COUNT; i++) {
-        SDL_DestroyTexture(variations->pictures[i]);
+        drop_texture(variations->pictures[i]);
         variations->pictures[i] = NULL;
     }
 }

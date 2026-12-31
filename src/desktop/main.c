@@ -107,14 +107,14 @@ static void free_layers(App *app)
 {
     while (app->layer_count > 0) {
         app->layer_count--;
-        SDL_DestroyTexture(app->layers[app->layer_count]);
+        drop_texture(app->layers[app->layer_count]);
     }
 }
 
 static void free_frames(App *app)
 {
     for (int i = 0; i < MAX_FRAMES; i++) {
-        SDL_DestroyTexture(app->frames[i]);
+        drop_texture(app->frames[i]);
         app->frames[i] = NULL;
     }
     variations_clear(&app->variations);
@@ -226,7 +226,7 @@ static bool update_picture(App *app)
     }
     app->fits = app->fits || app->picture == NULL || app->picture->w != texture->w
         || app->picture->h != texture->h;
-    SDL_DestroyTexture(app->picture);
+    drop_texture(app->picture);
     app->picture = texture;
     free_frames(app);
     app->previews.old = true;
@@ -327,7 +327,7 @@ static void update_marks(App *app)
         : graph_find_marks(&app->graph, node, app->shown == SHOW_ALL || app->shown == SHOW_SEPARATE ? NO_NODE
             : app->seen != NO_NODE ? graph_result(&app->graph, app->seen) : graph_output(&app->graph),
             app->marks, MAX_MARKS);
-    SDL_DestroyTexture(app->before);
+    drop_texture(app->before);
     app->before = NULL;
     // Too big for the stack on Windows.
     static Graph straight;
@@ -1251,6 +1251,7 @@ static void draw(App *app)
     interface_draw(app->renderer);
     eyedropper_read(app->renderer);
     SDL_RenderPresent(app->renderer);
+    free_dropped_textures();
 }
 
 // A window looks equally large on every screen, but always fits on it.
@@ -1325,12 +1326,13 @@ int main(int argc, char **argv)
     SDL_free(app.path);
     SDL_free(app.export.folder);
     SDL_free(app.next);
-    SDL_DestroyTexture(app.picture);
-    SDL_DestroyTexture(app.before);
+    drop_texture(app.picture);
+    drop_texture(app.before);
     free_frames(&app);
     previews_clear(&app.previews);
     help_example_clear();
     free_layers(&app);
+    free_dropped_textures();
     SDL_DestroyRenderer(app.renderer);
     SDL_DestroyWindow(app.window);
     SDL_Quit();

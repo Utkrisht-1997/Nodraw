@@ -7,7 +7,7 @@
 void previews_clear(Previews *previews)
 {
     for (int i = 0; i < GRAPH_MAX_NODES; i++) {
-        SDL_DestroyTexture(previews->pictures[i]);
+        drop_texture(previews->pictures[i]);
         previews->pictures[i] = NULL;
     }
 }
