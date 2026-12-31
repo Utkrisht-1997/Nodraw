@@ -37,6 +37,9 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_CENTER] = {"Center", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Direction", 0, 0, 2, ways}}},
     [NODE_ROTATE] = {"Rotate", VALUE_OBJECT, 2, {VALUE_OBJECT, VALUE_AXIS},
         {{"Degrees", 45, -360, 360}, {"Point right", 0, -256, 256}, {"Point down", 0, -256, 256}}},
+    // Around an upright line through the middle, unless there is an axis.
+    [NODE_ROTATE_3D] = {"Rotate 3D", VALUE_OBJECT, 2, {VALUE_OBJECT, VALUE_AXIS},
+        {{"Degrees", 45, -360, 360}, {"Depth", 1, 1, 64}}},
     [NODE_SCALE] = {"Scale", VALUE_OBJECT, 1, {VALUE_OBJECT},
         {{"Size", 100, 10, 1000, NULL, false, true}, {"Width", 100, 10, 1000, NULL, false, true},
             {"Height", 100, 10, 1000, NULL, false, true}}},

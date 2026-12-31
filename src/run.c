@@ -102,13 +102,15 @@ static Line axis_mark(const Node *axis)
 static void add_marks(const Graph *graph, int index, int searched, Object *object)
 {
     const Node *node = &graph->nodes[index];
-    const bool turns = node->kind == NODE_ROTATE;
-    const int axis = turns || node->kind == NODE_MIRROR ? node->inputs[1] : NO_NODE;
-    if (index == searched ? !turns && axis == NO_NODE : axis == NO_NODE || axis != searched) {
+    const bool turns = node->kind == NODE_ROTATE, solid = node->kind == NODE_ROTATE_3D;
+    const int axis = node_info(node->kind)->inputs[1] == VALUE_AXIS ? node->inputs[1] : NO_NODE;
+    if (index == searched ? !turns && !solid && axis == NO_NODE : axis == NO_NODE || axis != searched) {
         return;
     }
     const Point point = {node->settings[1], node->settings[2]};
-    Line mark = axis != NO_NODE ? axis_mark(&graph->nodes[axis]) : (Line){point, point};
+    Line mark = axis != NO_NODE ? axis_mark(&graph->nodes[axis])
+        : solid                 ? axis_mark(&(Node){.settings = {0}})
+                                : (Line){point, point};
     // Rotate only uses the point of its axis.
     mark.to = index == searched && turns ? mark.from : mark.to;
     for (int i = 0; i < object->count; i++) {

@@ -454,10 +454,105 @@ static bool run_mirror(const double *settings, const Value *const *inputs, Value
     return made;
 }
 
+// How far a point is to the right of a line, if right is the direction away from it.
+static double distance_right(Point point, Point line, Point right)
+{
+    return (point.x - line.x) * right.x + (point.y - line.y) * right.y;
+}
+
 static bool run_axis(const double *settings, const Value *const *inputs, Value *output)
 {
     (void)inputs;
     output->axis = (Axis){{settings[0], settings[1]}, settings[2]};
+    return true;
+}
+
+// How an object that is turned around an axis looks from the front.
+typedef struct {
+    Point line, right, down; // Down goes along the axis, and right goes away from it.
+    double front, side;      // How wide one pixel of the front looks, and how wide the whole side does.
+} View3D;
+
+static Point squeeze(const View3D *view, Point point, double middle, double stay)
+{
+    const double far = distance_right(point, view->line, view->right);
+    const double move = middle * view->front + (far - middle) * stay - far;
+    return point_move(point, view->right.x * move, view->right.y * move);
+}
+
+// 1 if this side of the shape is on the right of it, -1 if it is on the left, or 0 if it goes straight across.
+static int facing(const View3D *view, const Shape *shape, int side)
+{
+    double area = 0;
+    for (int i = 0; i < shape->count; i++) {
+        const Point a = shape->points[i], b = shape->points[(i + 1) % shape->count];
+        area += a.x * b.y - b.x * a.y;
+    }
+    const double along = distance_right(shape->points[(side + 1) % shape->count], shape->points[side], view->down);
+    const double right = area * view->front > 0 ? along : -along;
+    return right > 1e-9 ? 1 : right < -1e-9 ? -1 : 0;
+}
+
+// Moves the left and the right of a squeezed shape apart, so that its side can be seen between them.
+static Shape add_side(const View3D *view, const Shape *old)
+{
+    Shape shape = {.thickness = old->thickness, .marked = old->marked,
+        .mark = {squeeze(view, old->mark.from, 0, view->front), squeeze(view, old->mark.to, 0, view->front)}};
+    int room = SHAPE_MAX_POINTS - old->count;
+    int before = old->count > 0 ? facing(view, old, old->count - 1) : 0;
+    for (int i = 0; i < old->count; i++) {
+        const Point corner = squeeze(view, old->points[i], 0, view->front);
+        const int after = facing(view, old, i);
+        const double left = (before != 0 ? before : after) * view->side / 2;
+        const double right = (after != 0 ? after : before) * view->side / 2;
+        // Only at the top and at the bottom. A round shape has no room, but its corners are close together.
+        if (left != right && room-- > 0) {
+            shape_add(&shape, point_move(corner, view->right.x * left, view->right.y * left));
+        }
+        shape.joined[shape.count] = old->joined[i];
+        shape_add(&shape, point_move(corner, view->right.x * right, view->right.y * right));
+        before = after;
+    }
+    return shape;
+}
+
+// A hole gets narrower instead, because its side covers a part of it.
+static Shape cover_side(const View3D *view, const Shape *old)
+{
+    double low = INFINITY, high = -INFINITY;
+    for (int i = 0; i < old->count; i++) {
+        low = fmin(low, distance_right(old->points[i], view->line, view->right));
+        high = fmax(high, distance_right(old->points[i], view->line, view->right));
+    }
+    Shape shape = *old;
+    const double stay = fmax(0.01, fabs(view->front) - view->side / fmax(0.01, high - low));
+    for (int i = 0; i < old->count; i++) {
+        shape.points[i] = squeeze(view, old->points[i], (low + high) / 2, copysign(stay, view->front));
+    }
+    return shape;
+}
+
+static bool run_rotate_3d(const double *settings, const Value *const *inputs, Value *output)
+{
+    Object *object = &output->object;
+    if (!object_create(object, inputs[0]->object.layers, inputs[0]->object.count)) {
+        return false;
+    }
+    const Axis axis = inputs[1] != NULL ? inputs[1]->axis : (Axis){{0, 0}, 0};
+    const Point none = {0, 0}, seen = point_rotate((Point){1, 0}, none, settings[0]);
+    const View3D view = {axis.point, point_rotate((Point){1, 0}, none, axis.degrees),
+        point_rotate((Point){0, 1}, none, axis.degrees), seen.x, fabs(seen.y) * settings[1]};
+    for (int i = 0; i < object->count; i++) {
+        Part *layer = &object->layers[i];
+        const double before = narrow_side(layer);
+        layer->shape = layer->cutter ? cover_side(&view, &layer->shape) : add_side(&view, &layer->shape);
+        if (before > 0) {
+            layer->surface.size *= narrow_side(layer) / before;
+            layer->shape.thickness *= narrow_side(layer) / before;
+        }
+        // From behind, it is mirrored.
+        layer->turned = view.front < 0 ? 2 * axis.degrees - layer->turned : layer->turned;
+    }
     return true;
 }
 
@@ -879,6 +974,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_MOVE] = run_move,
     [NODE_CENTER] = run_center,
     [NODE_ROTATE] = run_rotate,
+    [NODE_ROTATE_3D] = run_rotate_3d,
     [NODE_SCALE] = run_scale,
     [NODE_MIRROR] = run_mirror,
     [NODE_TAPER] = run_taper,

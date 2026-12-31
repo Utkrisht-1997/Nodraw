@@ -30,6 +30,7 @@ typedef enum {
     NODE_MOVE,
     NODE_CENTER,
     NODE_ROTATE,
+    NODE_ROTATE_3D,
     NODE_SCALE,
     NODE_MIRROR,
     NODE_TAPER,

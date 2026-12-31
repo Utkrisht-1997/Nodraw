@@ -146,7 +146,7 @@ static void update_marks(App *app)
     }
     app->marked = node;
     const NodeKind kind = node == NO_NODE ? NODE_OUTPUT : app->graph.nodes[node].kind;
-    app->mark_count = kind != NODE_ROTATE && kind != NODE_MIRROR && kind != NODE_AXIS ? 0
+    app->mark_count = kind != NODE_AXIS && node_info(kind)->inputs[1] != VALUE_AXIS ? 0
         : graph_find_marks(&app->graph, node, app->shown != SHOW_OUTPUT ? NO_NODE : graph_output(&app->graph),
             app->marks, MAX_MARKS);
     SDL_DestroyTexture(app->before);
@@ -159,7 +159,7 @@ static void update_marks(App *app)
     // Moving an axis moves what turns around it, so that needs a pale copy too.
     for (int i = 0; i < straight.count && app->mark_count > 0; i++) {
         Node *user = &straight.nodes[i];
-        if (user->kind == NODE_ROTATE && (i == node || user->inputs[1] == node)) {
+        if ((user->kind == NODE_ROTATE || user->kind == NODE_ROTATE_3D) && (i == node || user->inputs[1] == node)) {
             user->settings[0] = 0;
             turns = true;
         }
