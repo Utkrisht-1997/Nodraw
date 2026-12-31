@@ -13,9 +13,9 @@
 int setting_count(const Node *node)
 {
     const NodeKind kind = node->kind;
-    // The colors are only for the last palette, Custom.
-    if (kind == NODE_COLORIZE && node->settings[0] < node_info(kind)->settings[0].max) {
-        return 1;
+    // Classic and Fire have no colors to choose, and Plain has only one.
+    if (kind == NODE_COLORIZE && node->settings[0] != 2) {
+        return node->settings[0] < 2 ? 1 : 2;
     }
     // Flat and ridge have no size, and only a custom surface has heights. Choice 0 has nothing.
     if (kind == NODE_MATERIAL && node->settings[1] <= SURFACE_RIDGE + 1) {

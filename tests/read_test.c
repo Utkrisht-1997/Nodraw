@@ -462,7 +462,7 @@ int main(void)
         "\"palette\" needs one of its choices after it, such as Classic");
     check_error("a = Ellipse\nb = Colorize a palette", 2,
         "\"palette\" needs one of its choices after it, such as Classic");
-    check_error("a = Ellipse\nb = Colorize a palette 3", 2, "Palette of Colorize must be from 0 to 2, not 3");
+    check_error("a = Ellipse\nb = Colorize a palette 4", 2, "Palette of Colorize must be from 0 to 3, not 4");
     check_error("a = Ellipse width fire", 1, "\"width\" needs a number after it");
     check_error("a = Rotate gaurd", 1, "there is no node called \"gaurd\" above this line");
     check_error("a = Rotate b\nb = Ellipse", 1, "there is no node called \"b\" above this line");

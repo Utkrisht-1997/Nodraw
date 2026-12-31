@@ -487,16 +487,16 @@ static Color to_color(double value)
     return (Color){(uint8_t)(number >> 16), (uint8_t)(number >> 8), (uint8_t)number, 255};
 }
 
-// The settings are the color itself and then its darkest, dark and brightest shade.
-static void set_color(const double *settings, Object *object)
+// The settings are the color itself and then its darkest, dark and brightest shade. A plain color has no shades.
+static void set_color(const double *settings, bool plain, Object *object)
 {
     Color shades[PALETTE_SHADES];
     color_shades(to_color(settings[0]), shades);
     // Setting 0 is shade 2, the colour itself.
     static const int places[] = {2, 0, 1, 3};
     for (int i = 1; i < PALETTE_SHADES; i++) {
-        if (settings[i] >= 0) {
-            shades[places[i]] = to_color(settings[i]);
+        if (plain || settings[i] >= 0) {
+            shades[places[i]] = to_color(settings[plain ? 0 : i]);
         }
     }
     for (int i = 0; i < object->count; i++) {
@@ -634,7 +634,7 @@ static bool run_colorize(const double *settings, const Value *const *inputs, Val
         return false;
     }
     if (settings[0] >= 2) {
-        set_color(settings + 1, &output->object);
+        set_color(settings + 1, settings[0] >= 3, &output->object);
         return true;
     }
     for (int i = 0; i < output->object.count; i++) {

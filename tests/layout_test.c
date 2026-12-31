@@ -42,8 +42,9 @@ static void check_settings(void)
     const double height = box_height(colors);
     bool right = setting_count(colors) == 1 && graph_set(&graph, colorize, 0, 0) && setting_count(colors) == 1;
     check(right && graph_set(&graph, colorize, 0, 2) && setting_count(colors) == 5
-            && box_height(colors) == height + 4 * ROW_HEIGHT,
-        "Colorize only has colors with Custom");
+            && box_height(colors) == height + 4 * ROW_HEIGHT && graph_set(&graph, colorize, 0, 3)
+            && setting_count(colors) == 2,
+        "Colorize has four colors with Custom, and one with Plain");
     static const int counts[] = {2, 2, 2, 3, 3, 7};
     for (int surface = 0; surface < 6; surface++) {
         right = right && graph_set(&graph, material, 1, surface) && setting_count(look) == counts[surface];

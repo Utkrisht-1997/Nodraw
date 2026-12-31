@@ -132,6 +132,32 @@ static void check_own_color(void)
     value_free(NODE_MATERIAL, &golden);
 }
 
+// Plain ignores the other shades and the light. Only the outline has another color.
+static void check_plain_color(void)
+{
+    Part part = box_part(11, 9, (Surface){SURFACE_ROUND, 4}, MATERIAL_GOLD);
+    const Value object = {.object = {&part, 1}};
+    Value plain = {0}, lined = {0};
+    const Node colorize = {NODE_COLORIZE, .settings = {3, 0xFF0000, 0x00FF10, -1, 0x00FF10}};
+    const Node outline = {NODE_OUTLINE, .settings = {0x181425}};
+    Image image = {0};
+    const bool ran = node_run(&colorize, (const Value *[NODE_MAX_INPUTS]){&object}, &plain)
+        && node_run(&outline, (const Value *[NODE_MAX_INPUTS]){&plain}, &lined)
+        && object_draw(&lined.object, 16, &image);
+    int red = 0, dark = 0, empty = 0;
+    for (int i = 0; ran && i < 16 * 16; i++) {
+        const Color found = image.pixels[i];
+        red += memcmp(&found, &(Color){255, 0, 0, 255}, sizeof(found)) == 0;
+        dark += memcmp(&found, &(Color){24, 20, 37, 255}, sizeof(found)) == 0;
+        empty += found.a == 0;
+    }
+    check(red == 11 * 9 && dark == 2 * 11 + 2 * 9 && empty == 16 * 16 - red - dark,
+        "a plain color is the same everywhere, inside of an outline");
+    image_free(&image);
+    value_free(NODE_COLORIZE, &plain);
+    value_free(NODE_OUTLINE, &lined);
+}
+
 static const Color DARK = {24, 20, 37, 255}, RED = {255, 0, 0, 255};
 
 static bool is_color(const Image *image, int x, int y, Color color)
@@ -531,6 +557,7 @@ int main(void)
     check_nested();
     check_shades();
     check_own_color();
+    check_plain_color();
     check_lines();
     check_basic_shape(NODE_RECTANGLE, 4, 0);
     check_basic_shape(NODE_ELLIPSE, 4, 0);
