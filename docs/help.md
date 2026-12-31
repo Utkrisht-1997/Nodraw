@@ -90,7 +90,11 @@ For arms and legs, use Bend for the elbow or the knee, and Rotate for the should
 
 A palette is a list of colors, and the picture only uses these. That makes different drawings fit together. Open the window with View > Palette.
 
-Open palette takes a .hex file with colors, for example from the website Lospec. Save palette makes such a file. From picture makes a list of all colors that are in the picture now. Remove all allows every color again.
+Click on one of the ready palettes to use it. You can change it afterwards: click on a color for another one, right-click on it to remove it, or add one with Add color.
+
+To keep the colors for all of your drawings, write a name below My palettes, and click on Keep. The same name again replaces the old ones. Right-click on one of them to remove it.
+
+Open takes a .hex file with colors, for example from the website Lospec. Save makes such a file. From picture makes a list of all colors that are in the picture now. Remove all allows every color again.
 
 ## Variations
 
