@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "nodes.h"
 
+#include "bend.h"
+
 #include "curve.h"
 #include "seed.h"
 
@@ -610,6 +612,32 @@ static Shape cover_side(const View3D *view, const Shape *old)
     return shape;
 }
 
+static bool run_bend(const double *settings, const Value *const *inputs, Value *output)
+{
+    static const Point sides[] = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
+    const Point point = inputs[1] != NULL ? inputs[1]->axis.point : (Point){settings[2], settings[3]};
+    const Joint joint = {point, sides[(int)settings[1]], settings[0]};
+    Object *object = &output->object;
+    if (!object_create(object, inputs[0]->object.layers, inputs[0]->object.count)) {
+        return false;
+    }
+    // Straight parts line up with the pixels first. While they bend, they would shake.
+    if (joint.degrees == 0 || !place_groups(object, (Point){0, 0})) {
+        return joint.degrees == 0;
+    }
+    for (int i = 0; i < object->count; i++) {
+        Part *layer = &object->layers[i];
+        layer->exact = true;
+        if (joint_is_in(&joint, &layer->shape)) {
+            layer->shape = joint_bend(&joint, &layer->shape);
+        } else if (joint_moves(&joint, &layer->shape)) {
+            layer->shape = shape_rotate(layer->shape, joint.point, joint.degrees);
+            layer->turned += joint.degrees;
+        }
+    }
+    return true;
+}
+
 static bool run_rotate_3d(const double *settings, const Value *const *inputs, Value *output)
 {
     Object *object = &output->object;
@@ -1156,6 +1184,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_MOVE] = run_move,
     [NODE_CENTER] = run_center,
     [NODE_ROTATE] = run_rotate,
+    [NODE_BEND] = run_bend,
     [NODE_ROTATE_3D] = run_rotate_3d,
     [NODE_SCALE] = run_scale,
     [NODE_MIRROR] = run_mirror,

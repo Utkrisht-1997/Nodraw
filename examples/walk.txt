@@ -1,0 +1,52 @@
+# Someone who walks to the right. Each leg and arm is drawn straight, and bent at the knee or elbow.
+leg     = Curve kind Line_with_flat_ends width 4 end_width 3
+points leg 0 0 0 11
+boot    = Curve kind Filled
+points boot -2 9 corner 2 9 corner 4 12 1 13 -2 12
+trousers = Colorize leg palette Custom color 4675234
+leather = Colorize boot palette Custom color 8013875
+limb    = Combine trousers leather
+knee_1  = Bend limb degrees 5 point_down 6
+hip_1   = Rotate knee_1 degrees -28
+leg_1   = Move hip_1 down 2
+keys knee_1 degrees 1 5 3 8 5 15 7 65
+keys hip_1 degrees 1 -28 3 0 5 28 7 -12
+knee_2  = Bend limb degrees 15 point_down 6
+hip_2   = Rotate knee_2 degrees 28
+leg_2   = Move hip_2 down 2
+keys knee_2 degrees 1 15 3 65 5 5 7 8
+keys hip_2 degrees 1 28 3 -12 5 -28 7 0
+sleeve  = Curve kind Line width 4 end_width 3
+points sleeve 0 0 0 8
+hand    = Ellipse width 4 height 4
+wrist   = Move hand down 9
+red     = Colorize sleeve palette Custom color 15241801
+skin    = Colorize wrist palette Custom color 15250067
+arm     = Combine red skin
+elbow_1 = Bend arm degrees -20 point_down 4
+swing_1 = Rotate elbow_1 degrees 35
+arm_1   = Move swing_1 down -6
+keys elbow_1 degrees 1 -20 5 -50
+keys swing_1 degrees 1 35 5 -30
+elbow_2 = Bend arm degrees -50 point_down 4
+swing_2 = Rotate elbow_2 degrees -30
+arm_2   = Move swing_2 down -6
+keys elbow_2 degrees 1 -50 5 -20
+keys swing_2 degrees 1 -30 5 35
+shirt   = Ellipse width 8 height 13
+torso   = Move shirt down -3
+cloth   = Colorize torso palette Custom color 12337978
+ball    = Ellipse width 9 height 9
+head    = Move ball right 1 down -12
+face    = Colorize head palette Custom color 15250067
+hair    = Curve kind Filled
+points hair 4 -16 -1 -18 -5 -14 -4 -9 -1 -11 0 -14
+brown   = Colorize hair palette Custom color 6961965
+dot     = Rectangle width 1 height 2
+eye     = Move dot right 4 down -12
+black   = Colorize eye palette Plain color 1579045
+man     = Combine arm_2 leg_2 leg_1 cloth face brown black arm_1
+up      = Move man down 2
+keys up down 1 2 3 1 5 2 7 1
+lines   = Outline up
+o       = Output lines width 32 height 40 frames 8 speed 10

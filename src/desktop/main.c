@@ -248,7 +248,8 @@ static void update_marks(App *app)
     // Moving an axis moves what turns around it, so that needs a pale copy too.
     for (int i = 0; i < straight.count && app->mark_count > 0; i++) {
         Node *user = &straight.nodes[i];
-        if ((user->kind == NODE_ROTATE || user->kind == NODE_ROTATE_3D) && (i == node || user->inputs[1] == node)) {
+        const bool bends = user->kind == NODE_ROTATE || user->kind == NODE_ROTATE_3D || user->kind == NODE_BEND;
+        if (bends && (i == node || user->inputs[1] == node)) {
             user->settings[0] = 0;
             turns = true;
         }

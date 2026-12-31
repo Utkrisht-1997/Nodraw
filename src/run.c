@@ -131,7 +131,8 @@ static Line find_mark(const Graph *graph, int index, int axis)
     if (node->kind == NODE_CURVE) {
         return (Line){{0, 0}, {1, 0}, {0, 1}};
     }
-    const Point point = {node->settings[1], node->settings[2]};
+    const int first = node->kind == NODE_BEND ? 2 : 1;
+    const Point point = {node->settings[first], node->settings[first + 1]};
     return node->kind == NODE_ROTATE_3D ? axis_mark(&(Node){.settings = {0}}) : (Line){point, point, point};
 }
 
@@ -139,14 +140,14 @@ static Line find_mark(const Graph *graph, int index, int axis)
 static void add_marks(const Graph *graph, int index, int searched, Object *object)
 {
     const Node *node = &graph->nodes[index];
-    const bool turns = node->kind == NODE_ROTATE;
+    const bool turns = node->kind == NODE_ROTATE || node->kind == NODE_BEND;
     const bool has_mark = turns || node->kind == NODE_ROTATE_3D || node->kind == NODE_CURVE;
     const int axis = node_info(node->kind)->inputs[1] == VALUE_AXIS ? node->inputs[1] : NO_NODE;
     if (index == searched ? !has_mark && axis == NO_NODE : axis == NO_NODE || axis != searched) {
         return;
     }
     Line mark = find_mark(graph, index, axis);
-    // Rotate only uses the point of its axis.
+    // Rotate and Bend only use the point of their axis.
     mark.to = index == searched && turns ? mark.from : mark.to;
     for (int i = 0; i < object->count; i++) {
         object->layers[i].shape.guides[MARK_FROM] = mark.from;

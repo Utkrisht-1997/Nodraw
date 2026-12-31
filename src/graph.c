@@ -8,6 +8,7 @@ static const char *const palettes[] = {"Classic", "Fire", "Custom", "Plain", NUL
 static const char *const ends[] = {"Top", "Bottom", "Left", "Right", NULL};
 static const char *const lights[] = {"From top left", "From top", "From top right", "From right", "From bottom right",
     "From bottom", "From bottom left", "From left", "From the front", NULL};
+static const char *const sides[] = {"Below moves", "Above moves", "Right moves", "Left moves", NULL};
 static const char *const ways[] = {"Both ways", "Left and right", "Up and down", NULL};
 static const char *const top_edges[] = {"Top bends", "Top flat", NULL};
 static const char *const right_edges[] = {"Right bends", "Right flat", NULL};
@@ -49,6 +50,9 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_ROTATE] = {"Rotate", VALUE_OBJECT, 2, {VALUE_OBJECT, VALUE_AXIS},
         {{"Degrees", 45, -360, 360}, {"Point right", 0, -1024, 1024}, {"Point down", 0, -1024, 1024}}},
     // Around an upright line through the middle, unless there is an axis.
+    [NODE_BEND] = {"Bend", VALUE_OBJECT, 2, {VALUE_OBJECT, VALUE_AXIS},
+        {{"Degrees", 45, -180, 180}, {"Side", 0, 0, 3, sides}, {"Point right", 0, -1024, 1024},
+            {"Point down", 0, -1024, 1024}}},
     [NODE_ROTATE_3D] = {"Rotate 3D", VALUE_OBJECT, 2, {VALUE_OBJECT, VALUE_AXIS},
         {{"Degrees", 45, -360, 360}, {"Depth", 1, 1, 64}}},
     [NODE_SCALE] = {"Scale", VALUE_OBJECT, 1, {VALUE_OBJECT},
