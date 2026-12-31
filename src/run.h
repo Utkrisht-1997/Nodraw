@@ -4,6 +4,7 @@
 
 #include "graph.h"
 #include "image.h"
+#include "part.h"
 #include "point.h"
 
 // Runs one node, after every node it needs, and gives its image. Returns false
@@ -11,6 +12,9 @@
 // Hidden nodes keep their place, but are not drawn.
 // The caller must free the image with image_free.
 bool graph_run(const Graph *graph, int index, Image *image);
+
+// The same, but the image says something else about every pixel. Pixels that are empty in one are empty in all.
+bool graph_run_as(const Graph *graph, int index, Drawing drawing, Image *image);
 
 // Puts every result that no other node uses into one picture, the last one in front.
 // Nodes that miss a needed input are left out. Returns false if memory runs out.

@@ -66,7 +66,7 @@ typedef struct {
     bool running;
     char name[128];   // Of the open file, for the title.
     char *path;       // Where Ctrl+S saves. NULL if it has to ask.
-    char *folder;       // Where the layers were saved last, or NULL.
+    char *folder;       // Where several pictures were saved last, or NULL.
     char *picture_path; // Of the last saved picture of this file, or NULL.
     char note[160];     // Says that the picture was saved, until it changes.
     char *saved_text; // What the open file would be without any changes.
@@ -282,7 +282,7 @@ static char *picture_name(const App *app)
     return name;
 }
 
-// Suggests the name of the last picture, or else that of the open file. For the layers, it only asks for a folder.
+// Suggests the name of the last picture, or else that of the open file. For several, it only asks for a folder.
 static void ask_to_save_picture(App *app, Answer answer)
 {
     const int output = graph_output(&app->graph);
@@ -292,8 +292,8 @@ static void ask_to_save_picture(App *app, Answer answer)
             "Nothing reaches the Output yet. The line at the bottom says what is missing.", app->window);
         return;
     }
-    if (answer == ANSWER_LAYERS) {
-        folder_ask(app->window, app->folder);
+    if (answer != ANSWER_PICTURE) {
+        folder_ask(app->window, answer, app->folder);
         return;
     }
     char *name = picture_name(app), *full = NULL;
@@ -323,13 +323,14 @@ static void save_finished_picture(App *app, const char *path)
     app->picture_path = saved;
 }
 
-static void save_all_layers(App *app, const char *folder)
+static void save_pictures(App *app, Answer answer, const char *folder)
 {
     char *name = picture_name(app);
-    const int count = save_layers(app->window, &app->graph, graph_output(&app->graph), folder, open_file_name(name));
+    const int count = (answer == ANSWER_LAYERS ? save_layers : save_light)(app->window, &app->graph,
+        graph_output(&app->graph), folder, open_file_name(name));
     SDL_free(name);
     if (count < 0) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Not every layer was saved", SDL_GetError(), app->window);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Not every picture was saved", SDL_GetError(), app->window);
     } else if (count > 0) {
         SDL_snprintf(app->note, sizeof(app->note), "Saved %d pictures", count);
     }
@@ -460,8 +461,8 @@ static void handle_event(App *app, const SDL_Event *event)
             ask_and_leave(app, event->user.data1);
         } else if (event->user.code == ANSWER_PICTURE) {
             save_finished_picture(app, event->user.data1);
-        } else if (event->user.code == ANSWER_LAYERS) {
-            save_all_layers(app, event->user.data1);
+        } else if (event->user.code == ANSWER_LAYERS || event->user.code == ANSWER_LIGHT) {
+            save_pictures(app, (Answer)event->user.code, event->user.data1);
         } else if (save_file(app, event->user.data1) && app->leaving) {
             leave(app);
         }
@@ -620,6 +621,10 @@ static void show_panel(App *app, float width)
     if (ImGui_Button("Save layers...")) {
         ask_to_save_picture(app, ANSWER_LAYERS);
     }
+    if (ImGui_Button("Save for game light...")) {
+        ask_to_save_picture(app, ANSWER_LIGHT);
+    }
+    ImGui_SetItemTooltip("The colors without light, and a normal map");
     static const char *const names[] = {"Undo", "Redo"};
     for (int i = 0; i < 2; i++) {
         ImGui_BeginDisabled(!history_can_go(&app->history, 2 * i - 1));

@@ -53,39 +53,69 @@ static bool ask_to_replace(SDL_Window *window, int count)
     return SDL_ShowMessageBox(&box, &answer) && answer == 1;
 }
 
+// Saves those that have a path, and frees all images and paths. Returns the same as save_layers.
+static int save_all(SDL_Window *window, Image *images, char **paths, int count)
+{
+    int saved = 0, existing = 0, wanted = 0;
+    for (int i = 0; i < count; i++) {
+        wanted += paths[i] != NULL;
+        existing += paths[i] != NULL && SDL_GetPathInfo(paths[i], NULL);
+    }
+    if (wanted == 0) {
+        SDL_SetError("There is nothing to see. Maybe an eye is closed.");
+        saved = -1;
+    }
+    const bool allowed = wanted > 0 && (existing == 0 || ask_to_replace(window, existing));
+    for (int i = 0; i < count; i++) {
+        if (allowed && saved >= 0 && paths[i] != NULL) {
+            char *path = save_picture(paths[i], &images[i]);
+            saved = path != NULL ? saved + 1 : -1;
+            SDL_free(path);
+        }
+        image_free(&images[i]);
+        SDL_free(paths[i]);
+    }
+    return saved;
+}
+
+static int fail(void)
+{
+    SDL_SetError("The pictures can't be made.");
+    return -1;
+}
+
 int save_layers(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name)
 {
     Layer layers[MAX_LAYERS];
     Image images[MAX_LAYERS + 1];
     char *paths[MAX_LAYERS + 1] = {0};
     const int count = graph_stack(graph, result, layers, MAX_LAYERS);
-    int saved = 0, existing = 0, wanted = 0;
-    if (!graph_run_stack(graph, result, layers, count, images)) {
-        SDL_SetError("The pictures can't be made.");
-        saved = -1;
-    }
-    for (int i = 0; i <= count && saved == 0; i++) {
+    const bool made = graph_run_stack(graph, result, layers, count, images);
+    for (int i = 0; i <= count && made; i++) {
         // Without an outline or a shadow, there are no extras.
         if (i < count || has_pixels(&images[i])) {
             paths[i] = make_path(graph, i < count ? &layers[i] : NULL, i + 1, folder, name);
-            wanted++;
-            existing += SDL_GetPathInfo(paths[i], NULL);
         }
     }
-    if (saved == 0 && wanted == 0) {
-        SDL_SetError("There is nothing to see. Maybe an eye is closed.");
-        saved = -1;
+    const int saved = save_all(window, images, paths, count + 1);
+    return made ? saved : fail();
+}
+
+int save_light(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name)
+{
+    static const char *const names[] = {"color", "normal"};
+    static const Drawing drawings[] = {DRAW_COLORS, DRAW_NORMALS};
+    Image images[2] = {0};
+    char *paths[2] = {0};
+    bool made = true;
+    for (int i = 0; made && i < 2; i++) {
+        made = graph_run_as(graph, result, drawings[i], &images[i]);
     }
-    if (saved == 0 && (existing == 0 || ask_to_replace(window, existing))) {
-        for (int i = 0; i <= count && saved >= 0; i++) {
-            char *path = paths[i] != NULL ? save_picture(paths[i], &images[i]) : NULL;
-            saved = paths[i] == NULL ? saved : path != NULL ? saved + 1 : -1;
-            SDL_free(path);
+    for (int i = 0; made && i < 2; i++) {
+        if (has_pixels(&images[i])) {
+            SDL_asprintf(&paths[i], "%s/%s_%s.png", folder, name, names[i]);
         }
     }
-    for (int i = 0; i <= count; i++) {
-        image_free(&images[i]);
-        SDL_free(paths[i]);
-    }
-    return saved;
+    const int saved = save_all(window, images, paths, 2);
+    return made ? saved : fail();
 }

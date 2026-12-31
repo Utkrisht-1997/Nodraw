@@ -183,6 +183,7 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
                 *pixel = (ShadedPixel){true, part->material, step, .shadow = part->shadow};
                 pixel->shadow_x = (light.x < 0) - (light.x > 0);
                 pixel->shadow_y = (light.y < 0) - (light.y > 0);
+                pixel->facing = shade_facing(part->surface, &part->shape, middle);
                 memcpy(pixel->own, part->own, sizeof(pixel->own));
             }
         }
@@ -289,15 +290,38 @@ bool shaded_outline(ShadedImage *shaded, Color color)
     return true;
 }
 
-void shaded_color(const ShadedImage *shaded, const Palette *palette, Image *image)
+// From -1 to 1 becomes 0 to 255.
+static uint8_t to_direction(double value)
 {
-    for (int y = 0; y < shaded->height; y++) {
-        for (int x = 0; x < shaded->width; x++) {
-            const ShadedPixel pixel = shaded->pixels[y * shaded->width + x];
-            if (pixel.filled) {
-                const Color own = pixel.own[pixel.step];
-                image_set(image, x, y, own.a > 0 ? own : palette->colors[pixel.material][pixel.step]);
-            }
+    return (uint8_t)lround(127.5 + 127.5 * value);
+}
+
+static Color to_normal(Light facing)
+{
+    const double length = sqrt(facing.x * facing.x + facing.y * facing.y + facing.z * facing.z);
+    if (length == 0) {
+        return (Color){128, 128, 255, 255};
+    }
+    // Our y goes down, but in a normal map it goes up.
+    return (Color){to_direction(facing.x / length), to_direction(-facing.y / length),
+        to_direction(facing.z / length), 255};
+}
+
+void shaded_draw(const ShadedImage *shaded, const Palette *palette, Drawing drawing, Image *image)
+{
+    for (int i = 0; i < shaded->width * shaded->height; i++) {
+        const ShadedPixel *pixel = &shaded->pixels[i];
+        // Shade 2 is the color itself.
+        const int step = drawing == DRAW_COLORS ? 2 : pixel->step;
+        const Color color = pixel->own[step].a > 0 ? pixel->own[step] : palette->colors[pixel->material][step];
+        if (pixel->filled) {
+            image_set(image, i % shaded->width, i / shaded->width,
+                drawing == DRAW_NORMALS ? to_normal(pixel->facing) : color);
         }
     }
+}
+
+void shaded_color(const ShadedImage *shaded, const Palette *palette, Image *image)
+{
+    shaded_draw(shaded, palette, DRAW_FINISHED, image);
 }

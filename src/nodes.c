@@ -881,7 +881,7 @@ int object_marks(const Object *object, int canvas, Line *marks, int count, int m
     return count;
 }
 
-bool object_draw(const Object *object, int canvas, Image *image)
+bool object_draw(const Object *object, int canvas, Drawing drawing, Image *image)
 {
     *image = (Image){0};
     ShadedImage shaded;
@@ -889,7 +889,7 @@ bool object_draw(const Object *object, int canvas, Image *image)
     const bool made = object_shade(object, canvas, &shaded) && shaded_clean(&shaded)
         && image_create(image, canvas, canvas);
     if (made) {
-        shaded_color(&shaded, &PALETTE_CLASSIC, image);
+        shaded_draw(&shaded, &PALETTE_CLASSIC, drawing, image);
     }
     shaded_free(&shaded);
     return made;

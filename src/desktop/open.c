@@ -11,7 +11,8 @@
 
 static const SDL_DialogFileFilter filters[] = {{"Text files", "txt"}, {"All files", "*"}};
 static const SDL_DialogFileFilter picture_filters[] = {{"PNG pictures", "png"}};
-static Answer answers[ANSWER_COUNT] = {ANSWER_OPEN, ANSWER_SAVE, ANSWER_PICTURE, ANSWER_LAYERS};
+static Answer answers[ANSWER_COUNT] = {ANSWER_OPEN, ANSWER_SAVE, ANSWER_PICTURE, ANSWER_LAYERS,
+    ANSWER_LIGHT};
 
 // This can run on another thread, so it only passes the answer on. Data is one of the answers.
 static void SDLCALL send_answer(void *data, const char *const *paths, int filter)
@@ -37,9 +38,9 @@ void save_ask(SDL_Window *window, Answer answer, const char *name)
         picture ? SDL_arraysize(picture_filters) : SDL_arraysize(filters), name);
 }
 
-void folder_ask(SDL_Window *window, const char *folder)
+void folder_ask(SDL_Window *window, Answer answer, const char *folder)
 {
-    SDL_ShowOpenFolderDialog(send_answer, &answers[ANSWER_LAYERS], window, folder, false);
+    SDL_ShowOpenFolderDialog(send_answer, &answers[answer], window, folder, false);
 }
 
 const char *open_file_name(const char *path)

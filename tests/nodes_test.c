@@ -61,7 +61,7 @@ static void check_picture(const Value *object, double choice, const Palette *exp
     Image drawn = {0};
     const bool ran = node_run(&colorize, (const Value *[NODE_MAX_INPUTS]){object}, &colored)
         && node_run(&dark, (const Value *[NODE_MAX_INPUTS]){&colored}, &outlined)
-        && object_draw(&outlined.object, 40, &drawn);
+        && object_draw(&outlined.object, 40, DRAW_FINISHED, &drawn);
     check(ran, "Colorize and Outline run");
     if (!ran) {
         return;
@@ -143,7 +143,7 @@ static void check_plain_color(void)
     Image image = {0};
     const bool ran = node_run(&colorize, (const Value *[NODE_MAX_INPUTS]){&object}, &plain)
         && node_run(&outline, (const Value *[NODE_MAX_INPUTS]){&plain}, &lined)
-        && object_draw(&lined.object, 16, &image);
+        && object_draw(&lined.object, 16, DRAW_FINISHED, &image);
     int red = 0, dark = 0, empty = 0;
     for (int i = 0; ran && i < 16 * 16; i++) {
         const Color found = image.pixels[i];
@@ -176,7 +176,7 @@ static void check_lines(void)
     Image image = {0};
     // The third line goes around nothing, so it is left out.
     bool right = object_create(&object, parts, 6) && object.count == 5 && object.layers[3].around == 1
-        && object.layers[4].around == 4 && object_draw(&object, 32, &image);
+        && object.layers[4].around == 4 && object_draw(&object, 32, DRAW_FINISHED, &image);
     check(right, "lines go around fewer layers if one is left out");
     check(is_color(&image, 13, 16, RED) && is_color(&image, 17, 13, RED), "a line lies on what is behind it");
     check(is_color(&image, 24, 16, DARK) && is_color(&image, 5, 16, DARK), "the last line is at the outside");
@@ -184,7 +184,8 @@ static void check_lines(void)
     image_free(&image);
 
     object.layers[2].hidden = true;
-    right = object_draw(&object, 32, &image) && !is_color(&image, 13, 16, RED) && image_get(&image, 24, 16).a == 0;
+    right = object_draw(&object, 32, DRAW_FINISHED, &image) && !is_color(&image, 13, 16, RED)
+        && image_get(&image, 24, 16).a == 0;
     check(right, "a hidden layer has no line");
     image_free(&image);
     object_free(&object);
