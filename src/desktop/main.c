@@ -86,6 +86,10 @@ typedef struct {
     SDL_Texture *frames[MAX_FRAMES]; // Those that were made since the last change. The others are NULL.
     bool old_frames[MAX_FRAMES]; // They stay until there is a new one, or the timeline would blink.
     bool needs_frames; // More of them may be missing or old.
+    // The Paint node of the last frame, and what the picture showed before a new one took its place.
+    int painted, layer_before;
+    Shown shown_before;
+    bool alone;
     bool grows;        // The window of the picture is about to change its size.
     Previews previews;
     bool small_pictures; // Whether the nodes show them.
@@ -356,6 +360,8 @@ static bool reset(App *app)
 {
     app->brightness = START_BRIGHTNESS;
     app->shown = SHOW_OUTPUT;
+    app->painted = NO_NODE;
+    app->alone = false;
     app->graph = app->start;
     app->playing = false;
     app->records = true;
@@ -1024,6 +1030,25 @@ static void show_as(App *app, Shown shown, int layer)
 }
 
 // Lets the user choose what the picture and the animation show.
+// A new painting is nowhere in the finished picture, so it is shown alone until another node is selected.
+static void show_new_painting(App *app)
+{
+    const int node = find_canvas_node(app);
+    if (node == app->painted) {
+        return;
+    }
+    app->painted = node;
+    const bool alone = node != NO_NODE && !is_connected(&app->graph, node);
+    if (alone && !app->alone) {
+        app->shown_before = app->shown;
+        app->layer_before = app->layer;
+        show_as(app, SHOW_NODE, 0);
+    } else if (!alone && app->alone && app->shown == SHOW_NODE) {
+        show_as(app, app->shown_before, app->layer_before);
+    }
+    app->alone = alone;
+}
+
 static void show_view_switch(App *app)
 {
     static const char *const names[] = {"Finished picture", "Only the selected node", "Everything, also unconnected",
@@ -1164,7 +1189,7 @@ static void show_picture_window(App *app)
     show_zoom(app, width, height);
     ImGui_SameLine();
     show_view_switch(app);
-    if (paints && app->shown == SHOW_OUTPUT && !is_connected(&app->graph, app->editor.selected)) {
+    if (paints && (app->shown == SHOW_OUTPUT || app->alone) && !is_connected(&app->graph, app->editor.selected)) {
         app->editor.message = "This painting isn't connected to Output yet.";
     }
     ImGui_TextUnformatted(app->note);
@@ -1235,6 +1260,7 @@ static void draw(App *app)
             windows_end();
         }
         if (i == WINDOW_NODES) {
+            show_new_painting(app);
             update_marks(app);
         }
     }
