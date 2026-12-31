@@ -300,6 +300,10 @@ static void add_node(Writer *writer, int index)
         if (info->settings[i].text) {
             continue; // It gets its own line.
         }
+        // So an older Nodraw can still open what has no colors here.
+        if (node->kind == NODE_MATERIAL && i >= MATERIAL_COLORS && node->settings[i] == info->settings[i].start) {
+            continue;
+        }
         add_word(text, info->settings[i].name);
         if (info->settings[i].choices != NULL) {
             add_word(text, info->settings[i].choices[(int)node->settings[i]]);

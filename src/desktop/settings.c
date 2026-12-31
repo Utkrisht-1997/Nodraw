@@ -179,7 +179,7 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
     const double *settings = graph->nodes[index].settings;
     double value = settings[setting];
     // Where its colors begin.
-    const int first = kind == NODE_COLORIZE ? 1 : kind == NODE_NOISE ? 5 : 0;
+    const int first = kind == NODE_COLORIZE ? 1 : kind == NODE_NOISE ? 5 : kind == NODE_MATERIAL ? MATERIAL_COLORS : 0;
     const bool mixed = kind == NODE_GRADIENT && value < 0;
     const Color color = !info->color ? (Color){0}
         : mixed                      ? find_middle(settings)
@@ -215,7 +215,7 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
     if (kind == NODE_SHADE && SDL_strcmp(node_info(kind)->settings[setting].name, "Raised") == 0) {
         ImGui_SetItemTooltip("Only for game light: how many pixels further it sticks out");
     }
-    if (kind == NODE_COLORIZE && SDL_strcmp(node_info(kind)->settings[setting].name, "Shine") == 0) {
+    if (SDL_strcmp(node_info(kind)->settings[setting].name, "Shine") == 0) {
         ImGui_SetItemTooltip("Only for game light: how strongly it glints");
     }
     ImGui_PopStyleColor();

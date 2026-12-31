@@ -34,7 +34,9 @@ Range variation_suggest(const Node *node, int setting)
     const SettingInfo *info = &node_info(node->kind)->settings[setting];
     const double value = node->settings[setting];
     if (info->choices != NULL) {
-        return (Range){true, (float)info->min, (float)info->max};
+        // Not Custom, because its color doesn't come from the user yet.
+        const bool material = node->kind == NODE_MATERIAL && setting == 0;
+        return (Range){true, (float)info->min, material ? MATERIAL_CUSTOM - 1 : (float)info->max};
     }
     if (info->color) {
         const double color = fmax(value, 0);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "help_example.h"
 
+#include "layout.h"
 #include "picture.h"
 #include "read.h"
 #include "run.h"
@@ -102,7 +103,8 @@ void help_example_show(SDL_Renderer *renderer, const HelpPage *page, bool restar
     const NodeInfo *info = node_info(graph.nodes[explained].kind);
     bool changed = false;
     for (int i = 0; i < NODE_MAX_SETTINGS && info->settings[i].name != NULL; i++) {
-        changed = (!info->settings[i].painting && show_setting(&graph, explained, i, false)) || changed;
+        changed = (!info->settings[i].painting && setting_is_used(&graph.nodes[explained], i)
+            && show_setting(&graph, explained, i, false)) || changed;
     }
     if (info->settings[0].name != NULL) {
         ImGui_TextDisabled("Try it here. Your drawing stays as it is.");

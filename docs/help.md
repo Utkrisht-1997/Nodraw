@@ -472,10 +472,12 @@ Gives something a material and a form. It decides how the light looks on it.
 
 | Setting | What it does |
 |---|---|
-| Material | Steel, Gold, Leather, Wood, Stone, Glass, Cloth or Leaf. Keep material only changes the surface |
+| Material | Steel, Gold, Leather, Wood, Stone, Glass, Cloth or Leaf. Custom takes your own colors. Keep material only changes the surface |
+| Color, Darkest, Dark, Brightest | Only for the material Custom: its color, and its three other shades. Nodraw makes those that you don't choose |
+| Shine | Only for the material Custom: how strongly it glints in the light of a game |
 | Surface | Flat is a sheet. Ridge has an edge in the middle, like a blade. Round is like a ball. Bevel is flat with slanted edges. Custom is your own. Keep surface only changes the material |
 | Size | How far the round or slanted part goes in from the edge, in pixels |
-| Edge, Near edge, Near middle, Middle | Only for Custom: how high the surface is, from its edge to its middle. Drag the points of the curve in the Inspector |
+| Edge, Near edge, Near middle, Middle | Only for the surface Custom: how high the surface is, from its edge to its middle. Drag the points of the curve in the Inspector |
 
 Another color for the same surface comes from a Colorize node after this one.
 
