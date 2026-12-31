@@ -43,6 +43,8 @@ func _process(delta: float) -> void:
 			strongest = found.z
 			fall = Vector2(found.x, found.y)
 	_shadow.visible = ground_shadow and strongest > 0
+	# The offset moves only the picture, not what belongs to it.
+	_shadow.position = offset
 	if _shadow.visible:
 		_show(fall, minf(strongest, 1))
 
@@ -53,7 +55,7 @@ func _find_fall(light: Light2D) -> Vector3:
 		var away: Vector2 = light.global_transform.y.normalized() * (1 - light.height) / maxf(light.height, 0.01)
 		return Vector3(away.x, away.y, light.energy)
 	var size := Vector2(texture.get_size()) / Vector2(hframes, vframes)
-	var away := to_global(Vector2(0, foot - size.y / 2)) - light.global_position
+	var away := to_global(offset + Vector2(0, foot - size.y / 2)) - light.global_position
 	var reach: float = light.texture.get_width() * light.texture_scale * light.global_scale.x / 2 if light.texture else 0.0
 	var strength: float = light.energy * maxf(0, 1 - away.length() / maxf(reach, 1))
 	away /= maxf(light.height, 1)

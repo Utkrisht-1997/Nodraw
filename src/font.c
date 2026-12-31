@@ -127,16 +127,18 @@ bool font_draw(const Graph *graph, int result, Image *image, Font *font)
 
 int font_write(const Font *font, const Image *image, const char *picture, char *text, size_t size)
 {
+    // As much room above a large letter as below it, so that a text is in the middle of a button.
+    const int above = (font->line - font->base) / 2;
     int length = snprintf(text, size, "info face=\"%s\" size=%d bold=0 italic=0 unicode=1 stretchH=100 smooth=0 aa=1 "
         "padding=0,0,0,0 spacing=1,1\ncommon lineHeight=%d base=%d scaleW=%d scaleH=%d pages=1 packed=0\n"
-        "page id=0 file=\"%s\"\nchars count=%d\n", picture, font->line, font->line, font->base, image->width,
+        "page id=0 file=\"%s\"\nchars count=%d\n", picture, font->line, font->line, font->base + above, image->width,
         image->height, picture, FONT_LETTERS);
     for (int i = 0; i < FONT_LETTERS; i++) {
         const FontLetter *letter = &font->letters[i];
         const bool room = (size_t)length < size;
         length += snprintf(room ? text + length : NULL, room ? size - (size_t)length : 0,
             "char id=%d x=%d y=%d width=%d height=%d xoffset=%d yoffset=%d xadvance=%d page=0 chnl=15\n",
-            LETTER_FIRST + i, letter->x, letter->y, letter->width, letter->height, letter->right, letter->down,
+            LETTER_FIRST + i, letter->x, letter->y, letter->width, letter->height, letter->right, letter->down + above,
             letter->advance);
     }
     return length;
