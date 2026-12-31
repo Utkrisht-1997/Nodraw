@@ -13,6 +13,7 @@ typedef struct {
     char *text; // What a file would be, to find out whether something has changed.
     int inside; // The group that was open just before the next change, or NO_NODE.
     int colors[GRAPH_MAX_COLORS], color_count; // The palette.
+    bool only_offered;
 } Step;
 
 // Steps before now can be undone, and those after it can be done again. Starts as {0}.

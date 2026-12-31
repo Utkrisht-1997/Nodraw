@@ -7,7 +7,8 @@
 
 #include <stddef.h>
 
-// Gives every pixel the color of the graph that looks most like its own. Without any colors, nothing changes.
+// Gives every pixel the color of the graph that looks most like its own. Nothing changes without
+// any colors, or if they are only offered.
 void colors_limit(const Graph *graph, Image *image);
 
 // Adds a color as red * 65536 + green * 256 + blue. Returns false if it is there already, or there is no room.

@@ -122,6 +122,10 @@ static bool show_color(const Graph *graph, const SettingInfo *info, Color color,
         ImGui_Checkbox("Only colors of the palette", &only_palette);
     }
     const bool any = graph->color_count == 0 || !only_palette;
+    if (graph->color_count > 0) {
+        // As wide as the colors, or the window would grow over the edge of the screen.
+        ImGui_SetNextItemWidth(8 * 1.2f * ImGui_GetFrameHeight() + 14);
+    }
     if (any && ImGui_ColorPicker3("##picker", parts, look)) {
         changed = true;
         *value = SDL_lroundf(parts[0] * 255) * 65536 + SDL_lroundf(parts[1] * 255) * 256 + SDL_lroundf(parts[2] * 255);
