@@ -3,6 +3,7 @@
 #define NODRAW_PICTURES_H
 
 #include "graph.h"
+#include "sheet.h"
 
 #include <SDL3/SDL.h>
 
@@ -14,5 +15,9 @@ int save_layers(SDL_Window *window, const Graph *graph, int result, const char *
 // Saves "sword_color.png", "sword_normal.png", "sword_height.png" and "sword_specular.png", for a game that has its
 // own light. The rest is as in save_layers.
 int save_light(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name);
+
+// If the graph makes a panel or a button, saves how Godot has to stretch it, next to the picture that was just saved.
+// Returns false if that isn't possible.
+bool save_panel(const Graph *graph, const Image *image, Sheet sheet, const char *picture_path);
 
 #endif
