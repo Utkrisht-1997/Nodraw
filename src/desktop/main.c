@@ -114,11 +114,11 @@ static bool run_shown(const App *app, Graph *graph, Image *image)
 {
     const int output = graph_output(graph);
     int node, input;
-    // If nothing reaches the output, the picture is empty but keeps its size.
-    const int size = app->picture != NULL ? app->picture->w : 32;
+    // If nothing reaches the output, the picture is empty but has its size.
+    const double *size = graph->nodes[output].settings;
     const bool empty = graph_find_empty(graph, output, &node, &input);
     return app->shown != SHOW_OUTPUT ? graph_run_all(graph, image)
-        : empty                      ? image_create(image, size, size)
+        : empty                      ? image_create(image, (int)size[0], (int)size[1])
                                      : graph_run(graph, output, image);
 }
 
@@ -557,18 +557,18 @@ static void show_layers(const App *app)
     const float height = ImGui_GetContentRegionAvail().y - 7 * ImGui_GetFrameHeightWithSpacing();
     ImGui_BeginChild("Layers", (ImVec2){0, height}, 0, 0);
     const float width = ImGui_GetContentRegionAvail().x, gap = ImGui_GetFontSize() / 2;
-    const float size = (float)app->picture->w / scale;
+    const float size = (float)app->picture->w / scale, down = (float)app->picture->h / scale;
     const int columns = size + gap <= width / 2 ? 2 : 1;
     const float zoom = SDL_max(1, SDL_floorf((width / (float)columns - gap) / size));
     const ImVec2 start = ImGui_GetCursorScreenPos();
     for (int i = 0; i < app->layer_count; i++) {
         const float left = SDL_floorf(start.x + (float)(i % columns) * (size * zoom + gap));
-        const float top = SDL_floorf(start.y + (float)(i / columns) * (size * zoom + gap + text));
+        const float top = SDL_floorf(start.y + (float)(i / columns) * (down * zoom + gap + text));
         ImGui_SetCursorScreenPos((ImVec2){left, top});
         ImGui_Text("%s", app->names[i]);
         draw_picture(app->layers[i], NULL, left, top + text, zoom / scale, app->brightness);
         ImGui_SetCursorScreenPos((ImVec2){left, top + text});
-        ImGui_Dummy((ImVec2){size * zoom, size * zoom});
+        ImGui_Dummy((ImVec2){size * zoom, down * zoom});
     }
     ImGui_EndChild();
 }

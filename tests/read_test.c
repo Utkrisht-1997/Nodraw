@@ -74,6 +74,20 @@ static void check_ranges(void)
     check(different > 30, "two nodes with the same range get their own values");
 }
 
+// Older files have a square canvas with a single size.
+static void check_canvas(void)
+{
+    static Graph graph;
+    ReadError error;
+    bool right = graph_read(&graph, "a = Rectangle\no = Output a canvas 40\n", 0, &error);
+    const double *old = graph.nodes[graph_output(&graph)].settings;
+    right = right && old[0] == 40 && old[1] == 40
+        && graph_read(&graph, "a = Rectangle\no = Output a width 48 height 20\n", 0, &error);
+    const double *new = graph.nodes[graph_output(&graph)].settings;
+    check(right && new[0] == 48 && new[1] == 20, "the canvas has a width and a height, or is square in older files");
+    check_error("a = Rectangle\no = Output a canvas 4\n", 2, "Output has no setting called \"canvas\"");
+}
+
 static void check_combine(void)
 {
     char text[256] = "a = Ellipse\nb = Rectangle\nc = Combine";
@@ -1170,6 +1184,7 @@ int main(void)
     check_groups();
     check_late();
     check_originals();
+    check_canvas();
     check_combine();
     check_attached();
     check_meeting();

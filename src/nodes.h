@@ -24,15 +24,15 @@ bool node_run(const Node *node, const Value *const inputs[NODE_MAX_INPUTS], Valu
 
 // Makes the pixels of an object, with the light of each part. Returns false if memory runs out.
 // The caller must free them with shaded_free, even after a failure.
-bool object_shade(const Object *object, int canvas, ShadedImage *shaded);
+bool object_shade(const Object *object, Canvas canvas, ShadedImage *shaded);
 
 // Makes the pixels of an object, without an outline. Returns false if memory runs out.
 // The caller must free them with image_free, even after a failure.
-bool object_draw(const Object *object, int canvas, Drawing drawing, Image *image);
+bool object_draw(const Object *object, Canvas canvas, Drawing drawing, Image *image);
 
 // Adds where the marks of the visible layers are in the picture to the ones that are already in there. Returns
 // how many there are now, but never more than max.
-int object_marks(const Object *object, int canvas, Line *marks, int count, int max);
+int object_marks(const Object *object, Canvas canvas, Line *marks, int count, int max);
 
 // Kind is the kind of node that made the value.
 void value_free(NodeKind kind, Value *value);

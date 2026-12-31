@@ -35,4 +35,4 @@ sword  = Combine guard blade above guard handle below guard pommel below handle
 middle = Move sword right 0 down 6
 turned = Rotate middle degrees 45
 lines  = Outline turned
-result = Output lines canvas 32
+result = Output lines width 32 height 32
