@@ -347,6 +347,17 @@ static void check_free(void)
             && combine->attached[0].distance == -2 && graph.nodes[2].inputs[0] == NO_NODE && graph.nodes[0].hidden
             && graph.nodes[3].hidden && !combine->hidden,
         "free dots, closed eyes and any order of attached objects can be read");
+    check(graph_read(&graph, "a = Group\nb = Ellipse\nplace b 5 -7.5\nend\nplace = Ellipse\nplace a 0 0", 0, &error)
+            && graph.nodes[1].placed && graph.nodes[1].x == 5 && graph.nodes[1].y == -7.5 && graph.nodes[0].placed
+            && !graph.nodes[2].placed,
+        "nodes can have a place");
+    static const char *const places[] = {"place", "place a", "place a 5", "place a 5 b", "place b 5 5",
+        "place a 5 5 5"};
+    for (int i = 0; i < 6; i++) {
+        char line[64];
+        snprintf(line, sizeof(line), "a = Ellipse\n%s", places[i]);
+        check_error(line, 2, "\"place\" needs a node above this line and two numbers after it");
+    }
     check_error("a = Rotate ? ?", 1, "there is one ? too many for Rotate");
     static const char *const hides[] = {"hide", "hide c", "hide a 1", "hide b 2", "hide b 4", "hide b 0", "hide b 1 1"};
     static const char *const attaches[] = {"attach b 1 above 1", "attach b 1 above 2", "attach a 1 above 1",

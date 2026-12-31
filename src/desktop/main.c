@@ -143,6 +143,7 @@ static void show_file_name(App *app, const char *path)
 
 static void save_file(App *app, const char *path)
 {
+    editor_store_places(&app->editor, &app->graph);
     char *saved = save_graph(path, &app->graph);
     if (saved == NULL) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Nothing was saved", SDL_GetError(), app->window);

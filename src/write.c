@@ -123,6 +123,11 @@ static void add_node(Text *text, const Graph *graph, int index, bool written[GRA
         }
     }
     add(text, "\n");
+    if (node->placed) {
+        add(text, "place");
+        add_word(text, node->name);
+        add(text, " %.0f %.0f\n", node->x, node->y);
+    }
     add_eyes(text, node);
     for (int i = 0; i < count; i++) {
         add_attachment(text, node, i);
