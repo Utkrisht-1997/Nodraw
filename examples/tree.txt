@@ -9,4 +9,4 @@ Leaves = Combine Green Green left_of Green distance -2 shift 6 Green right_of Gr
 Crown = Shade Leaves Light From_top_left Together 50 Shadows 3
 Tree = Combine Standing Crown above Standing distance -7
 Middle = Center Tree
-Result = Output Middle Canvas 32
+Result = Output Middle width 32 height 32

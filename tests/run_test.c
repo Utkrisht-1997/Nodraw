@@ -215,13 +215,14 @@ static void check_all_layers(void)
     // Wider than the usual canvas, so it would be cut off there.
     graph_set(&graph, little, 0, 60);
     graph_set(&graph, output, 0, 64);
-    check(graph_run_all(&graph, &all) && all.width == 64 && image_get(&all, 1, 32).a == 0
-            && image_get(&all, 2, 32).a > 0 && image_get(&all, 61, 32).a > 0,
+    check(graph_run_all(&graph, &all) && all.width == 64 && all.height == 32 && image_get(&all, 1, 16).a == 0
+            && image_get(&all, 2, 16).a > 0 && image_get(&all, 61, 16).a > 0,
         "an unconnected shape gets the canvas of Output");
     image_free(&all);
     graph_connect(&graph, graph_add(&graph, NODE_SHADE), output, 0);
     graph_connect(&graph, little, graph.count - 1, 0);
     graph_set(&graph, output, 0, 16);
+    graph_set(&graph, output, 1, 16);
     check(graph_run(&graph, output, &all) && all.width == 16 && all.height == 16 && image_get(&all, 0, 8).a > 0,
         "and so does a Shade node, which cuts off the rest");
     image_free(&all);

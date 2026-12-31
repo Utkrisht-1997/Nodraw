@@ -61,7 +61,7 @@ static void check_picture(const Value *object, double choice, const Palette *exp
     Image drawn = {0};
     const bool ran = node_run(&colorize, (const Value *[NODE_MAX_INPUTS]){object}, &colored)
         && node_run(&dark, (const Value *[NODE_MAX_INPUTS]){&colored}, &outlined)
-        && object_draw(&outlined.object, 40, DRAW_FINISHED, &drawn);
+        && object_draw(&outlined.object, (Canvas){40, 40}, DRAW_FINISHED, &drawn);
     check(ran, "Colorize and Outline run");
     if (!ran) {
         return;
@@ -100,7 +100,7 @@ static void check_many_layers(void)
     Value row = {0};
     ShadedImage shaded = {0};
     const bool ran = object_create(&row.object, balls, COUNT + 1)
-        && object_shade(&row.object, 100, &shaded);
+        && object_shade(&row.object, (Canvas){100, 100}, &shaded);
     int filled = 0;
     for (int i = 0; ran && i < 100 * 100; i++) {
         filled += shaded.pixels[i].filled;
@@ -143,7 +143,7 @@ static void check_plain_color(void)
     Image image = {0};
     const bool ran = node_run(&colorize, (const Value *[NODE_MAX_INPUTS]){&object}, &plain)
         && node_run(&outline, (const Value *[NODE_MAX_INPUTS]){&plain}, &lined)
-        && object_draw(&lined.object, 16, DRAW_FINISHED, &image);
+        && object_draw(&lined.object, (Canvas){16, 16}, DRAW_FINISHED, &image);
     int red = 0, dark = 0, empty = 0;
     for (int i = 0; ran && i < 16 * 16; i++) {
         const Color found = image.pixels[i];
@@ -176,7 +176,7 @@ static void check_lines(void)
     Image image = {0};
     // The third line goes around nothing, so it is left out.
     bool right = object_create(&object, parts, 6) && object.count == 5 && object.layers[3].around == 1
-        && object.layers[4].around == 4 && object_draw(&object, 32, DRAW_FINISHED, &image);
+        && object.layers[4].around == 4 && object_draw(&object, (Canvas){32, 32}, DRAW_FINISHED, &image);
     check(right, "lines go around fewer layers if one is left out");
     check(is_color(&image, 13, 16, RED) && is_color(&image, 17, 13, RED), "a line lies on what is behind it");
     check(is_color(&image, 24, 16, DARK) && is_color(&image, 5, 16, DARK), "the last line is at the outside");
@@ -184,7 +184,7 @@ static void check_lines(void)
     image_free(&image);
 
     object.layers[2].hidden = true;
-    right = object_draw(&object, 32, DRAW_FINISHED, &image) && !is_color(&image, 13, 16, RED)
+    right = object_draw(&object, (Canvas){32, 32}, DRAW_FINISHED, &image) && !is_color(&image, 13, 16, RED)
         && image_get(&image, 24, 16).a == 0;
     check(right, "a hidden layer has no line");
     image_free(&image);
@@ -288,14 +288,14 @@ static void check_custom_surface(void)
 static void check_move(const Value *object)
 {
     ShadedImage before = {0};
-    bool same = object_shade(&object->object, 96, &before);
+    bool same = object_shade(&object->object, (Canvas){96, 96}, &before);
     for (int right = -9; same && right <= 9; right += 3) {
         const int down = 5 - right;
         const Node move = {NODE_MOVE, .settings = {right, down}};
         Value moved = {0};
         ShadedImage after = {0};
         same = node_run(&move, (const Value *[NODE_MAX_INPUTS]){object}, &moved)
-            && object_shade(&moved.object, 96, &after);
+            && object_shade(&moved.object, (Canvas){96, 96}, &after);
         int filled = 0;
         for (int i = 0; same && i < 64 * 64; i++) {
             const int x = i % 64 + 16, y = i / 64 + 16;
@@ -316,13 +316,13 @@ static void check_move(const Value *object)
 static void check_mirror(const Value *object)
 {
     ShadedImage before = {0};
-    bool same = object_shade(&object->object, 64, &before);
+    bool same = object_shade(&object->object, (Canvas){64, 64}, &before);
     for (int direction = 0; direction < 2; direction++) {
         const Node mirror = {NODE_MIRROR, .settings = {direction}};
         Value mirrored = {0};
         ShadedImage after = {0};
         same = same && node_run(&mirror, (const Value *[NODE_MAX_INPUTS]){object}, &mirrored)
-            && object_shade(&mirrored.object, 64, &after);
+            && object_shade(&mirrored.object, (Canvas){64, 64}, &after);
         int filled = 0;
         for (int i = 0; same && i < 64 * 64; i++) {
             const int x = i % 64, y = i / 64;
@@ -351,7 +351,7 @@ static void check_taper(NodeKind kind, int end)
         ShadedImage shaded = {0};
         const bool ran = node_run(&shape, (const Value *[NODE_MAX_INPUTS]){0}, &values[0])
             && node_run(&taper, (const Value *[NODE_MAX_INPUTS]){&values[0]}, &values[1])
-            && object_shade(&values[1].object, 32, &shaded);
+            && object_shade(&values[1].object, (Canvas){32, 32}, &shaded);
         int counts[32] = {0};
         for (int j = 0; ran && j < 32 * 32; j++) {
             // Across goes from side to side, along starts at the narrow end.
@@ -420,7 +420,7 @@ static void check_basic_shape(NodeKind kind, int corners, double star, int thick
         const int empty = thickness == 0 ? 0 : (int)(fmax(0, width - 2 * thickness) * fmax(0, height - 2 * thickness));
         const bool ran = node_run(&shape, (const Value *[NODE_MAX_INPUTS]){0}, &values[0])
             && node_run(&(Node){NODE_COMBINE}, (const Value *[NODE_MAX_INPUTS]){&values[0]}, &values[1])
-            && object_shade(&values[1].object, 32, &shaded);
+            && object_shade(&values[1].object, (Canvas){32, 32}, &shaded);
         // An odd size has its middle on pixel 16, an even one between 15 and 16.
         const int last_x = 31 + width % 2, last_y = 31 + height % 2;
         int filled = 0;
@@ -500,7 +500,7 @@ static void check_light(void)
     for (int i = 0; right && i < 9; i++) {
         ShadedImage shaded = {0};
         ball.object.layers[0].light = i;
-        right = object_shade(&ball.object, 17, &shaded);
+        right = object_shade(&ball.object, (Canvas){17, 17}, &shaded);
         for (int j = 0; right && j < 4; j++) {
             const int from_middle = 5 * sides[j][1] * 17 + 5 * sides[j][0];
             const ShadedPixel *middle = &shaded.pixels[8 * 17 + 8];

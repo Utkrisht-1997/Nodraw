@@ -97,6 +97,11 @@ typedef struct {
     double raised;
 } ShadedPixel;
 
+// The size of a picture in pixels.
+typedef struct {
+    int width, height;
+} Canvas;
+
 // A picture that is shaded but has no colours yet. Pixels are stored in rows.
 typedef struct {
     int width, height;

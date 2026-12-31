@@ -29,14 +29,15 @@ static bool find_needed(const Graph *graph, int index, const int *order, bool *n
 }
 
 // Every picture of a graph has the size that its Output node asks for.
-static double canvas_size(const Graph *graph)
+static Canvas find_canvas(const Graph *graph)
 {
+    const SettingInfo *infos = node_info(NODE_OUTPUT)->settings;
     for (int i = 0; i < graph->count; i++) {
         if (graph->nodes[i].kind == NODE_OUTPUT) {
-            return graph->nodes[i].settings[0];
+            return (Canvas){(int)graph->nodes[i].settings[0], (int)graph->nodes[i].settings[1]};
         }
     }
-    return node_info(NODE_OUTPUT)->settings[0].start;
+    return (Canvas){(int)infos[0].start, (int)infos[1].start};
 }
 
 // The result keeps its size and place, so that everything else stays where it is.
@@ -107,7 +108,7 @@ typedef struct {
 static void find_marks(const Graph *graph, const Object *object, Search *search)
 {
     if (search != NULL) {
-        search->count = object_marks(object, (int)canvas_size(graph), search->marks, search->count, search->max);
+        search->count = object_marks(object, find_canvas(graph), search->marks, search->count, search->max);
     }
 }
 
@@ -160,7 +161,7 @@ static bool run_node(const Graph *graph, int index, Look look, Value *values, Se
         }
         inputs[i] = &values[source];
         if (type != VALUE_IMAGE && info->inputs[i] == VALUE_IMAGE) {
-            ran = object_draw(&values[source].object, (int)canvas_size(graph), look.drawing, &drawn[i].image);
+            ran = object_draw(&values[source].object, find_canvas(graph), look.drawing, &drawn[i].image);
             inputs[i] = &drawn[i];
             find_marks(graph, &values[source].object, search);
         }
@@ -220,7 +221,7 @@ static bool run_result(const Graph *graph, int index, Look look, Image *image, S
         if (look.layer != NO_NODE && type <= VALUE_OBJECT) {
             hide_other_layers(&values[index].object, look);
         }
-        ran = object_draw(&values[index].object, (int)canvas_size(graph), look.drawing, &drawn);
+        ran = object_draw(&values[index].object, find_canvas(graph), look.drawing, &drawn);
         *image = drawn;
         find_marks(graph, &values[index].object, search);
     } else if (ran) {
@@ -382,8 +383,8 @@ bool graph_run_layer(const Graph *graph, Layer layer, Image *image)
 
 bool graph_run_all(const Graph *graph, Image *image)
 {
-    const int canvas = (int)canvas_size(graph);
-    bool made = image_create(image, canvas, canvas);
+    const Canvas canvas = find_canvas(graph);
+    bool made = image_create(image, canvas.width, canvas.height);
     for (int i = 0; made && i < graph->count; i++) {
         if (is_loose(graph, i)) {
             Image one;
@@ -414,8 +415,9 @@ int graph_find_marks(const Graph *graph, int index, int result, Line *marks, int
     }
     if (search.count == 0 && max > 0 && graph->nodes[index].kind == NODE_AXIS) {
         const Line mark = axis_mark(&graph->nodes[index]);
-        const double middle = canvas_size(graph) / 2.0;
-        marks[search.count++] = (Line){point_move(mark.from, middle, middle), point_move(mark.to, middle, middle)};
+        const Canvas canvas = find_canvas(graph);
+        const double right = canvas.width / 2.0, down = canvas.height / 2.0;
+        marks[search.count++] = (Line){point_move(mark.from, right, down), point_move(mark.to, right, down)};
     }
     return search.count;
 }

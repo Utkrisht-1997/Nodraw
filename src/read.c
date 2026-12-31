@@ -96,7 +96,11 @@ static bool read_setting(Graph *graph, int index, const Token *name, const Token
     uint32_t seed, ReadError *error)
 {
     const NodeInfo *info = node_info(graph->nodes[index].kind);
-    const int setting = find_setting(info, word);
+    int setting = find_setting(info, word);
+    // In older files, the canvas is always square and has a single setting.
+    if (graph->nodes[index].kind == NODE_OUTPUT && is_word(word, "canvas") && graph_set(graph, index, 1, from)) {
+        setting = 0;
+    }
     if (setting < 0) {
         return fail(error, word->line, "%s has no setting called \"%.*s\"", info->name, word->length, word->start);
     }

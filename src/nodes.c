@@ -870,15 +870,15 @@ static void place_domes(Object *object)
     }
 }
 
-bool object_shade(const Object *object, int canvas, ShadedImage *shaded)
+bool object_shade(const Object *object, Canvas canvas, ShadedImage *shaded)
 {
     // A copy, because other nodes may use the same object.
     Object placed;
     if (!object_create(&placed, object->layers, object->count)) {
         return false;
     }
-    bool created = place_groups(&placed, (Point){canvas / 2.0, canvas / 2.0})
-        && shaded_create(shaded, canvas, canvas);
+    bool created = place_groups(&placed, (Point){canvas.width / 2.0, canvas.height / 2.0})
+        && shaded_create(shaded, canvas.width, canvas.height);
     place_domes(&placed);
     for (int i = 0; created && i < placed.count; i++) {
         Part *part = &placed.layers[i];
@@ -892,13 +892,13 @@ bool object_shade(const Object *object, int canvas, ShadedImage *shaded)
     return created;
 }
 
-int object_marks(const Object *object, int canvas, Line *marks, int count, int max)
+int object_marks(const Object *object, Canvas canvas, Line *marks, int count, int max)
 {
     for (int i = 0; i < object->count; i++) {
         const Shape *shape = &object->layers[i].shape;
         // Without lining up with the pixels, or it would jump at 0 and 90 degrees.
-        const Line mark = {point_move(shape->guides[MARK_FROM], canvas / 2.0, canvas / 2.0),
-            point_move(shape->guides[MARK_TO], canvas / 2.0, canvas / 2.0)};
+        const Line mark = {point_move(shape->guides[MARK_FROM], canvas.width / 2.0, canvas.height / 2.0),
+            point_move(shape->guides[MARK_TO], canvas.width / 2.0, canvas.height / 2.0)};
         bool wanted = shape->marked && shape->count > 0 && !object->layers[i].hidden && count < max;
         // Every layer of an object has the same mark.
         for (int j = 0; j < count; j++) {
@@ -912,13 +912,13 @@ int object_marks(const Object *object, int canvas, Line *marks, int count, int m
     return count;
 }
 
-bool object_draw(const Object *object, int canvas, Drawing drawing, Image *image)
+bool object_draw(const Object *object, Canvas canvas, Drawing drawing, Image *image)
 {
     *image = (Image){0};
     ShadedImage shaded;
     // Not only where a line is drawn: art without an outline needs to be cleaned too.
     const bool made = object_shade(object, canvas, &shaded) && shaded_clean(&shaded)
-        && image_create(image, canvas, canvas);
+        && image_create(image, canvas.width, canvas.height);
     if (made) {
         shaded_draw(&shaded, &PALETTE_CLASSIC, drawing, image);
     }

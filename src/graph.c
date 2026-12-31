@@ -70,7 +70,7 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
         {{"Light", 0, 0, 8, lights}, {"Together", 0, 0, 100, NULL, false, true},
             {"Shadows", 0, 0, 16}, {"Raised", 0, 0, 32}}},
     [NODE_OUTLINE] = {"Outline", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Color", 0x181425, 0, 0xFFFFFF, NULL, true}}},
-    [NODE_OUTPUT] = {"Output", VALUE_IMAGE, 1, {VALUE_IMAGE}, {{"Canvas", 32, 8, 256}}},
+    [NODE_OUTPUT] = {"Output", VALUE_IMAGE, 1, {VALUE_IMAGE}, {{"Width", 32, 8, 1024}, {"Height", 32, 8, 1024}}},
     [NODE_GROUP] = {"Group", VALUE_OBJECT, 0, {0}},
 };
 
