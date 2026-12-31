@@ -37,6 +37,7 @@ typedef enum {
     NODE_AXIS,
     NODE_MATERIAL,
     NODE_EDGES,
+    NODE_NOISE,
     NODE_COLORIZE,
     NODE_SHADE,
     NODE_OUTLINE,

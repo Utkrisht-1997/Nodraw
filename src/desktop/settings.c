@@ -17,6 +17,7 @@ static const double slider_ends[NODE_KIND_COUNT][NODE_MAX_SETTINGS] = {
     [NODE_ROTATE_3D] = {180, 16},
     [NODE_SCALE] = {200, 200, 200},
     [NODE_AXIS] = {32, 32, 90},
+    [NODE_NOISE] = {0, 16, 16, 20},
     [NODE_SHADE] = {0, 0, 0, 16},
     [NODE_OUTPUT] = {64},
 };

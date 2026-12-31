@@ -203,6 +203,21 @@ static double find_below(const ShadedImage *shaded, const Part *part)
     return below;
 }
 
+// -1, 0 or 1. The amount is how many of the pixels change, about half of them each way.
+static int find_patch(const Part *part, Point point)
+{
+    if (part->patches.amount == 0) {
+        return 0;
+    }
+    const double noise = noise_at(&part->patches, shape_grain(&part->shape, point));
+    return (noise > 1 - part->patches.amount / 2) - (noise < part->patches.amount / 2);
+}
+
+static int limit_step(int step)
+{
+    return step < 0 ? 0 : step >= PALETTE_SHADES ? PALETTE_SHADES - 1 : step;
+}
+
 void part_shade(ShadedImage *shaded, const Part *part, Light light)
 {
     if (part->hidden) {
@@ -215,8 +230,10 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
             if (shape_contains(&part->shape, middle)) {
                 const int step = shade_step(part->surface, &part->shape, middle, light, PALETTE_SHADES);
                 ShadedPixel *pixel = &shaded->pixels[y * shaded->width + x];
-                *pixel = (ShadedPixel){true, part->material, step, .shadow = part->shadow, .crown = part->crown,
-                    .raised = part->raised, .custom = part->custom, .shine = part->shine};
+                const int patch = find_patch(part, middle);
+                *pixel = (ShadedPixel){true, part->material, limit_step(step + patch), patch,
+                    .shadow = part->shadow, .crown = part->crown, .raised = part->raised,
+                    .custom = part->custom, .shine = part->shine};
                 pixel->shadow_x = (light.x < 0) - (light.x > 0);
                 pixel->shadow_y = (light.y < 0) - (light.y > 0);
                 pixel->facing = shade_facing(part->surface, &part->shape, middle);
@@ -393,7 +410,9 @@ void shaded_draw(const ShadedImage *shaded, const Palette *palette, Drawing draw
     for (int i = 0; i < shaded->width * shaded->height; i++) {
         const ShadedPixel *pixel = &shaded->pixels[i];
         // Shade 2 is the color itself.
-        const int step = drawing == DRAW_COLORS ? 2 : drawing == DRAW_GLINTS ? PALETTE_SHADES - 1 : pixel->step;
+        const int step = drawing == DRAW_COLORS ? 2 + pixel->patch
+            : drawing == DRAW_GLINTS            ? PALETTE_SHADES - 1
+                                                : pixel->step;
         const Color color = pixel->own[step].a > 0 ? pixel->own[step] : palette->colors[pixel->material][step];
         if (pixel->filled) {
             image_set(image, i % shaded->width, i / shaded->width,

@@ -83,7 +83,7 @@ static void check_everything(void)
 {
     static const char *const names[] = {"Width", "Above", "Place", "To", "Fire", "Palette", "Degrees", "Show",
         "End", "Flat", "Large hat 2", "Left of", "On", "Size", "Material", "Custom", "Both ways", "Top", "Axis 2",
-        "3D"};
+        "3D", "Changes", "Amount", "Bumps", "Seed", "Frame", "Tile", "Box", "Text", "Row", "Points", "Time"};
     static Graph graph, again;
     graph = (Graph){0};
     // Backwards, so that the numbers are not the order.
