@@ -5,13 +5,20 @@
 #include "graph.h"
 #include "part.h"
 
+// A line through this point. At 0 degrees, it goes straight up.
+typedef struct {
+    Point point;
+    double degrees;
+} Axis;
+
 // The result of a node. Its kind of node decides which one of these is used.
 typedef union {
     Object object; // Also for a single part, which has one layer.
     Image image;
+    Axis axis;
 } Value;
 
-// An empty input is NULL. Only parts can be empty. Returns false if memory runs out.
+// An empty input is NULL. Only a part or an axis can be empty. Returns false if memory runs out.
 // The caller must free the output with value_free, even after a failure.
 bool node_run(const Node *node, const Value *const inputs[NODE_MAX_INPUTS], Value *output);
 

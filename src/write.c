@@ -191,8 +191,9 @@ static void add_node(Writer *writer, int index)
     add(text, " =");
     add_word(text, info->name);
     int count = info->input_count;
-    // Combine has as many dots as it needs.
-    while (node->kind == NODE_COMBINE && count > 0 && node->inputs[count - 1] == NO_NODE) {
+    // Combine has as many dots as it needs, and an axis can be left out.
+    while (count > 0 && node->inputs[count - 1] == NO_NODE
+        && (node->kind == NODE_COMBINE || info->inputs[count - 1] == VALUE_AXIS)) {
         count--;
     }
     bool late = false;
@@ -215,8 +216,8 @@ static void add_node(Writer *writer, int index)
     writer->written[index] = true;
     add_box(writer, index);
     add_shown(writer, index);
-    for (int i = 0; i < NODE_MAX_INPUTS && node->kind == NODE_COMBINE && node->group != NO_NODE; i++) {
-        if (node->open[i]) {
+    for (int i = 0; i < NODE_MAX_INPUTS && node->group != NO_NODE; i++) {
+        if (node->open[i] && (node->kind == NODE_COMBINE || info->inputs[i] == VALUE_AXIS)) {
             start_line(writer, node->group, "open");
             add_word(text, node->name);
             add(text, " %d\n", i + 1);

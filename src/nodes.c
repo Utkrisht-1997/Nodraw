@@ -423,7 +423,8 @@ static bool run_mirror(const double *settings, const Value *const *inputs, Value
     if (!object_create(object, inputs[0]->object.layers, inputs[0]->object.count)) {
         return false;
     }
-    const double x_sign = settings[0] == 0 ? -1 : 1;
+    const bool sideways = settings[0] == 0 || inputs[1] != NULL;
+    const double x_sign = sideways ? -1 : 1;
     for (int i = 0; i < object->count; i++) {
         Shape *shape = &object->layers[i].shape;
         for (int j = 0; j < shape->count; j++) {
@@ -432,6 +433,23 @@ static bool run_mirror(const double *settings, const Value *const *inputs, Value
         shape->mark = (Point){shape->mark.x * x_sign, shape->mark.y * -x_sign};
         object->layers[i].turned *= -1;
     }
+    if (inputs[1] == NULL) {
+        return true;
+    }
+    // Any other line gives the same as an upright one through its point, and then turning by twice its angle.
+    const Axis axis = inputs[1]->axis;
+    Value upright = *output;
+    move_object(&upright.object, 2 * axis.point.x, 0);
+    const Value *turned = &upright;
+    const bool made = run_rotate((double[]){2 * axis.degrees, axis.point.x, axis.point.y}, &turned, output);
+    value_free(NODE_MIRROR, &upright);
+    return made;
+}
+
+static bool run_axis(const double *settings, const Value *const *inputs, Value *output)
+{
+    (void)inputs;
+    output->axis = (Axis){{settings[0], settings[1]}, settings[2]};
     return true;
 }
 
@@ -853,6 +871,7 @@ static const NodeFunction functions[NODE_KIND_COUNT] = {
     [NODE_SCALE] = run_scale,
     [NODE_MIRROR] = run_mirror,
     [NODE_TAPER] = run_taper,
+    [NODE_AXIS] = run_axis,
     [NODE_MATERIAL] = run_material,
     [NODE_EDGES] = run_edges,
     [NODE_SHADE] = run_shade,

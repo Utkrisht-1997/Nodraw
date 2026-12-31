@@ -24,6 +24,10 @@ int setting_count(const Node *node)
     if (kind == NODE_MATERIAL && node->settings[1] <= SURFACE_BEVEL + 1) {
         return 3;
     }
+    // The axis says where to mirror, instead of the direction.
+    if (kind == NODE_MIRROR && node->inputs[1] != NO_NODE) {
+        return 0;
+    }
     int count = 0;
     while (count < NODE_MAX_SETTINGS && node_info(kind)->settings[count].name != NULL) {
         count++;

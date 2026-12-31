@@ -153,7 +153,7 @@ shaded from the start.
 | Group | Nodes | Main settings |
 |---|---|---|
 | Shapes | Rectangle, Ellipse, Polygon | Size; number of corners; thickness of a hollow one |
-| Change | Move, Center, Rotate, Scale, Mirror, Taper | How far, how much, which side |
+| Change | Move, Center, Rotate, Scale, Mirror, Taper, Axis | How far, how much, which side |
 | Look | Material, Edges, Colorize, Outline, Shade | Material or own colour; surface or own curve |
 | Together | Combine, Cut | Position, attachment, order and visibility of each layer |
 | End | Output | Canvas size |
@@ -206,7 +206,7 @@ Several boxes become one. It can be used again and again, and each use can be di
 | 42g | Shadows inside the picture: **Shadows** in Shade | The leaves throw a shadow on the trunk, and it moves with Light |
 | 42h | Center, and shifting an attached object | Put an object in the middle. Move an attached one sideways without a Move node |
 | 42i | Hollow shapes, and which edges bend | A ring or a frame. A trunk that isn't dark where it stands on the ground |
-| 42j | Axis | Choose the position Rotate turns around. Mirror across any line, and turn around it with **Rotate 3D** |
+| 42j | Axis | Mirror across any line, see that line in the picture, share one point between several Rotate nodes, and turn around it with **Rotate 3D** |
 | 43 | Save pictures | Save the finished picture, **or every layer as its own picture** |
 | 44 | Light in a game | **Move a lamp around your sword in Godot 4**, tilt it, and see light and shadow follow |
 | 45 | **Trial by the owner** | Make something that is not a sword, without help |

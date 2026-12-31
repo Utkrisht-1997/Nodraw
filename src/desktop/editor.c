@@ -14,6 +14,7 @@ static const ImU32 type_colors[] = {
     [VALUE_PART] = RGB(110, 190, 120),
     [VALUE_OBJECT] = RGB(110, 190, 120),
     [VALUE_IMAGE] = RGB(90, 170, 240),
+    [VALUE_AXIS] = RGB(240, 170, 80),
 };
 
 // The middle of an eye, from the left of its box.
@@ -21,7 +22,7 @@ static const ImU32 type_colors[] = {
 
 static const char *input_name(NodeKind kind, int input)
 {
-    static const char *const types[] = {"Object", "Object", "Image"};
+    static const char *const types[] = {"Object", "Object", "Image", "Axis"};
     if (kind == NODE_CUT && input == 1) {
         return "Cutter";
     }
@@ -422,7 +423,9 @@ static bool show_box_settings(Editor *editor, Graph *graph, int index, ImVec2 co
     const ImVec2 eye = {corner.x + EYE_LEFT * u, corner.y + TITLE_HEIGHT * u / 2};
     // A group draws nothing itself, so its eye is that of its result.
     const int result = graph_result(graph, index);
-    bool changed = result != NO_NODE && show_eye(&graph->nodes[result].hidden, eye, u);
+    // An axis is never drawn.
+    bool changed = result != NO_NODE && graph->nodes[result].kind != NODE_AXIS
+        && show_eye(&graph->nodes[result].hidden, eye, u);
     if (kind == NODE_COMBINE) {
         changed = show_objects(editor, graph, index, corner, u) || changed;
     }
@@ -1052,7 +1055,7 @@ static bool change_node(Editor *editor, Graph *graph, Point mouse)
 static const struct {
     const char *name;
     NodeKind last;
-} groups[] = {{"Shapes", NODE_POLYGON}, {"Place", NODE_TAPER}, {"Look", NODE_OUTLINE}};
+} groups[] = {{"Shapes", NODE_POLYGON}, {"Place", NODE_AXIS}, {"Look", NODE_OUTLINE}};
 
 // Lists the nodes the user has made. Returns the new copy of one, or NO_NODE.
 static int show_originals(Editor *editor, Graph *graph)

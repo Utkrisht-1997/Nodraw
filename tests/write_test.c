@@ -57,11 +57,32 @@ static void check_example(const char *name)
     }
 }
 
+// An axis from outside is a dot of the box, also without its line. One that was never there isn't.
+static void check_axis(void)
+{
+    static const char *const lines[] = {"m x", "m"};
+    for (int i = 0; i < 2; i++) {
+        static Graph graph, again;
+        char text[200];
+        ReadError error = {0};
+        int node = 0, input = 0;
+        snprintf(text, sizeof(text), "r = Rectangle\nx = Axis degrees 30\nb = Group\n  m = Move r\n"
+            "  n = Mirror %s\nend\no = Output b", lines[i]);
+        bool same = graph_read(&graph, text, 0, &error) && write_and_read(&graph, &again)
+            && graph_group_dot(&again, 2, 1, &node, &input) == (i == 0);
+        if (same && i == 0) {
+            same = graph_set_line(&graph, NO_NODE, node, input) && write_and_read(&graph, &again)
+                && graph_group_dot(&again, 2, 1, &node, &input) && again.nodes[node].kind == NODE_MIRROR;
+        }
+        check(same, "the axis of a box is the same");
+    }
+}
+
 // Every kind of node, with names that also mean something else in a file.
 static void check_everything(void)
 {
     static const char *const names[] = {"Width", "Above", "Place", "To", "Fire", "Palette", "Degrees", "Show",
-        "End", "Flat", "Large hat 2", "Left of", "On", "Size", "Material", "Custom", "Both ways", "Top"};
+        "End", "Flat", "Large hat 2", "Left of", "On", "Size", "Material", "Custom", "Both ways", "Top", "Axis 2"};
     static Graph graph, again;
     graph = (Graph){0};
     // Backwards, so that the numbers are not the order.
@@ -378,6 +399,7 @@ int main(void)
     check_example("snowman");
     check_example("tree");
     check_example("sword");
+    check_axis();
     check_everything();
     check_order();
     check_combine();

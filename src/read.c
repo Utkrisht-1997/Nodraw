@@ -122,7 +122,7 @@ static void set_open(Graph *graph, int index, int input)
 
 static bool read_input(Graph *graph, int index, int input, const Token *word, ReadError *error)
 {
-    static const char *const types[] = {"a part", "an object", "an image"};
+    static const char *const types[] = {"a part", "an object", "an image", "an axis"};
     const int from = find_node(graph, index, word);
     const NodeInfo *info = node_info(graph->nodes[index].kind);
     const int setting = find_setting(info, word);
@@ -285,10 +285,11 @@ static bool read_node(Graph *graph, int group, const Token *name, Reader *reader
     }
     // Not simply kind, because an input may have changed it.
     const NodeInfo *info = node_info(graph->nodes[index].kind);
+    // An axis comes last, and can be left out.
+    const int least = info->input_count - (info->input_count > 0 && info->inputs[info->input_count - 1] == VALUE_AXIS);
     // Combine takes any number of objects.
-    return info == node_info(NODE_COMBINE) || inputs == info->input_count
-        || fail(error, name->line, "%s needs %d node%s, not %d", info->name, info->input_count,
-            info->input_count == 1 ? "" : "s", inputs);
+    return info == node_info(NODE_COMBINE) || (inputs >= least && inputs <= info->input_count)
+        || fail(error, name->line, "%s needs %d node%s, not %d", info->name, least, least == 1 ? "" : "s", inputs);
 }
 
 static bool is_line_end(const Token *token)

@@ -15,6 +15,7 @@ static const double slider_ends[NODE_KIND_COUNT][NODE_MAX_SETTINGS] = {
     [NODE_MOVE] = {32, 32},
     [NODE_ROTATE] = {180, 32, 32},
     [NODE_SCALE] = {200, 200, 200},
+    [NODE_AXIS] = {32, 32, 90},
     [NODE_OUTPUT] = {64},
 };
 
