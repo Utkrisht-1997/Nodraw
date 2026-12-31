@@ -2,6 +2,7 @@
 #ifndef NODRAW_SURFACE_H
 #define NODRAW_SURFACE_H
 
+#include "noise.h"
 #include "shape.h"
 
 typedef enum {
@@ -37,6 +38,7 @@ typedef struct {
     double heights[SURFACE_POINTS];
     const Hole *holes; // NULL if there are none. Never freed.
     Dome dome;         // Doesn't change the height.
+    Noise bumps;
 } Surface;
 
 // The same at a distance from the edge, for any shape.

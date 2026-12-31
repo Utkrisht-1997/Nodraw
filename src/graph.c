@@ -13,6 +13,7 @@ static const char *const top_edges[] = {"Top bends", "Top flat", NULL};
 static const char *const right_edges[] = {"Right bends", "Right flat", NULL};
 static const char *const bottom_edges[] = {"Bottom bends", "Bottom flat", NULL};
 static const char *const left_edges[] = {"Left bends", "Left flat", NULL};
+static const char *const noises[] = {"Shades", "Bumps", NULL};
 static const char *const directions[] = {"Left and right", "Up and down", NULL};
 
 // After the first choice, these have the same order as Material and SurfaceKind.
@@ -58,7 +59,7 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
         {{"Top", 0, 0, 1, top_edges}, {"Right", 0, 0, 1, right_edges}, {"Bottom", 1, 0, 1, bottom_edges},
             {"Left", 0, 0, 1, left_edges}}},
     [NODE_NOISE] = {"Noise", VALUE_OBJECT, 1, {VALUE_OBJECT},
-        {{"Amount", 50, 0, 100, NULL, false, true}, {"Width", 4, 1, 64},
+        {{"Changes", 0, 0, 1, noises}, {"Amount", 50, 0, 100, NULL, false, true}, {"Width", 4, 1, 64},
             {"Height", 4, 1, 64}, {"Seed", 1, 0, 9999}}},
     [NODE_COLORIZE] = {"Colorize", VALUE_OBJECT, 1, {VALUE_OBJECT},
         {{"Palette", 1, 0, 3, palettes}, {"Color", 0x9646BE, 0, 0xFFFFFF, NULL, true},

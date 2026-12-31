@@ -41,7 +41,7 @@ static bool write_and_read(const Graph *graph, Graph *again)
 static void check_example(const char *name)
 {
     static Graph graph, again;
-    static char text[4000];
+    static char text[8000];
     ReadError error;
     char path[1000];
     snprintf(path, sizeof(path), EXAMPLES_DIR "/%s.txt", name);
@@ -395,6 +395,7 @@ static void check_originals(void)
 int main(void)
 {
     check_example("axe");
+    check_example("meadow");
     check_example("flower");
     check_example("hammer");
     check_example("snowman");

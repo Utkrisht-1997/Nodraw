@@ -38,5 +38,11 @@ double surface_height(Surface surface, const Shape *shape, Point point)
     for (const Hole *hole = surface.holes; hole != NULL; hole = hole->next) {
         depth = fmin(depth, shape_distance(hole->shape, point, true));
     }
-    return surface_rise(surface, depth);
+    double height = surface_rise(surface, depth);
+    if (surface.bumps.amount > 0) {
+        // Large bumps are higher, so that they are as steep as small ones.
+        height += surface.bumps.amount * fmin(surface.bumps.width, surface.bumps.height)
+            * noise_at(&surface.bumps, shape_grain(shape, point));
+    }
+    return height;
 }
