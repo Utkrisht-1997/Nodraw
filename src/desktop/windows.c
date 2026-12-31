@@ -21,14 +21,14 @@ static const char *const first_layout =
     "[Window][Animation]\nDockId=0x00000003,0\n"
     "[Docking][Data]\n"
     "DockSpace ID=0x00000001 Window=0x1BBC0F80 Pos=0,30 Size=1600,870 Split=Y\n"
-    "  DockNode ID=0x00000002 Parent=0x00000001 SizeRef=1600,740 Split=X\n"
+    "  DockNode ID=0x00000002 Parent=0x00000001 SizeRef=1600,700 Split=X\n"
     "    DockNode ID=0x00000005 Parent=0x00000002 SizeRef=1290,740 Split=X\n"
     "      DockNode ID=0x00000004 Parent=0x00000005 SizeRef=780,740 CentralNode=1\n"
     "      DockNode ID=0x00000006 Parent=0x00000005 SizeRef=510,740\n"
     "    DockNode ID=0x00000009 Parent=0x00000002 SizeRef=310,740 Split=Y\n"
     "      DockNode ID=0x00000007 Parent=0x00000009 SizeRef=310,440\n"
     "      DockNode ID=0x00000008 Parent=0x00000009 SizeRef=310,300\n"
-    "  DockNode ID=0x00000003 Parent=0x00000001 SizeRef=1600,130\n";
+    "  DockNode ID=0x00000003 Parent=0x00000001 SizeRef=1600,170\n";
 
 // The caller must free it with SDL_free.
 static char *find_file(void)

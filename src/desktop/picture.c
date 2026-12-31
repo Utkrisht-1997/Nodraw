@@ -40,3 +40,20 @@ void draw_picture(SDL_Texture *picture, SDL_Texture *before, float left, float t
     ImDrawList_AddImage(list, texture, (ImVec2){left, top}, end);
     ImDrawList_AddCallback(list, platform->DrawCallback_SetSamplerLinear);
 }
+
+void draw_small_picture(SDL_Texture *picture, float left, float top, float width, float height)
+{
+    const float zoom = SDL_min(width / (float)picture->w, height / (float)picture->h);
+    const float x = left + (width - (float)picture->w * zoom) / 2, y = top + (height - (float)picture->h * zoom) / 2;
+    const ImTextureRef texture = {._TexID = (ImTextureID)(uintptr_t)picture};
+    ImDrawList *list = ImGui_GetWindowDrawList();
+    // If it is made smaller, it needs the smoothing, or some of its pixels would be missing.
+    if (zoom >= 1) {
+        ImDrawList_AddCallback(list, ImGui_GetPlatformIO()->DrawCallback_SetSamplerNearest);
+    }
+    ImDrawList_AddImage(list, texture, (ImVec2){x, y},
+        (ImVec2){x + (float)picture->w * zoom, y + (float)picture->h * zoom});
+    if (zoom >= 1) {
+        ImDrawList_AddCallback(list, ImGui_GetPlatformIO()->DrawCallback_SetSamplerLinear);
+    }
+}

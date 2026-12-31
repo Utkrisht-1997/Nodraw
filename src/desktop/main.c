@@ -81,7 +81,8 @@ typedef struct {
     bool playing;
     bool records; // Changes belong to this frame only.
     Uint64 play_start;               // In milliseconds.
-    SDL_Texture *frames[MAX_FRAMES]; // Those that were played since the last change. The others are NULL.
+    SDL_Texture *frames[MAX_FRAMES]; // Those that were made since the last change. The others are NULL.
+    bool needs_frames; // More of them may be missing.
     Previews previews;
     bool small_pictures; // Whether the nodes show them.
     Variations variations;
@@ -258,26 +259,47 @@ static int find_frame(const App *app)
     return SDL_min((int)(passed % (Uint64)(timing.frames + pause)), timing.frames - 1);
 }
 
+// Makes the picture of a frame, unless it exists already.
+static void make_frame(App *app, int frame)
+{
+    if (app->frames[frame] != NULL) {
+        return;
+    }
+    // Too big for the stack on Windows.
+    static Graph moment;
+    Image image;
+    moment = app->graph;
+    animation_show(&moment, animation_timing(&app->graph), frame);
+    if (run_shown(app, &moment, &image)) {
+        app->frames[frame] = make_texture(app->renderer, &image);
+        image_free(&image);
+    }
+}
+
 static SDL_Texture *find_picture(App *app)
 {
-    const Timing timing = animation_timing(&app->graph);
-    if (!app->playing || timing.frames == 1) {
+    if (!app->playing || animation_timing(&app->graph).frames == 1) {
         app->playing = false;
         return app->picture;
     }
     const int frame = find_frame(app);
-    if (app->frames[frame] == NULL) {
-        // Too big for the stack on Windows.
-        static Graph moment;
-        Image image;
-        moment = app->graph;
-        animation_show(&moment, timing, frame);
-        if (run_shown(app, &moment, &image)) {
-            app->frames[frame] = make_texture(app->renderer, &image);
-            image_free(&image);
-        }
-    }
+    make_frame(app, frame);
     return app->frames[frame] != NULL ? app->frames[frame] : app->picture;
+}
+
+// Makes one of the pictures for the timeline that are still missing. All at once would make Nodraw wait.
+static void make_next_frame(App *app, int count)
+{
+    int frame = 0;
+    while (frame < count && app->frames[frame] != NULL) {
+        frame++;
+    }
+    app->needs_frames = false;
+    // A drag would change them again at once.
+    if (frame < count && !ImGui_IsAnyMouseDown()) {
+        make_frame(app, frame);
+        app->needs_frames = app->frames[frame] != NULL;
+    }
 }
 
 // How many milliseconds nothing changes while it plays. Drawing more often would only cost power.
@@ -1001,6 +1023,9 @@ static void show_view_switch(App *app)
                 show_as(app, (Shown)i, 0);
             }
         }
+        if (ImGui_IsKeyPressed(ImGuiKey_Escape)) {
+            ImGui_CloseCurrentPopup();
+        }
         ImGui_SeparatorText("One layer");
         for (int i = 0; i < count; i++) {
             const int node = layers[i].node;
@@ -1069,7 +1094,9 @@ static void show_time(App *app)
         ImGui_Text("Frame %d of %d", app->frame + 1, timing.frames);
     }
     int frame = app->frame;
-    if (timeline_show(&app->graph, app->editor.selected, timing, find_frame(app), &frame, &app->editor.message)) {
+    make_next_frame(app, timing.frames);
+    if (timeline_show(&app->graph, app->editor.selected, timing, app->frames, find_frame(app), &frame,
+            &app->editor.message)) {
         app->playing = app->playing && frame == app->frame;
         go_to_frame(app, frame);
         app->editor.message = update_picture(app) ? "" : "The picture can't be made.";
@@ -1231,7 +1258,7 @@ int main(int argc, char **argv)
     app.running = opened;
     while (app.running) {
         draw(&app);
-        frames--;
+        frames = app.needs_frames && frames < 3 ? 3 : frames - 1;
         if (frames == 1) {
             // Not in every frame, because it has to write the whole text.
             show_title(&app);

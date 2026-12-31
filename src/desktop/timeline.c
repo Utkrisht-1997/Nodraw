@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "timeline.h"
 
+#include "picture.h"
+
 #include <SDL3/SDL.h>
 #include <dcimgui.h>
 
@@ -46,27 +48,39 @@ static bool show_menu(Graph *graph, int selected, Timing timing, const char **re
     return changed;
 }
 
-bool timeline_show(Graph *graph, int selected, Timing timing, int shown, int *frame, const char **reason)
+bool timeline_show(Graph *graph, int selected, Timing timing, SDL_Texture *const *pictures, int shown, int *frame,
+    const char **reason)
 {
     const int frames = timing.frames;
-    const ImVec2 corner = ImGui_GetCursorScreenPos();
-    const float width = ImGui_GetContentRegionAvail().x, height = ImGui_GetFrameHeight() * 1.2f;
-    const float size = width / (float)frames, gap = SDL_min(2, size / 6), mark = SDL_min(size, height) * 0.22f;
+    const ImVec2 corner = ImGui_GetCursorScreenPos(), room = ImGui_GetContentRegionAvail();
+    // The line below the picture has the number and the mark.
+    const float line = ImGui_GetFontSize() * 1.2f, height = SDL_max(room.y, line);
+    const float size = SDL_min(room.x / (float)frames, SDL_max(1.2f * height, 4 * line));
+    const float gap = SDL_min(4, size / 6), mark = SDL_min(size, line) * 0.25f;
     ImDrawList *list = ImGui_GetWindowDrawList();
-    ImGui_InvisibleButton("frames", (ImVec2){width, height}, 0);
+    ImGui_InvisibleButton("frames", (ImVec2){size * (float)frames, height}, 0);
     const int under = SDL_clamp((int)((ImGui_GetIO()->MousePos.x - corner.x) / size), 0, frames - 1);
-    if (ImGui_IsItemHovered(0)) {
-        ImGui_SetTooltip("Frame %d. Right-click for more", under + 1);
-    }
+    ImGui_SetItemTooltip("Frame %d. Right-click for more", under + 1);
     for (int i = 0; i < frames; i++) {
         const ImVec2 from = {corner.x + size * (float)i, corner.y}, to = {from.x + size - gap, corner.y + height};
-        const ImU32 color = i == *frame ? IM_COL32(66, 120, 200, 255) : i == shown ? IM_COL32(80, 90, 120, 255)
+        const ImU32 color = i == *frame ? IM_COL32(48, 88, 150, 255) : i == shown ? IM_COL32(80, 90, 120, 255)
                                                                                  : IM_COL32(48, 48, 58, 255);
         ImDrawList_AddRectFilledEx(list, from, to, color, SDL_min(3, size / 4), 0);
+        if (pictures[i] != NULL && height > 2 * line) {
+            draw_small_picture(pictures[i], from.x, from.y + gap, size - gap, height - line - gap);
+        }
+        char number[8];
+        SDL_snprintf(number, sizeof(number), "%d", i + 1);
+        const float middle = (from.x + to.x) / 2, below = to.y - line / 2, width = ImGui_CalcTextSize(number).x;
+        const bool fits = width + 4 * mark < size - gap;
+        if (fits) {
+            ImDrawList_AddText(list, (ImVec2){middle - width / 2 - mark, below - ImGui_GetFontSize() / 2},
+                IM_COL32(190, 195, 210, 255), number);
+        }
         if (animation_has_keys(graph, selected, i)) {
-            const ImVec2 middle = {(from.x + to.x) / 2, (from.y + to.y) / 2};
-            ImDrawList_AddQuadFilled(list, (ImVec2){middle.x, middle.y - mark}, (ImVec2){middle.x + mark, middle.y},
-                (ImVec2){middle.x, middle.y + mark}, (ImVec2){middle.x - mark, middle.y}, IM_COL32(255, 120, 120, 255));
+            const float x = fits ? middle + width / 2 + mark : middle;
+            ImDrawList_AddQuadFilled(list, (ImVec2){x, below - mark}, (ImVec2){x + mark, below},
+                (ImVec2){x, below + mark}, (ImVec2){x - mark, below}, IM_COL32(255, 120, 120, 255));
         }
     }
     if (ImGui_IsItemHovered(0) && ImGui_IsMouseClicked(ImGuiMouseButton_Right)) {
