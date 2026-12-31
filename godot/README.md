@@ -26,10 +26,11 @@ Everything you see was drawn with Nodraw, and saved into this folder by it:
 | Title | `title.txt` | Only **Shaded picture** |
 | Button and its letters | `button.txt`, `font.txt` | **Style for Godot**, **Font for Godot** |
 
-Only `game.tscn` and `game.gd` were made in Godot. Three things in there are good to know for your own game:
+Only `game.tscn` and `game.gd` were made in Godot. Four things in there are good to know for your own game:
 
 - **Y Sort** is on for **People**, so whoever is further down is in front. For that, the **Offset** of each picture is
   set so that its feet are at its position.
+- By day, **Dark** is black and the sun has an **Energy** of 1, so everything has the colors of Nodraw.
 - The hills have another **Light Mask**, which only the sun has too. So the lamp doesn't light the sky.
 - The game is only 320 x 180 pixels large, and is then enlarged by a whole number.
 
