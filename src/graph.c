@@ -18,6 +18,7 @@ static const char *const kinds[] = {"Single picture", "Tile", "Tile sideways", "
 static const char *const curves[] = {"Line", "Line with flat ends", "Filled", NULL};
 static const char *const gradients[] = {"Straight", "Round", NULL};
 static const char *const gradient_edges[] = {"Clear edges", "Checkered", NULL};
+static const char *const endings[] = {"Repeats", "Stops at the end", NULL};
 static const char *const turnings[] = {"Copies turn", "Copies stay upright", NULL};
 static const char *const directions[] = {"Left and right", "Up and down", NULL};
 
@@ -93,7 +94,8 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_TILESET] = {"Tileset", VALUE_IMAGE, 5, {VALUE_OBJECT, VALUE_PART, VALUE_PART, VALUE_PART, VALUE_PART},
         {{"Corners", 4, 0, 64}}},
     [NODE_OUTPUT] = {"Output", VALUE_IMAGE, 1, {VALUE_IMAGE},
-        {{"Width", 32, 8, 1024}, {"Height", 32, 8, 1024}, {"Kind", 0, 0, 3, kinds}}},
+        {{"Width", 32, 8, 1024}, {"Height", 32, 8, 1024}, {"Kind", 0, 0, 3, kinds}, {"Frames", 1, 1, 64},
+            {"Speed", 8, 1, 60}, {"Ending", 0, 0, 1, endings}}},
     [NODE_GROUP] = {"Group", VALUE_OBJECT, 0, {0}},
 };
 

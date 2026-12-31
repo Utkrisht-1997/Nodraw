@@ -1,0 +1,20 @@
+# A flag in the wind, with 8 frames. Its three outer points go up and down, one after the other.
+stick  = Rectangle width 2 height 29
+wood   = Material stick material Wood
+pole   = Move wood right -11
+cloth  = Curve kind Filled smooth 100
+points cloth -10 -13 corner -4 -14 3 -12 11 -13 corner 11 -3 corner 3 -2 -4 -4 -10 -3 corner
+keys cloth point 2 1 -4 -14.5 5 -4 -11.5
+keys cloth point 7 1 -4 -4.5  5 -4 -1.5
+keys cloth point 3 3 3 -15 7 3 -11
+keys cloth point 6 3 3 -5  7 3 -1
+keys cloth point 4 1 11 -11 5 11 -15
+keys cloth point 5 1 11 -1  5 11 -5
+red    = Colorize cloth palette Custom color 13124658
+round  = Material red material Cloth surface Round size 5
+knob   = Ellipse width 4 height 4
+gold   = Move knob right -11 down -14
+shiny  = Material gold material Gold
+flag   = Combine pole round shiny
+lines  = Outline flag
+o      = Output lines width 32 height 32 frames 8 speed 8

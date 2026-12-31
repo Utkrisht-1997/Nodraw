@@ -396,6 +396,7 @@ int main(void)
 {
     check_example("axe");
     check_example("dragon");
+    check_example("flag");
     check_example("island");
     check_example("sunset");
     check_example("sunflower");

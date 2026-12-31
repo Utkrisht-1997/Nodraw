@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "read.h"
 
+#include "animation.h"
 #include "seed.h"
 #include "token.h"
 
@@ -422,6 +423,52 @@ static bool read_points(Graph *graph, int group, Reader *reader, ReadError *erro
             NODE_MAX_POINTS);
 }
 
+// Reads the rest of a line such as "keys arm degrees 1 0 4 90 even" or "keys tail point 2 1 -8 4 6 -8 6".
+static bool read_keys(Graph *graph, int group, Reader *reader, ReadError *error)
+{
+    const int line = reader->line;
+    Token token;
+    const int index = read_path(graph, group, reader, &token);
+    if (index == NO_NODE || token.kind != TOKEN_WORD) {
+        return fail(error, line, "\"keys\" needs a node above this line and one of its settings");
+    }
+    Node *node = &graph->nodes[index];
+    int setting = is_word(&token, "eye") ? OWN_EYE : find_setting(node_info(node->kind), &token);
+    if (node->kind == NODE_CURVE && is_word(&token, "point")) {
+        token = token_read(reader);
+        const bool exists = token.kind == TOKEN_NUMBER && token.number >= 1 && token.number <= node->point_count;
+        setting = exists ? KEY_POINT + (int)token.number - 1 : -1;
+    }
+    if (setting < 0 || node->kind == NODE_OUTPUT) {
+        return fail(error, line, "%s has nothing with this name that can have keys", node_info(node->kind)->name);
+    }
+    const bool simple = setting < NODE_MAX_SETTINGS;
+    const SettingInfo *info = &node_info(node->kind)->settings[simple ? setting : 0];
+    token = token_read(reader);
+    do {
+        double numbers[3] = {0};
+        for (int i = 0; i < (setting >= KEY_POINT ? 3 : 2); i++) {
+            if (token.kind != TOKEN_NUMBER) {
+                return fail(error, line, "\"keys\" needs a frame and a value for every key");
+            }
+            numbers[i] = token.number;
+            token = token_read(reader);
+        }
+        Key key = {(short)setting, (short)(numbers[0] - 1), KEY_SMOOTH, (float)numbers[1], (float)numbers[2]};
+        if (token.kind == TOKEN_WORD && (is_word(&token, "even") || is_word(&token, "jump"))) {
+            key.way = is_word(&token, "even") ? KEY_EVEN : KEY_JUMP;
+            token = token_read(reader);
+        }
+        if (!(numbers[0] >= 1 && numbers[0] <= 64) || (simple && (key.value < info->min || key.value > info->max))) {
+            return fail(error, line, "a frame must be from 1 to 64, and a value must fit to its setting");
+        }
+        if (!key_set(node, key)) {
+            return fail(error, line, "%s has more than %d keys", node->name, NODE_MAX_KEYS);
+        }
+    } while (!is_line_end(&token));
+    return true;
+}
+
 // Reads the rest of a line such as "attach sword 2 above 1 distance 3 shift 2".
 static bool read_attach(Graph *graph, int group, Reader *reader, ReadError *error)
 {
@@ -559,13 +606,13 @@ bool graph_read_all(Graph *graph, Graph *originals, const char *text, uint32_t s
     Graph *const picture = graph;
     int originals_line = 0;
     *error = (ReadError){0};
-    enum { COMMAND_COUNT = 9 };
+    enum { COMMAND_COUNT = 10 };
     static const struct {
         const char *word;
         bool (*read)(Graph *graph, int group, Reader *reader, ReadError *error);
     } commands[COMMAND_COUNT] = {{"show", read_show}, {"hide", read_hide}, {"place", read_place},
         {"attach", read_attach}, {"connect", read_connect}, {"open", read_open}, {"result", read_result},
-        {"own", read_own}, {"points", read_points}};
+        {"own", read_own}, {"points", read_points}, {"keys", read_keys}};
     // The innermost group that hasn't ended yet.
     int group = NO_NODE, first_line[GRAPH_MAX_NODES];
     Reader reader = {text, 1};
@@ -608,6 +655,7 @@ bool graph_read_all(Graph *graph, Graph *originals, const char *text, uint32_t s
             group = graph->nodes[index].kind == NODE_GROUP ? index : group;
         }
     }
+    animation_show(picture, animation_timing(picture), 0);
     if (group == NO_NODE && graph == originals) {
         return fail(error, originals_line, "\"originals\" needs an \"end\" after the last one");
     }

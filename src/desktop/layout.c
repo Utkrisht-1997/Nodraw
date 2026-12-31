@@ -28,6 +28,10 @@ int setting_count(const Node *node)
     if (kind == NODE_NOISE && node->settings[0] != 2) {
         return 5;
     }
+    // A single picture has no speed.
+    if (kind == NODE_OUTPUT && node->settings[3] == 1) {
+        return 4;
+    }
     // A round one has no direction.
     if (kind == NODE_GRADIENT && node->settings[0] == 1) {
         return 6;
