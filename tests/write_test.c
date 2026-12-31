@@ -374,6 +374,7 @@ int main(void)
     check_example("flower");
     check_example("hammer");
     check_example("snowman");
+    check_example("tree");
     check_example("sword");
     check_everything();
     check_order();
