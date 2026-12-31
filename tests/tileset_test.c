@@ -80,5 +80,17 @@ int main(void)
     Image none = draw("s", DRAW_FINISHED);
     check(is(find(&none, 0, 0, 8), 146, 142, 144), "without any border, there is only ground");
     image_free(&none);
+
+    static char text[16384];
+    const int length = tileset_write("island", 16, 24, text, sizeof(text));
+    check(length == (int)strlen(text) && strstr(text, "path=\"island_normal.png\"") != NULL
+            && strstr(text, "texture_region_size = Vector2i(16, 24)") != NULL, "Godot finds the pictures");
+    check(strstr(text, "\n0:0/0/terrains_peering_bit") == NULL && strstr(text, "\n6:5/0/terrain = 0") != NULL
+            && strstr(text, "\n6:5/0/terrains_peering_bit/top_left_corner = 0") != NULL
+            && strstr(text, "\n7:5") == NULL,
+        "and knows the neighbors of every tile");
+    char small[100];
+    check(tileset_write("island", 16, 24, small, sizeof(small)) == length && strlen(small) == sizeof(small) - 1,
+        "a text that is too long is cut off");
     return failures == 0 ? 0 : 1;
 }
