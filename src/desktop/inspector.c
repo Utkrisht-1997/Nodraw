@@ -6,9 +6,8 @@
 #include <SDL3/SDL.h>
 #include <dcimgui.h>
 
-static bool show_own(Editor *editor, Graph *graph, int index)
+bool show_settings(Graph *graph, int index)
 {
-    const Node before = graph->nodes[index];
     bool changed = false;
     const bool material = graph->nodes[index].kind == NODE_MATERIAL;
     for (int i = 0; i < NODE_MAX_SETTINGS; i++) {
@@ -29,10 +28,17 @@ static bool show_own(Editor *editor, Graph *graph, int index)
         const float width = ImGui_GetContentRegionAvail().x;
         changed = show_curve(graph, index, width, SDL_min(width, 12 * ImGui_GetFontSize())) || changed;
     }
-    if (changed) {
-        editor_changed(editor, graph, index, &before);
-    }
     return changed;
+}
+
+static bool show_own(Editor *editor, Graph *graph, int index)
+{
+    const Node before = graph->nodes[index];
+    if (!show_settings(graph, index)) {
+        return false;
+    }
+    editor_changed(editor, graph, index, &before);
+    return true;
 }
 
 // Returns how many settings there are.

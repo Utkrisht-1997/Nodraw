@@ -9,11 +9,11 @@
 // Must come before the others, which make small pictures.
 void materials_start(SDL_Renderer *renderer);
 
-// Shows the first setting of a Material node as a list with all materials. Taking a ready one sets the colors and the
-// surface of the node too. Returns true if something changed.
+// Shows the first setting of a Material node as a list with all materials. Taking a ready one, or one of the user, sets
+// the colors and the surface of the node too. Returns true if something changed.
 bool materials_choose(Node *node);
 
-// Shows all materials. A click gives one to this node if it is a Material node, and
+// Shows all materials, and lets the user make new ones. A click gives one to this node if it is a Material node, and
 // then this returns true. Index can be NO_NODE.
 bool materials_show(Graph *graph, int index);
 

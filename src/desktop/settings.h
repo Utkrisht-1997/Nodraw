@@ -18,4 +18,7 @@ bool show_curve(Graph *graph, int index, float width, float height);
 // Shows whether a setting can vary, and in which range. For the menu of a node. Returns true if that changed.
 bool show_range(Graph *graph, int index, int setting);
 
+// Lets the user write a name, of at most this size. Returns true if the button Keep next to it was clicked.
+bool show_keep(char *name, size_t size);
+
 #endif
