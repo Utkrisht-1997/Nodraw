@@ -615,6 +615,7 @@ The end of the drawing. What is connected to it is your picture. There is only o
 | Frames | How many pictures the animation has. For a Panel, these are its states |
 | Speed | How many frames there are in a second |
 | Ending | Whether the animation repeats, or stops at the end |
+| Shades | Four levels from dark to bright are clear, like in old games. Eight levels are softer, and best for large things |
 
 ```
 one = Rectangle width 15 height 7

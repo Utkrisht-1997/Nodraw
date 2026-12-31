@@ -84,11 +84,51 @@ static void check_shades(void)
     image_free(&image);
 }
 
+// Counts the colors of a ball, and those that the palette has.
+static void count_colors(bool fine, int *all, int *known)
+{
+    ShadedImage shaded;
+    Image image;
+    Color found[FINE_SHADES + 1];
+    *all = *known = 0;
+    if (!shaded_create(&shaded, 32, 32)) {
+        return;
+    }
+    shaded.fine = fine;
+    Part part = {{{{0}}, 24}, {SURFACE_ROUND, 15}, MATERIAL_GOLD};
+    for (int i = 0; i < 24; i++) {
+        part.shape.points[i] = point_rotate((Point){16, 1}, (Point){16, 16}, 15.0 * i);
+    }
+    part_shade(&shaded, &part, TOP_LEFT);
+    if (image_create(&image, 32, 32)) {
+        shaded_color(&shaded, &PALETTE_CLASSIC, &image);
+        for (int i = 0; i < 32 * 32 && *all <= FINE_SHADES; i++) {
+            bool is_new = image.pixels[i].a > 0;
+            for (int j = 0; j < *all; j++) {
+                is_new = is_new && memcmp(&found[j], &image.pixels[i], sizeof(Color)) != 0;
+            }
+            for (int j = 0; is_new && j < PALETTE_SHADES; j++) {
+                *known += memcmp(&PALETTE_CLASSIC.colors[MATERIAL_GOLD][j], &image.pixels[i], sizeof(Color)) == 0;
+            }
+            if (is_new) {
+                found[(*all)++] = image.pixels[i];
+            }
+        }
+        image_free(&image);
+    }
+    shaded_free(&shaded);
+}
+
 int main(void)
 {
     ShadedImage wrong;
     check(!shaded_create(&wrong, 0, 8) && !shaded_create(&wrong, 8, IMAGE_MAX_SIZE + 1), "wrong sizes are refused");
     check_box();
     check_shades();
+    int all, known;
+    count_colors(false, &all, &known);
+    check(all == 4 && known == 4, "a ball has the four shades of its material");
+    count_colors(true, &all, &known);
+    check(all == 8 && known == 4, "a fine one has these and four more in between");
     return failures == 0 ? 0 : 1;
 }

@@ -13,6 +13,11 @@ static bool show_own(Editor *editor, Graph *graph, int index)
     for (int i = 0; i < count_showable(&graph->nodes[index]); i++) {
         changed = show_setting(graph, index, i, false) || changed;
     }
+    // It comes after the settings of an animation, which are not always there.
+    const int shades = 6;
+    if (graph->nodes[index].kind == NODE_OUTPUT && count_showable(&graph->nodes[index]) <= shades) {
+        changed = show_setting(graph, index, shades, false) || changed;
+    }
     // The curve takes the place of all the heights.
     if (setting_count(&graph->nodes[index]) > count_showable(&graph->nodes[index])) {
         const float width = ImGui_GetContentRegionAvail().x;

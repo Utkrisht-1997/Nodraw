@@ -38,10 +38,10 @@ static Canvas find_canvas(const Graph *graph)
         if (graph->nodes[i].kind == NODE_OUTPUT) {
             const double *settings = graph->nodes[i].settings;
             return (Canvas){(int)settings[0], (int)settings[1], settings[2] == 1 || settings[2] == 2,
-                settings[2] == 1 || settings[2] == 3};
+                settings[2] == 1 || settings[2] == 3, settings[6] == 1};
         }
     }
-    return (Canvas){(int)infos[0].start, (int)infos[1].start, false, false};
+    return (Canvas){(int)infos[0].start, (int)infos[1].start, false, false, false};
 }
 
 // The result keeps its size and place, so that everything else stays where it is.

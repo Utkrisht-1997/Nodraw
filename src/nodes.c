@@ -1051,6 +1051,7 @@ bool object_shade(const Object *object, Canvas canvas, ShadedImage *shaded)
         && shaded_create(shaded, canvas.width, canvas.height);
     shaded->across = canvas.across;
     shaded->down = canvas.down;
+    shaded->fine = canvas.fine;
     place_domes(&placed);
     for (int i = 0; created && i < placed.count; i++) {
         Part *part = &placed.layers[i];
