@@ -1,0 +1,113 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://example/example.gd" id="script"]
+[ext_resource type="Shader" path="res://nodraw_light.gdshader" id="shader"]
+[ext_resource type="Texture2D" path="res://example/picture_color.png" id="picture_color"]
+[ext_resource type="Texture2D" path="res://example/picture_normal.png" id="picture_normal"]
+[ext_resource type="Texture2D" path="res://example/picture_specular.png" id="picture_specular"]
+[ext_resource type="Texture2D" path="res://example/picture_height.png" id="picture_height"]
+[ext_resource type="Texture2D" path="res://example/axe_color.png" id="axe_color"]
+[ext_resource type="Texture2D" path="res://example/axe_normal.png" id="axe_normal"]
+[ext_resource type="Texture2D" path="res://example/axe_specular.png" id="axe_specular"]
+[ext_resource type="Texture2D" path="res://example/axe_height.png" id="axe_height"]
+[ext_resource type="Texture2D" path="res://example/tree_color.png" id="tree_color"]
+[ext_resource type="Texture2D" path="res://example/tree_normal.png" id="tree_normal"]
+[ext_resource type="Texture2D" path="res://example/tree_specular.png" id="tree_specular"]
+[ext_resource type="Texture2D" path="res://example/tree_height.png" id="tree_height"]
+
+[sub_resource type="CanvasTexture" id="picture_texture"]
+diffuse_texture = ExtResource("picture_color")
+normal_texture = ExtResource("picture_normal")
+specular_texture = ExtResource("picture_specular")
+
+[sub_resource type="ShaderMaterial" id="picture_material"]
+shader = ExtResource("shader")
+shader_parameter/height_map = ExtResource("picture_height")
+shader_parameter/shadows = true
+shader_parameter/shades = 4
+
+[sub_resource type="CanvasTexture" id="axe_texture"]
+diffuse_texture = ExtResource("axe_color")
+normal_texture = ExtResource("axe_normal")
+specular_texture = ExtResource("axe_specular")
+
+[sub_resource type="ShaderMaterial" id="axe_material"]
+shader = ExtResource("shader")
+shader_parameter/height_map = ExtResource("axe_height")
+shader_parameter/shadows = true
+shader_parameter/shades = 4
+
+[sub_resource type="CanvasTexture" id="tree_texture"]
+diffuse_texture = ExtResource("tree_color")
+normal_texture = ExtResource("tree_normal")
+specular_texture = ExtResource("tree_specular")
+
+[sub_resource type="ShaderMaterial" id="tree_material"]
+shader = ExtResource("shader")
+shader_parameter/height_map = ExtResource("tree_height")
+shader_parameter/shadows = true
+shader_parameter/shades = 4
+
+[sub_resource type="Gradient" id="fade"]
+colors = PackedColorArray(1, 1, 1, 1, 0, 0, 0, 1)
+
+[sub_resource type="GradientTexture2D" id="glow"]
+gradient = SubResource("fade")
+width = 256
+height = 256
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="CanvasItemMaterial" id="bright"]
+light_mode = 1
+
+[node name="Example" type="Node2D"]
+script = ExtResource("script")
+
+[node name="Dark" type="CanvasModulate" parent="."]
+color = Color(0.25, 0.25, 0.3, 1)
+
+[node name="Ground" type="ColorRect" parent="."]
+offset_right = 1100.0
+offset_bottom = 560.0
+mouse_filter = 2
+color = Color(0.35, 0.35, 0.38, 1)
+
+[node name="Pictures" type="Node2D" parent="."]
+
+[node name="Picture" type="Sprite2D" parent="Pictures"]
+material = SubResource("picture_material")
+position = Vector2(200, 260)
+scale = Vector2(10, 10)
+texture = SubResource("picture_texture")
+
+[node name="Axe" type="Sprite2D" parent="Pictures"]
+material = SubResource("axe_material")
+position = Vector2(550, 260)
+scale = Vector2(10, 10)
+texture = SubResource("axe_texture")
+
+[node name="Tree" type="Sprite2D" parent="Pictures"]
+material = SubResource("tree_material")
+position = Vector2(900, 260)
+scale = Vector2(10, 10)
+texture = SubResource("tree_texture")
+
+[node name="Lamp" type="PointLight2D" parent="."]
+position = Vector2(380, 120)
+energy = 1.5
+texture = SubResource("glow")
+texture_scale = 5.0
+height = 80.0
+
+[node name="Bulb" type="Polygon2D" parent="Lamp"]
+material = SubResource("bright")
+color = Color(1, 0.95, 0.6, 1)
+polygon = PackedVector2Array(-6, 0, 0, -6, 6, 0, 0, 6)
+
+[node name="Text" type="CanvasLayer" parent="."]
+
+[node name="Label" type="Label" parent="Text"]
+offset_left = 16.0
+offset_top = 520.0
