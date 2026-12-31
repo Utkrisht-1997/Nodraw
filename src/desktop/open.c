@@ -46,14 +46,13 @@ const char *open_file_name(const char *path)
 
 char *save_graph(const char *path, const Graph *graph)
 {
-    const char *reason;
-    char *text = graph_write(graph, &reason), *full = NULL, *unfinished = NULL;
+    char *text = graph_write(graph), *full = NULL, *unfinished = NULL;
     const bool has_ending = SDL_strchr(open_file_name(path), '.') != NULL;
     SDL_asprintf(&full, "%s%s", path, has_ending ? "" : ".txt");
     SDL_asprintf(&unfinished, "%s.unfinished", path);
     bool saved = false;
     if (text == NULL) {
-        SDL_SetError("%s", reason);
+        SDL_SetError("There is not enough memory.");
     } else if (!has_ending && SDL_GetPathInfo(full, NULL)) {
         // The system only asked about the name without .txt.
         SDL_SetError("There is already a file called %s. Choose that one to replace it.", open_file_name(full));

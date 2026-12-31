@@ -325,7 +325,7 @@ static void check_groups(void)
         "after \"show\" there can only be a node and its settings");
     check_error("a = Group\nb = Ellipse", 1, "A needs an \"end\" after its last node");
     check_error("a = Ellipse\nend", 2, "there is no Group that could end here");
-    check_error("a = Group\n\nend", 3, "there is nothing inside of A");
+    check(graph_read(&graph, "a = Group\nend", 0, &error) && nodes[0].result == NO_NODE, "a group can be empty");
     check_error("a = Group\nb = Ellipse\nend\nc = Rotate b", 4, "there is no node called \"b\" above this line");
     check_error("a = Group\nb = Ellipse\nc = Rotate a\nend", 3, "there is no node called \"a\" above this line");
     check_error("a = Group\nb = Ellipse\nB = Ellipse\nend", 3, "there is already a node called \"B\"");
@@ -369,6 +369,32 @@ static void check_free(void)
         check_error(text, 3,
             i < 7 ? "\"hide\" needs a node above this line, or a Combine and the number of an object"
                   : "\"attach\" needs a Combine and two of its objects, such as: attach sword 2 above 1");
+    }
+}
+
+// What only a saved file needs, because people can write the nodes in another order.
+static void check_late(void)
+{
+    static Graph graph;
+    ReadError error;
+    const Node *nodes = graph.nodes;
+    check(graph_read(&graph, "a = Group\nb = Combine ? ? ?\nc = Ellipse\nopen b 3\nresult b\nend\nb = Ellipse\n"
+                              "connect a b 1 b\nconnect a b 2 a c\nattach a b 2 on 1\nhide a b 1\nplace a c 5 6",
+              0, &error)
+            && nodes[1].inputs[0] == 3 && nodes[1].inputs[1] == 2 && nodes[1].open[0] && !nodes[1].open[1]
+            && nodes[1].open[2] && nodes[0].result == 1 && nodes[1].attached[1].side == SIDE_MIDDLE
+            && nodes[1].hidden_inputs[0] && nodes[2].placed,
+        "lines can come later, and reach into a group");
+    static const char *const wrong[] = {"connect a 1 b", "connect c 2 b", "connect c 1 c", "connect c 1",
+        "connect c 1 b 5", "connect", "open c 1", "open a b", "result c", "result"};
+    static const char *const messages[] = {"\"connect\" needs a node, the number of a dot, and a node that fits there",
+        "\"open\" must be inside of a Group, with a node and the number of a dot after it",
+        "\"result\" must be inside of a Group, with a node above this line after it"};
+    for (int i = 0; i < 10; i++) {
+        char text[128];
+        snprintf(text, sizeof(text), "a = Group\nb = Ellipse\nend\nb = Ellipse\nc = Rotate b\n%s", wrong[i]);
+        printf("%s ", wrong[i]);
+        check_error(text, 6, messages[i < 6 ? 0 : i < 8 ? 1 : 2]);
     }
 }
 
@@ -439,6 +465,7 @@ int main(void)
         "a message that is too long is cut off");
     check_free();
     check_groups();
+    check_late();
     check_combine();
     check_attached();
     check_meeting();

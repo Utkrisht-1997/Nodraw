@@ -30,11 +30,10 @@ static bool same_picture(const Graph *a, const Graph *b, bool all)
 // Writes the graph and reads it again.
 static bool write_and_read(const Graph *graph, Graph *again)
 {
-    const char *reason;
     ReadError error = {0};
-    char *text = graph_write(graph, &reason);
+    char *text = graph_write(graph);
     const bool read = text != NULL && graph_read(again, text, 0, &error) && again->count == graph->count;
-    printf("%s%s\n", text != NULL ? text : reason, error.message);
+    printf("%s%s\n", text != NULL ? text : "no text", error.message);
     free(text);
     return read;
 }
@@ -115,6 +114,14 @@ static void check_order(void)
     graph_add(&graph, NODE_RECTANGLE);
     graph_connect(&graph, graph_add(&graph, NODE_ELLIPSE), move, 0);
     check(write_and_read(&graph, &again) && same_picture(&graph, &again, true), "what is in front stays there");
+
+    graph = (Graph){0};
+    bool chosen[GRAPH_MAX_NODES] = {[0] = true};
+    char reason[160];
+    graph_add(&graph, NODE_ELLIPSE);
+    graph_set(&graph, graph_add(&graph, NODE_RECTANGLE), 0, 5);
+    graph_group(&graph, chosen, reason, sizeof(reason));
+    check(write_and_read(&graph, &again) && same_picture(&graph, &again, true), "also behind a box");
 }
 
 // Four balls, with gaps between them. The third is attached to the fourth, which comes later.
@@ -138,15 +145,15 @@ static void check_combine(void)
     graph_add(&graph, NODE_OUTPUT);
 
     bool same = write_and_read(&graph, &again);
-    const Node *a = &graph.nodes[combine], *b = &again.nodes[4];
+    const Node *a = &graph.nodes[combine], *b = &again.nodes[combine];
     for (int i = 0; same && i < NODE_MAX_INPUTS; i++) {
         const Attachment *left = &a->attached[i], *right = &b->attached[i];
         same = (a->inputs[i] == NO_NODE) == (b->inputs[i] == NO_NODE) && a->hidden_inputs[i] == b->hidden_inputs[i]
             && left->side == right->side && left->to == right->to && left->distance == right->distance;
     }
     check(same, "free dots, eyes and attached objects of Combine are the same");
-    check(same && again.nodes[0].hidden && !again.nodes[1].hidden && !b->hidden, "so are the eyes of nodes");
-    check(same && again.nodes[5].inputs[0] == NO_NODE && again.nodes[5].inputs[1] == 4
+    check(same && again.nodes[1].hidden && !again.nodes[2].hidden && !b->hidden, "so are the eyes of nodes");
+    check(same && again.nodes[5].inputs[0] == NO_NODE && again.nodes[5].inputs[1] == combine
             && again.nodes[6].inputs[0] == NO_NODE,
         "and the free dots of others");
 
@@ -155,19 +162,139 @@ static void check_combine(void)
     check(write_and_read(&graph, &again) && same_picture(&graph, &again, true), "without one of them too");
 }
 
+// Tells whether two nodes have the same name, and so have all groups around them.
+static bool same_path(const Graph *a, int i, const Graph *b, int j)
+{
+    while (i != NO_NODE && j != NO_NODE && strcmp(a->nodes[i].name, b->nodes[j].name) == 0) {
+        i = a->nodes[i].group;
+        j = b->nodes[j].group;
+    }
+    return i == NO_NODE && j == NO_NODE;
+}
+
+static bool same_node(const Graph *a, int i, const Graph *b, int j)
+{
+    const Node *left = &a->nodes[i], *right = &b->nodes[j];
+    bool same = left->kind == right->kind && left->hidden == right->hidden && left->x == right->x
+        && left->placed == right->placed && same_path(a, graph_result(a, i), b, graph_result(b, j));
+    for (int k = 0; same && k < NODE_MAX_SETTINGS; k++) {
+        same = left->settings[k] == right->settings[k] && left->shown[k] == right->shown[k];
+    }
+    for (int k = 0; same && k < NODE_MAX_INPUTS; k++) {
+        const Attachment *here = &left->attached[k], *there = &right->attached[k];
+        // A line from outside makes a dot, even if it only came there because a node between was deleted.
+        const bool outside = left->group != NO_NODE && left->inputs[k] != NO_NODE
+            && graph_box(a, left->inputs[k], left->group) == NO_NODE;
+        same = same_path(a, left->inputs[k], b, right->inputs[k]) && left->hidden_inputs[k] == right->hidden_inputs[k]
+            && here->side == there->side && here->to == there->to && here->distance == there->distance
+            && (left->kind != NODE_COMBINE || (left->open[k] || outside) == right->open[k]);
+    }
+    return same;
+}
+
+static bool same_graph(const Graph *a, const Graph *b)
+{
+    int found = 0;
+    for (int i = 0; i < a->count * b->count; i++) {
+        if (same_path(a, i / b->count, b, i % b->count)) {
+            if (!same_node(a, i / b->count, b, i % b->count)) {
+                return false;
+            }
+            found++;
+        }
+    }
+    return found == a->count && a->count == b->count;
+}
+
+// Does what a user could do, in any order. The names are few, so that many boxes have the same ones inside.
+static void change_randomly(Graph *graph)
+{
+    static const char *const names[] = {"Blade", "End", "Hide", "Result", "Width", "Big one"};
+    char reason[160];
+    const int action = rand() % 13, a = graph->count > 0 ? rand() % graph->count : 0;
+    const int b = graph->count > 0 ? rand() % graph->count : 0, row = rand() % 4;
+    Node *node = &graph->nodes[a];
+    if (graph->count < 4 || action < 2) {
+        const int index = graph_add(graph, (NodeKind[]){NODE_ELLIPSE, NODE_COMBINE, NODE_CUT, NODE_TAPER}[row]);
+        graph_put(graph, index, graph->count > 4 && node->kind == NODE_GROUP ? a : NO_NODE, names[rand() % 6]);
+    } else if (action < 6) {
+        // Only from a node that someone can see from there.
+        const int from = graph_result(graph, b);
+        const int visible = from != NO_NODE ? graph_box(graph, from, node->group) : NO_NODE;
+        if (visible != NO_NODE && graph_result(graph, visible) == from) {
+            graph_set_line(graph, from, a, row);
+        } else {
+            graph_set_line(graph, NO_NODE, a, row);
+        }
+    } else if (action == 6) {
+        graph_attach(graph, a, row, (Attachment){(Side)(1 + rand() % 5), rand() % 4, rand() % 5 - 2});
+    } else if (action == 7) {
+        node->hidden = node->kind != NODE_GROUP && !node->hidden;
+        node->placed = true;
+        node->x = rand() % 100;
+        node->hidden_inputs[row] = node->kind == NODE_COMBINE && node->inputs[row] != NO_NODE;
+    } else if (action == 8 && node->group != NO_NODE && graph_result(graph, a) != NO_NODE) {
+        graph_use_result(graph, a, reason, sizeof(reason));
+        node->shown[0] = node->kind == NODE_ELLIPSE;
+    } else if (action == 9 && rand() % 3 == 0) {
+        graph_remove(graph, a);
+    } else if (action == 12) {
+        graph_rename(graph, a, names[rand() % 6]);
+    } else if (action > 9) {
+        bool chosen[GRAPH_MAX_NODES] = {false};
+        for (int i = 0; i < 3; i++) {
+            const int next = rand() % graph->count;
+            chosen[next] = graph->nodes[next].group == node->group;
+        }
+        chosen[a] = true;
+        graph_group(graph, chosen, reason, sizeof(reason));
+    }
+}
+
+static void check_random(void)
+{
+    static Graph graph, again;
+    int wrong = 0, late = 0;
+    for (int seed = 0; seed < 3000; seed++) {
+        srand((unsigned)seed);
+        graph = (Graph){0};
+        for (int i = 0; i < 60; i++) {
+            change_randomly(&graph);
+        }
+        // Only an attached object that is there can be saved.
+        for (int i = 0; i < graph.count * NODE_MAX_INPUTS; i++) {
+            Node *node = &graph.nodes[i / NODE_MAX_INPUTS];
+            Attachment *attached = &node->attached[i % NODE_MAX_INPUTS];
+            const bool there = node->inputs[i % NODE_MAX_INPUTS] != NO_NODE;
+            *attached = there && node->inputs[attached->to] != NO_NODE && attached->side != SIDE_NONE ? *attached
+                                                                                                  : (Attachment){0};
+            node->hidden_inputs[i % NODE_MAX_INPUTS] = there && node->hidden_inputs[i % NODE_MAX_INPUTS];
+            node->shown[0] = node->shown[0] && node->group != NO_NODE;
+        }
+        ReadError error = {0};
+        char *text = graph_write(&graph);
+        const bool same = text != NULL && graph_read(&again, text, 0, &error) && same_graph(&graph, &again);
+        late += text != NULL && strstr(text, "\nconnect") != NULL;
+        if (!same && wrong++ == 0) {
+            printf("%s\nseed %d, line %d: %s\n", text != NULL ? text : "no text", seed, error.line, error.message);
+        }
+        free(text);
+    }
+    printf("%d of 3000 are wrong, %d have late lines\n", wrong, late);
+    check(wrong == 0 && late > 0, "boxes made in any way are the same");
+}
+
 int main(void)
 {
     check_example("axe");
     check_example("flower");
     check_example("hammer");
     check_example("snowman");
+    check_example("sword");
     check_everything();
     check_order();
     check_combine();
 
-    static Graph graph;
-    graph_group(&graph, (bool[GRAPH_MAX_NODES]){[0] = graph_add(&graph, NODE_ELLIPSE) == 0}, (char[160]){0}, 160);
-    const char *reason;
-    check(graph_write(&graph, &reason) == NULL && reason != NULL, "a box is refused");
+    check_random();
     return failures == 0 ? 0 : 1;
 }

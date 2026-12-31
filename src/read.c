@@ -107,6 +107,14 @@ static bool read_setting(Graph *graph, int index, const Token *name, const Token
     return graph_set(graph, index, setting, seed_pick(seed, name->start, name->length, setting, from, to));
 }
 
+// What comes from outside of its group is a dot there.
+static void set_open(Graph *graph, int index, int input)
+{
+    Node *node = &graph->nodes[index];
+    const bool outside = node->group != NO_NODE && graph_box(graph, node->inputs[input], node->group) == NO_NODE;
+    node->open[input] = node->open[input] || outside;
+}
+
 static bool read_input(Graph *graph, int index, int input, const Token *word, ReadError *error)
 {
     static const char *const types[] = {"a part", "an object", "an image"};
@@ -126,11 +134,11 @@ static bool read_input(Graph *graph, int index, int input, const Token *word, Re
     if (input >= info->input_count) {
         return fail(error, word->line, "\"%.*s\" is one node too many for %s", word->length, word->start, info->name);
     }
-    // What comes from outside of its group is a dot there.
-    const int group = graph->nodes[index].group;
-    graph->nodes[index].open[input] = group != NO_NODE && graph_box(graph, from, group) == NO_NODE;
-    return graph_connect(graph, from, index, input)
-        || fail(error, word->line, "%s needs %s here, but \"%.*s\" is %s", info->name, types[info->inputs[input]],
+    if (graph_connect(graph, from, index, input)) {
+        set_open(graph, index, input);
+        return true;
+    }
+    return fail(error, word->line, "%s needs %s here, but \"%.*s\" is %s", info->name, types[info->inputs[input]],
             word->length, word->start, types[node_info(graph->nodes[from].kind)->output]);
 }
 
@@ -321,18 +329,33 @@ static int find_row(const Graph *graph, int index, const Token *number)
     return usable && graph->nodes[index].inputs[row] != NO_NODE ? row : -1;
 }
 
+// Reads the name of a node of this group. After a group, there can be a node inside of it, as in "blade tip".
+// Next is what comes after that. Returns NO_NODE if there is no such node.
+static int read_path(const Graph *graph, int group, Reader *reader, Token *next)
+{
+    int index = group;
+    *next = token_read(reader);
+    if (next->kind != TOKEN_WORD) {
+        return NO_NODE;
+    }
+    do {
+        index = find_inside(graph, index, next);
+        *next = token_read(reader);
+    } while (index != NO_NODE && graph->nodes[index].kind == NODE_GROUP && next->kind == TOKEN_WORD);
+    return index;
+}
+
 // Reads the rest of a line such as "hide blade" or "hide sword 2".
 static bool read_hide(Graph *graph, int group, Reader *reader, ReadError *error)
 {
-    const Token name = token_read(reader);
-    Token next = token_read(reader);
-    const int index = name.kind == TOKEN_WORD ? find_inside(graph, group, &name) : NO_NODE;
+    const int line = reader->line;
+    Token next;
+    const int index = read_path(graph, group, reader, &next);
     const bool whole = is_line_end(&next);
     const int row = find_row(graph, index, &next);
     next = whole ? next : token_read(reader);
     if (index == NO_NODE || (!whole && row < 0) || !is_line_end(&next)) {
-        return fail(error, name.line,
-            "\"hide\" needs a node above this line, or a Combine and the number of an object");
+        return fail(error, line, "\"hide\" needs a node above this line, or a Combine and the number of an object");
     }
     *(whole ? &graph->nodes[index].hidden : &graph->nodes[index].hidden_inputs[row]) = true;
     return true;
@@ -341,10 +364,12 @@ static bool read_hide(Graph *graph, int group, Reader *reader, ReadError *error)
 // Reads the rest of a line such as "place blade 120 -40".
 static bool read_place(Graph *graph, int group, Reader *reader, ReadError *error)
 {
-    const Token name = token_read(reader), x = token_read(reader), y = token_read(reader), end = token_read(reader);
-    const int index = name.kind == TOKEN_WORD ? find_inside(graph, group, &name) : NO_NODE;
+    const int line = reader->line;
+    Token x;
+    const int index = read_path(graph, group, reader, &x);
+    const Token y = token_read(reader), end = token_read(reader);
     if (index == NO_NODE || x.kind != TOKEN_NUMBER || y.kind != TOKEN_NUMBER || !is_line_end(&end)) {
-        return fail(error, name.line, "\"place\" needs a node above this line and two numbers after it");
+        return fail(error, line, "\"place\" needs a node above this line and two numbers after it");
     }
     Node *node = &graph->nodes[index];
     node->placed = true;
@@ -356,10 +381,11 @@ static bool read_place(Graph *graph, int group, Reader *reader, ReadError *error
 // Reads the rest of a line such as "attach sword 2 above 1 distance 3".
 static bool read_attach(Graph *graph, int group, Reader *reader, ReadError *error)
 {
-    const Token name = token_read(reader), number = token_read(reader), side = token_read(reader);
-    const Token other = token_read(reader);
+    const int line = reader->line;
+    Token number;
+    const int index = read_path(graph, group, reader, &number);
+    const Token side = token_read(reader), other = token_read(reader);
     Token next = token_read(reader);
-    const int index = name.kind == TOKEN_WORD ? find_inside(graph, group, &name) : NO_NODE;
     const int row = find_row(graph, index, &number);
     Attachment attachment = {side.kind == TOKEN_WORD ? find_side(&side) : SIDE_NONE, find_row(graph, index, &other), 0};
     bool complete = true;
@@ -371,13 +397,70 @@ static bool read_attach(Graph *graph, int group, Reader *reader, ReadError *erro
     }
     complete = complete && is_line_end(&next) && attachment.side != SIDE_NONE;
     return (complete && graph_attach(graph, index, row, attachment))
-        || fail(error, name.line, "\"attach\" needs a Combine and two of its objects, such as: attach sword 2 above 1");
+        || fail(error, line, "\"attach\" needs a Combine and two of its objects, such as: attach sword 2 above 1");
+}
+
+// Returns the input that has this number in a file, or -1 if the node doesn't have it.
+static int find_input(const Graph *graph, int index, const Token *number)
+{
+    return index != NO_NODE && number->kind == TOKEN_NUMBER && number->number >= 1
+            && number->number <= node_info(graph->nodes[index].kind)->input_count
+        ? (int)number->number - 1 : -1;
+}
+
+// Reads the rest of a line such as "connect turned 1 blade tip".
+static bool read_connect(Graph *graph, int group, Reader *reader, ReadError *error)
+{
+    const int line = reader->line;
+    Token number, end;
+    const int index = read_path(graph, group, reader, &number), input = find_input(graph, index, &number);
+    int from = input >= 0 ? read_path(graph, group, reader, &end) : NO_NODE;
+    from = from != NO_NODE && is_line_end(&end) ? graph_result(graph, from) : NO_NODE;
+    if (from == NO_NODE || !graph_connect(graph, from, index, input)) {
+        return fail(error, line, "\"connect\" needs a node, the number of a dot, and a node that fits there");
+    }
+    set_open(graph, index, input);
+    return true;
+}
+
+// Reads the rest of a line such as "open sword 3".
+static bool read_open(Graph *graph, int group, Reader *reader, ReadError *error)
+{
+    const int line = reader->line;
+    Token number;
+    const int index = read_path(graph, group, reader, &number), input = find_input(graph, index, &number);
+    const Token end = token_read(reader);
+    if (input < 0 || !is_line_end(&end) || graph->nodes[index].group == NO_NODE) {
+        return fail(error, line, "\"open\" must be inside of a Group, with a node and the number of a dot after it");
+    }
+    graph->nodes[index].open[input] = true;
+    return true;
+}
+
+// Reads the rest of a line such as "result steel".
+static bool read_result(Graph *graph, int group, Reader *reader, ReadError *error)
+{
+    const int line = reader->line;
+    Token end;
+    const int index = group != NO_NODE ? read_path(graph, group, reader, &end) : NO_NODE;
+    const int result = index != NO_NODE ? graph_result(graph, index) : NO_NODE;
+    if (result == NO_NODE || !is_line_end(&end)) {
+        return fail(error, line, "\"result\" must be inside of a Group, with a node above this line after it");
+    }
+    graph->nodes[group].result = result;
+    return true;
 }
 
 bool graph_read(Graph *graph, const char *text, uint32_t seed, ReadError *error)
 {
     *graph = (Graph){0};
     *error = (ReadError){0};
+    enum { COMMAND_COUNT = 7 };
+    static const struct {
+        const char *word;
+        bool (*read)(Graph *graph, int group, Reader *reader, ReadError *error);
+    } commands[COMMAND_COUNT] = {{"show", read_show}, {"hide", read_hide}, {"place", read_place},
+        {"attach", read_attach}, {"connect", read_connect}, {"open", read_open}, {"result", read_result}};
     // The innermost group that hasn't ended yet.
     int group = NO_NODE, first_line[GRAPH_MAX_NODES];
     Reader reader = {text, 1};
@@ -385,31 +468,19 @@ bool graph_read(Graph *graph, const char *text, uint32_t seed, ReadError *error)
         if (token.kind == TOKEN_LINE_END) {
             continue;
         }
-        if (is_command(&token, "show", reader)) {
-            if (!read_show(graph, group, &reader, error)) {
-                return false;
-            }
-        } else if (is_command(&token, "hide", reader)) {
-            if (!read_hide(graph, group, &reader, error)) {
-                return false;
-            }
-        } else if (is_command(&token, "place", reader)) {
-            if (!read_place(graph, group, &reader, error)) {
-                return false;
-            }
-        } else if (is_command(&token, "attach", reader)) {
-            if (!read_attach(graph, group, &reader, error)) {
+        int command = 0;
+        while (command < COMMAND_COUNT && !is_command(&token, commands[command].word, reader)) {
+            command++;
+        }
+        if (command < COMMAND_COUNT) {
+            if (!commands[command].read(graph, group, &reader, error)) {
                 return false;
             }
         } else if (is_command(&token, "end", reader)) {
             if (group == NO_NODE) {
                 return fail(error, token.line, "there is no Group that could end here");
             }
-            const int result = graph_result(graph, group);
-            if (result == NO_NODE) {
-                return fail(error, token.line, "there is nothing inside of %s", graph->nodes[group].name);
-            }
-            graph->nodes[group].result = result;
+            graph->nodes[group].result = graph_result(graph, group);
             group = graph->nodes[group].group;
         } else {
             const int index = graph->count;

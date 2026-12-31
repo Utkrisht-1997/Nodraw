@@ -6,12 +6,10 @@
 #include "read.h"
 #include "run.h"
 #include "view.h"
-#include "write.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <dcimgui.h>
-#include <stdlib.h>
 
 #define START_BRIGHTNESS 92
 
@@ -183,19 +181,6 @@ static void handle_event(App *app, const SDL_Event *event)
     }
 }
 
-// Doesn't let the user choose a name for nothing.
-static void ask_to_save(App *app)
-{
-    const char *reason;
-    char *text = graph_write(&app->graph, &reason);
-    if (text == NULL) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "This can't be saved", reason, app->window);
-    } else {
-        save_ask(app->window);
-    }
-    free(text);
-}
-
 // The checkerboard shows which parts of the picture are transparent.
 static void draw_picture(SDL_Texture *picture, float left, float top, float zoom, int brightness)
 {
@@ -289,7 +274,7 @@ static void show_panel(App *app, float width)
     }
     ImGui_SameLine();
     if (ImGui_Button("Save...")) {
-        ask_to_save(app);
+        save_ask(app->window);
     }
     if (ImGui_Button("Reset everything")) {
         reset(app);

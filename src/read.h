@@ -18,6 +18,10 @@ typedef struct {
 // A ? is a free dot, as in "fire = Cut ? ball". "hide blade" closes an eye, and "hide sword 2" that of the
 // second object of a Combine. "attach sword 2 above 1 distance 3" attaches it to the first one.
 // "place blade 120 -40" tells where the box of a node is.
+// "result steel" tells which node gives the result of the group around it, if it is not the last one.
+// "connect turned 1 blade" makes a line to a node that comes later, once both are there. "open sword 3" is a
+// dot of a Combine that the group around it shows, even without a line.
+// After the name of a group, these can also have a node inside of it, as in "hide blade tip".
 // The seed picks a value for every range, such as "degrees 30 to 60".
 // Returns false and fills in the error if something in the text is wrong.
 bool graph_read(Graph *graph, const char *text, uint32_t seed, ReadError *error);
