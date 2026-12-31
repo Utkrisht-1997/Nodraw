@@ -1364,7 +1364,8 @@ static void show_way_out(Editor *editor, const Graph *graph, float normal)
     }
     const bool escape = ImGui_IsKeyPressed(ImGuiKey_Escape) && editor->renamed == NO_NODE
         && !ImGui_GetIO()->WantTextInput && !editor->had_menu;
-    ImGui_SetCursorPos((ImVec2){12 * normal, 12 * normal});
+    const Point corner = editor->corner;
+    ImGui_SetCursorScreenPos((ImVec2){(float)corner.x + 12 * normal, (float)corner.y + 12 * normal});
     const bool leaves = ImGui_Button("Back") || escape;
     ImGui_SameLine();
     ImGui_Text("Inside of %s", graph->nodes[editor->inside].name);
@@ -1403,15 +1404,11 @@ void editor_changed(Editor *editor, Graph *graph, int node, const Node *before)
     graph_changed(graph, &originals.graph, editor->inside, node, before, editor->modifies);
 }
 
-bool show_nodes(Editor *editor, Graph *graph, float width)
+bool show_nodes(Editor *editor, Graph *graph)
 {
-    const ImVec2 corner = ImGui_GetMainViewport()->WorkPos;
-    const float height = ImGui_GetMainViewport()->WorkSize.y;
+    const ImVec2 corner = ImGui_GetCursorScreenPos(), size = ImGui_GetContentRegionAvail();
+    const float width = SDL_max(size.x, 1), height = SDL_max(size.y, 1);
     editor->corner = (Point){corner.x, corner.y};
-    ImGui_SetNextWindowPos(corner, ImGuiCond_Always);
-    ImGui_SetNextWindowSize((ImVec2){width, height}, ImGuiCond_Always);
-    ImGui_Begin("Nodes", NULL, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground
-            | ImGuiWindowFlags_NoScrollWithMouse);
     const float normal = ImGui_GetFontSize() / 16;
     if (editor->fitted) {
         fit_camera(editor, graph, width / normal, height / normal);
@@ -1482,6 +1479,5 @@ bool show_nodes(Editor *editor, Graph *graph, float width)
         "Double-click: show all");
     // Escape closes a menu before the next frame, so by then it can't be asked whether there was one.
     editor->had_menu = ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup);
-    ImGui_End();
     return changed;
 }

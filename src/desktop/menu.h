@@ -17,17 +17,17 @@ typedef enum {
     COMMAND_UNDO,
     COMMAND_REDO,
     COMMAND_RESET,
-    COMMAND_VARIATIONS,
     COMMAND_COUNT,
 } Command;
 
-// What the menu shows as possible, or as ticked.
+// What the menu shows as possible.
 typedef struct {
-    bool can_undo, can_redo, variations;
+    bool can_undo, can_redo;
 } MenuState;
 
-// Shows the menu bar at the top of the window. Returns what the user has chosen in it.
-Command menu_show(MenuState state);
+// Shows the menu bar at the top of the window. Returns what the user has chosen in it. The menu View changes the
+// windows and the brightness behind the picture itself.
+Command menu_show(MenuState state, int *brightness);
 
 // Finds what this key does, or COMMAND_NONE.
 Command menu_find_key(const SDL_KeyboardEvent *key);

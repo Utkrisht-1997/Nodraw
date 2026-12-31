@@ -21,6 +21,7 @@
 #include "variation.h"
 #include "variations.h"
 #include "view.h"
+#include "windows.h"
 #include "write.h"
 
 #include <SDL3/SDL.h>
@@ -74,9 +75,7 @@ typedef struct {
     bool records; // Changes belong to this frame only.
     Uint64 play_start;               // In milliseconds.
     SDL_Texture *frames[MAX_FRAMES]; // Those that were played since the last change. The others are NULL.
-    bool choosing;       // Variations are shown instead of the nodes.
     Variations variations;
-    bool large;          // The picture is shown instead of the nodes.
     SDL_Texture *before; // The picture without that turn. NULL if no Rotate node is selected.
     bool running;
     char name[128];   // Of the open file, for the title.
@@ -555,7 +554,6 @@ static void run_command(App *app, Command command)
     case COMMAND_UNDO: app->direction = -1; break;
     case COMMAND_REDO: app->direction = 1; break;
     case COMMAND_RESET: reset(app); break;
-    case COMMAND_VARIATIONS: app->choosing = !app->choosing; break;
     case COMMAND_NONE:
     case COMMAND_COUNT: break;
     }
@@ -734,21 +732,20 @@ static Tile find_tile(const App *app)
     return tile;
 }
 
-// Lets the user drag the points of the selected curve. Returns whether a click was for the picture itself.
-static bool show_points(App *app, Screen screen, bool clicked)
+// Lets the user drag the points of the selected curve.
+static void show_points(App *app, Screen screen, bool clicked)
 {
     const int index = app->editor.selected;
     // The marks belong to the node that was selected in the last frame.
     const bool found = !app->playing && index != NO_NODE && index == app->marked && app->mark_count > 0;
     if (!found || app->graph.nodes[index].kind != NODE_CURVE) {
-        return clicked;
+        return;
     }
     const Node before = app->graph.nodes[index];
     if (points_show(&app->graph.nodes[index], app->marks[0], screen, &clicked)) {
         editor_changed(&app->editor, &app->graph, index, &before);
         show_change(app);
     }
-    return clicked;
 }
 
 // The Paint node that is selected, or NO_NODE.
@@ -810,8 +807,7 @@ static void show_paint(App *app, Screen screen, int index)
     }
 }
 
-// Returns true when the user clicks on it.
-static bool show_picture(App *app, float height)
+static void show_picture(App *app, float height)
 {
     // Whole pixels of the screen, or the picture's pixels would get different sizes.
     const float scale = ImGui_GetIO()->DisplayFramebufferScale.x;
@@ -827,8 +823,8 @@ static bool show_picture(App *app, float height)
     // Of the one in the middle.
     const float left = SDL_floorf(corner.x) + view.left / scale + right * (float)(tile.across / 2);
     const float top = SDL_floorf(corner.y) + view.top / scale + down * (float)(tile.down / 2);
-    // While a slider in a box moves, it explains why the object goes where it goes. The panel has a slider too.
-    const bool moving = ImGui_IsAnyItemActive() && ImGui_GetIO()->MouseClickedPos[0].x < ImGui_GetWindowPos().x;
+    // While a slider in a box moves, it explains why the object goes where it goes.
+    const bool moving = ImGui_IsAnyItemActive() && !ImGui_IsWindowFocused(0);
     for (int i = 0; i < tile.across * tile.down; i++) {
         const float x = left + right * (float)(i % tile.across - tile.across / 2);
         const float y = top + down * (float)(i / tile.across - tile.down / 2);
@@ -849,13 +845,13 @@ static bool show_picture(App *app, float height)
     if (paint != NO_NODE) {
         show_paint(app, (Screen){{left, top}, zoom}, paint);
         ImGui_PopClipRect();
-        return false;
+        return;
     }
-    ImGui_SetItemTooltip("%s%s", app->large ? "Click to go back to the nodes" : "Click for a large view",
-        curve ? "\nDrag the points, or right-click to add and remove some" : "");
-    const bool wanted = show_points(app, (Screen){{left, top}, zoom}, clicked);
+    if (curve) {
+        ImGui_SetItemTooltip("Drag the points, or right-click to add and remove some");
+    }
+    show_points(app, (Screen){{left, top}, zoom}, clicked);
     ImGui_PopClipRect();
-    return wanted;
 }
 
 // Two next to each other, or one if they are too large for that.
@@ -945,9 +941,6 @@ static void show_time(App *app)
     if (timing.states) {
         show_stretched(app);
     }
-    if (timing.frames == 1) {
-        return;
-    }
     if (ImGui_Button(app->playing ? "Stop" : "Play")) {
         app->playing = !app->playing;
         app->play_start = SDL_GetTicks();
@@ -970,61 +963,57 @@ static void show_time(App *app)
     }
 }
 
-static void show_panel(App *app, float width)
+static void show_picture_window(App *app)
 {
-    // The menu bar isn't part of this.
-    const ImVec2 start = ImGui_GetMainViewport()->WorkPos, window = ImGui_GetMainViewport()->WorkSize;
-    ImGui_SetNextWindowPos((ImVec2){start.x + window.x - width, start.y}, ImGuiCond_Always);
-    ImGui_SetNextWindowSize((ImVec2){width, window.y}, ImGuiCond_Always);
-    ImGui_Begin("Picture", NULL, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
     show_view_switch(app);
     if (app->shown == SHOW_SEPARATE) {
         show_layers(app);
-    } else {
-        const float height = SDL_min(ImGui_GetContentRegionAvail().x, window.y / 2);
-        app->large = show_picture(app, height) ? !app->large : app->large;
-        if (find_canvas_node(app) != NO_NODE) {
-            if (paint_show_tools(&app->graph, &app->large)) {
-                painting_ask(app->window);
-            }
-            if (app->shown == SHOW_OUTPUT && app->seen == NO_NODE
-                && !is_connected(&app->graph, app->editor.selected)) {
-                ImGui_TextColored((ImVec4){1, 0.55f, 0.45f, 1}, "Not connected to Output yet");
-            }
-        }
-        show_time(app);
+        return;
     }
-    show_palette(app);
-    // Leaves room for the name.
-    ImGui_SetNextItemWidth(ImGui_GetFontSize() * -6);
-    ImGui_SliderIntEx("Background", &app->brightness, 0, 239, "%d", ImGuiSliderFlags_AlwaysClamp);
+    // Leaves room for what is below.
+    const bool paints = find_canvas_node(app) != NO_NODE;
+    const float line = ImGui_GetFrameHeightWithSpacing();
+    const float rest = (paints ? 6.5f * line : 0) + (app->note[0] != '\0' ? line : 0);
+    show_picture(app, SDL_max(ImGui_GetContentRegionAvail().y - rest, line));
+    if (paints) {
+        if (paint_show_tools(&app->graph)) {
+            painting_ask(app->window);
+        }
+        if (app->shown == SHOW_OUTPUT && app->seen == NO_NODE && !is_connected(&app->graph, app->editor.selected)) {
+            ImGui_TextColored((ImVec4){1, 0.55f, 0.45f, 1}, "Not connected to Output yet");
+        }
+    }
     ImGui_TextUnformatted(app->note);
-    ImGui_End();
 }
 
-// Takes the place of the nodes, until the user has chosen one.
-static void show_variations(App *app, float width)
+static void show_variations(App *app)
 {
     uint32_t seed = 0;
-    const Choice choice = variations_show(&app->variations, app->renderer, &app->graph, width, app->brightness, &seed);
+    const Choice choice = variations_show(&app->variations, app->renderer, &app->graph, app->brightness, &seed);
     if (choice == CHOICE_TAKE) {
         variation_apply(&app->graph, seed);
         app->editor.message = update_picture(app) ? "" : "The picture can't be made.";
+        // Back to the nodes, which are behind this.
+        windows_set_open(WINDOW_VARIATIONS, false);
     } else if (choice == CHOICE_SAVE) {
         folder_ask(app->window, ANSWER_VARIATIONS, app->export.folder);
     }
-    app->choosing = choice == CHOICE_NONE || choice == CHOICE_SAVE;
 }
 
-// Takes the place of the nodes.
-static void show_large(App *app, float width)
+static void show_window(App *app, WindowKind window)
 {
-    ImGui_SetNextWindowPos(ImGui_GetMainViewport()->WorkPos, ImGuiCond_Always);
-    ImGui_SetNextWindowSize((ImVec2){width, ImGui_GetMainViewport()->WorkSize.y}, ImGuiCond_Always);
-    ImGui_Begin("Large", NULL, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
-    const bool clicked = show_picture(app, ImGui_GetContentRegionAvail().y);
-    app->large = !clicked && !ImGui_IsKeyPressed(ImGuiKey_Escape);
-    ImGui_End();
+    switch (window) {
+    case WINDOW_NODES:
+        if (show_nodes(&app->editor, &app->graph)) {
+            show_change(app);
+        }
+        break;
+    case WINDOW_PICTURE: show_picture_window(app); break;
+    case WINDOW_ANIMATION: show_time(app); break;
+    case WINDOW_PALETTE: show_palette(app); break;
+    case WINDOW_VARIATIONS: show_variations(app); break;
+    case WINDOW_COUNT: break;
+    }
 }
 
 static void draw(App *app)
@@ -1032,23 +1021,26 @@ static void draw(App *app)
     interface_begin();
     undo_or_redo(app);
     editor_watch(&app->graph);
-    const MenuState state = {history_can_go(&app->history, -1), history_can_go(&app->history, 1), app->choosing};
-    run_command(app, menu_show(state));
-    const float width = ImGui_GetIO()->DisplaySize.x;
-    const float panel = SDL_min(ImGui_GetFontSize() * 16, width / 2);
-    if (app->choosing) {
-        show_variations(app, width - panel);
-    } else if (app->large && app->shown != SHOW_SEPARATE) {
-        show_large(app, width - panel);
-    } else if (show_nodes(&app->editor, &app->graph, width - panel)) {
-        show_change(app);
+    const MenuState state = {history_can_go(&app->history, -1), history_can_go(&app->history, 1)};
+    run_command(app, menu_show(state, &app->brightness));
+    windows_show_space();
+    for (int i = 0; i < WINDOW_COUNT; i++) {
+        // Without an animation, there is more room for the rest.
+        if (i == WINDOW_ANIMATION && animation_timing(&app->graph).frames == 1) {
+            continue;
+        }
+        if (windows_begin((WindowKind)i)) {
+            show_window(app, (WindowKind)i);
+            windows_end();
+        }
+        if (i == WINDOW_NODES) {
+            update_marks(app);
+        }
     }
     if (app->editor.wants_drawing) {
         app->editor.wants_drawing = false;
         open_ask(app->window, ANSWER_DRAWING);
     }
-    update_marks(app);
-    show_panel(app, panel);
     show_export(app);
     eyedropper_show();
     // A whole drag is one step. Without the mouse, a change is remembered when it gets quiet.
