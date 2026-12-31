@@ -74,6 +74,7 @@ typedef struct {
     Side side;
     int to;
     double distance;
+    double shift; // Along that side: to the right or down.
 } Attachment;
 
 // Each input holds the index of the node connected to it, or NO_NODE.

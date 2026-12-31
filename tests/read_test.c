@@ -324,6 +324,29 @@ static void check_together(void)
     }
 }
 
+// A shift along the side must do the same as a Move node before Combine.
+static void check_shift(void)
+{
+    static const struct {
+        const char *shifted, *moved;
+    } cases[] = {
+        {"b = Combine l a left_of l distance -2 shift 5\no = Output b",
+            "m = Move a down 5\nb = Combine l m left_of l distance -2\no = Output b"},
+        {"b = Combine l a\nattach b 2 above 1 shift -3\no = Output b",
+            "m = Move a right -3\nb = Combine l m above l\no = Output b"},
+        {"b = Combine l a\nattach b 2 on 1 shift 6\no = Output b", "b = Combine l a on l\no = Output b"},
+    };
+    bool same = true;
+    for (int i = 0; i < 3; i++) {
+        Image shifted = {0}, moved = {0};
+        same = draw(cases[i].shifted, &shifted) && draw(cases[i].moved, &moved) && same
+            && count_changes(&shifted, &moved, false) + count_changes(&shifted, &moved, true) == 0;
+        image_free(&shifted);
+        image_free(&moved);
+    }
+    check(same, "a shift along the side does the same as Move, and nothing on the middle");
+}
+
 static void check_center(void)
 {
     // Two balls that are far from the middle, and the same two after each choice.
@@ -645,6 +668,7 @@ int main(void)
     check_together();
     check_shadows();
     check_center();
+    check_shift();
     check_crown_surface();
     check_one_layer("Shade", "light From_right", "light From_bottom");
     check_one_layer("Colorize", "palette Fire", "palette Classic");

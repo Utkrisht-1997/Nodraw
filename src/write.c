@@ -139,6 +139,10 @@ static void add_rows(Writer *writer, int group, int index)
             add(&writer->text, " distance");
             add_number(&writer->text, attached->distance);
         }
+        if (attached->shift != 0) {
+            add(&writer->text, " shift");
+            add_number(&writer->text, attached->shift);
+        }
         add(&writer->text, "\n");
     }
 }

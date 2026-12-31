@@ -135,8 +135,8 @@ static void check_combine(void)
         graph_set(&graph, ball, 0, 5 + i);
         graph_connect(&graph, ball, combine, rows[i]);
     }
-    graph_attach(&graph, combine, 4, (Attachment){SIDE_LEFT, 6, 2.5});
-    graph_attach(&graph, combine, 6, (Attachment){SIDE_BELOW, 1, 0});
+    graph_attach(&graph, combine, 4, (Attachment){SIDE_LEFT, 6, 2.5, -4});
+    graph_attach(&graph, combine, 6, (Attachment){SIDE_BELOW, 1, 0, 3});
     graph_attach(&graph, combine, 1, (Attachment){SIDE_MIDDLE, 2, -1});
     graph.nodes[combine].hidden_inputs[2] = true;
     graph.nodes[1].hidden = true;
@@ -149,7 +149,8 @@ static void check_combine(void)
     for (int i = 0; same && i < NODE_MAX_INPUTS; i++) {
         const Attachment *left = &a->attached[i], *right = &b->attached[i];
         same = (a->inputs[i] == NO_NODE) == (b->inputs[i] == NO_NODE) && a->hidden_inputs[i] == b->hidden_inputs[i]
-            && left->side == right->side && left->to == right->to && left->distance == right->distance;
+            && left->side == right->side && left->to == right->to && left->distance == right->distance
+            && left->shift == right->shift;
     }
     check(same, "free dots, eyes and attached objects of Combine are the same");
     check(same && again.nodes[1].hidden && !again.nodes[2].hidden && !b->hidden, "so are the eyes of nodes");
@@ -187,6 +188,7 @@ static bool same_node(const Graph *a, int i, const Graph *b, int j)
             && graph_box(a, left->inputs[k], left->group) == NO_NODE;
         same = same_path(a, left->inputs[k], b, right->inputs[k]) && left->hidden_inputs[k] == right->hidden_inputs[k]
             && here->side == there->side && here->to == there->to && here->distance == there->distance
+            && here->shift == there->shift
             && (left->kind != NODE_COMBINE || (left->open[k] || outside) == right->open[k]);
     }
     return same;
@@ -227,7 +229,7 @@ static void change_randomly(Graph *graph)
             graph_set_line(graph, NO_NODE, a, row);
         }
     } else if (action == 6) {
-        graph_attach(graph, a, row, (Attachment){(Side)(1 + rand() % 5), rand() % 4, rand() % 5 - 2});
+        graph_attach(graph, a, row, (Attachment){(Side)(1 + rand() % 5), rand() % 4, rand() % 5 - 2, rand() % 3});
     } else if (action == 7) {
         node->hidden = node->kind != NODE_GROUP && !node->hidden;
         node->placed = true;

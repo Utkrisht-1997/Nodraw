@@ -1159,6 +1159,17 @@ static bool can_attach(const Graph *graph, int index, int input, int to)
     return to != input && graph_attach(&copy, index, input, (Attachment){SIDE_ABOVE, to, 0});
 }
 
+// Released becomes true at the end of a drag.
+static bool show_length(const char *id, const char *format, double *length, bool *released)
+{
+    float value = (float)*length;
+    ImGui_SetNextItemWidth(ImGui_GetFontSize() * 9);
+    const bool changed = ImGui_SliderFloatEx(id, &value, -16, 16, format, 0);
+    *length = changed ? value : *length;
+    *released = *released || ImGui_IsItemDeactivatedAfterEdit();
+    return changed;
+}
+
 // A right click on a name in a Combine box attaches that object to another one.
 // Returns true if something changed.
 static bool show_attach_menu(Editor *editor, Graph *graph, ImDrawList *list, float u)
@@ -1218,13 +1229,10 @@ static bool show_attach_menu(Editor *editor, Graph *graph, ImDrawList *list, flo
         ImGui_PopID();
     }
     if (attached.side != SIDE_NONE && attached.side != SIDE_MIDDLE) {
-        float distance = (float)attached.distance;
-        ImGui_SetNextItemWidth(ImGui_GetFontSize() * 9);
-        if (ImGui_SliderFloatEx("##distance", &distance, -16, 16, "Distance  %.0f", 0)) {
-            attached.distance = distance;
-            changed = true;
-        }
-        released = ImGui_IsItemDeactivatedAfterEdit();
+        const bool sideways = attached.side == SIDE_LEFT || attached.side == SIDE_RIGHT;
+        const bool slid = show_length("##distance", "Distance  %.0f", &attached.distance, &released);
+        changed = show_length("##shift", sideways ? "Down  %.0f" : "Right  %.0f", &attached.shift, &released) || slid
+            || changed;
     }
     ImGui_EndPopup();
     changed = changed && graph_attach(graph, index, row, attached);
