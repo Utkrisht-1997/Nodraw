@@ -65,7 +65,7 @@ static void check_axis(void)
         static Graph graph, again;
         char text[200];
         ReadError error = {0};
-        int node, input;
+        int node = 0, input = 0;
         snprintf(text, sizeof(text), "r = Rectangle\nx = Axis degrees 30\nb = Group\n  m = Move r\n"
             "  n = Mirror %s\nend\no = Output b", lines[i]);
         bool same = graph_read(&graph, text, 0, &error) && write_and_read(&graph, &again)
