@@ -10,7 +10,7 @@ Nodraw makes a picture out of nodes. Each node does one small thing: it makes a 
 2. Right-click on the empty area of the nodes, and choose Shapes > Ellipse. A new node appears.
 3. Drag from the green dot at its right to the dot of Output. The picture shows your shape.
 4. Click on the node. The Inspector at the right shows its settings. Drag Width and Height.
-5. Add Look > Colorize or Look > Material, and connect it between the two others.
+5. Add Look > Colorize or Look > Material, and connect it between the two others. For your own color, choose Custom at Palette.
 6. Add another shape, and put both together with Place > Combine.
 7. Finish with Look > Outline, just before Output.
 
@@ -34,7 +34,7 @@ The easiest way to learn is to choose something under File > New from an example
 | Ctrl and a click on a number in the Inspector | Type it |
 | Delete | Delete the selected nodes |
 | F1 | Help for the selected node |
-| Ctrl+N, Ctrl+O, Ctrl+S | New, open, save |
+| Ctrl+N, Ctrl+O, Ctrl+S | New, open, save. The last files are under File > Open recent |
 | Ctrl+Shift+S | Save as another file |
 | Ctrl+E | Export |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
