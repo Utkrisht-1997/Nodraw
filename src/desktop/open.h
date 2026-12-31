@@ -12,6 +12,7 @@ typedef enum {
     ANSWER_OPEN,
     ANSWER_SAVE,
     ANSWER_PICTURE,
+    ANSWER_LAYERS,
     ANSWER_COUNT,
 } Answer;
 
@@ -21,6 +22,9 @@ void open_ask(SDL_Window *window);
 
 // The same for a new file or one that will be replaced. Name is what it suggests.
 void save_ask(SDL_Window *window, Answer answer, const char *name);
+
+// The same for a folder. It starts in this one, or wherever the system likes for NULL.
+void folder_ask(SDL_Window *window, const char *folder);
 
 // Adds .txt if the name has no ending. Returns the path that was used, which must be freed with SDL_free,
 // or NULL if nothing was saved. SDL_GetError then says why.

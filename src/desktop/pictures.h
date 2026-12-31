@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#ifndef NODRAW_PICTURES_H
+#define NODRAW_PICTURES_H
+
+#include "graph.h"
+
+#include <SDL3/SDL.h>
+
+// Saves every layer of the finished picture into this folder, as "sword_1_blade.png" if the name is "sword". Asks
+// before it replaces files. Returns how many pictures were saved: 0 if the user said no, or -1 if something
+// went wrong. SDL_GetError then says what.
+int save_layers(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name);
+
+#endif

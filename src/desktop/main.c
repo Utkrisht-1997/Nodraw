@@ -4,6 +4,7 @@
 #include "history.h"
 #include "interface.h"
 #include "open.h"
+#include "pictures.h"
 #include "read.h"
 #include "run.h"
 #include "view.h"
@@ -65,6 +66,7 @@ typedef struct {
     bool running;
     char name[128];   // Of the open file, for the title.
     char *path;       // Where Ctrl+S saves. NULL if it has to ask.
+    char *folder;       // Where the layers were saved last, or NULL.
     char *picture_path; // Of the last saved picture of this file, or NULL.
     char note[160];     // Says that the picture was saved, until it changes.
     char *saved_text; // What the open file would be without any changes.
@@ -268,8 +270,20 @@ static bool save_file(App *app, const char *path)
     return true;
 }
 
-// Suggests the name of the last picture, or else that of the open file.
-static void ask_to_save_picture(App *app)
+// The path of the open file without its ending. The caller must free it with SDL_free.
+static char *picture_name(const App *app)
+{
+    const char *path = app->path != NULL ? app->path : "picture.txt";
+    const char *ending = SDL_strrchr(open_file_name(path), '.');
+    char *name = SDL_strdup(path);
+    if (name != NULL && ending != NULL) {
+        name[ending - path] = '\0';
+    }
+    return name;
+}
+
+// Suggests the name of the last picture, or else that of the open file. For the layers, it only asks for a folder.
+static void ask_to_save_picture(App *app, Answer answer)
 {
     const int output = graph_output(&app->graph);
     int node, input;
@@ -278,13 +292,15 @@ static void ask_to_save_picture(App *app)
             "Nothing reaches the Output yet. The line at the bottom says what is missing.", app->window);
         return;
     }
-    const char *path = app->path != NULL ? app->path : "picture.txt";
-    const char *ending = SDL_strrchr(open_file_name(path), '.');
-    const int length = (int)(ending != NULL ? (size_t)(ending - path) : SDL_strlen(path));
-    char *name = NULL;
-    SDL_asprintf(&name, "%.*s.png", length, path);
-    save_ask(app->window, ANSWER_PICTURE, app->picture_path != NULL ? app->picture_path : name);
+    if (answer == ANSWER_LAYERS) {
+        folder_ask(app->window, app->folder);
+        return;
+    }
+    char *name = picture_name(app), *full = NULL;
+    SDL_asprintf(&full, "%s.png", name);
+    save_ask(app->window, ANSWER_PICTURE, app->picture_path != NULL ? app->picture_path : full);
     SDL_free(name);
+    SDL_free(full);
 }
 
 // Always what reaches the Output, also in another view.
@@ -305,6 +321,20 @@ static void save_finished_picture(App *app, const char *path)
     SDL_snprintf(app->note, sizeof(app->note), "Saved %s", open_file_name(saved));
     SDL_free(app->picture_path);
     app->picture_path = saved;
+}
+
+static void save_all_layers(App *app, const char *folder)
+{
+    char *name = picture_name(app);
+    const int count = save_layers(app->window, &app->graph, graph_output(&app->graph), folder, open_file_name(name));
+    SDL_free(name);
+    if (count < 0) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Not every layer was saved", SDL_GetError(), app->window);
+    } else if (count > 0) {
+        SDL_snprintf(app->note, sizeof(app->note), "Saved %d pictures", count);
+    }
+    SDL_free(app->folder);
+    app->folder = SDL_strdup(folder);
 }
 
 // Another file must not replace the picture of this one.
@@ -430,6 +460,8 @@ static void handle_event(App *app, const SDL_Event *event)
             ask_and_leave(app, event->user.data1);
         } else if (event->user.code == ANSWER_PICTURE) {
             save_finished_picture(app, event->user.data1);
+        } else if (event->user.code == ANSWER_LAYERS) {
+            save_all_layers(app, event->user.data1);
         } else if (save_file(app, event->user.data1) && app->leaving) {
             leave(app);
         }
@@ -582,7 +614,11 @@ static void show_panel(App *app, float width)
         ask_to_save(app);
     }
     if (ImGui_Button("Save picture...")) {
-        ask_to_save_picture(app);
+        ask_to_save_picture(app, ANSWER_PICTURE);
+    }
+    ImGui_SameLine();
+    if (ImGui_Button("Save layers...")) {
+        ask_to_save_picture(app, ANSWER_LAYERS);
     }
     static const char *const names[] = {"Undo", "Redo"};
     for (int i = 0; i < 2; i++) {
@@ -698,6 +734,7 @@ int main(int argc, char **argv)
     free(app.saved_text);
     SDL_free(app.path);
     SDL_free(app.picture_path);
+    SDL_free(app.folder);
     SDL_free(app.next);
     SDL_DestroyTexture(app.picture);
     SDL_DestroyTexture(app.before);
