@@ -208,8 +208,14 @@ bool windows_begin(WindowKind window)
     }
     // Only for a window that isn't in a place with the others. The help begins like that.
     const float size = ImGui_GetFontSize();
-    ImGui_SetNextWindowSize(window == WINDOW_HELP ? (ImVec2){size * 42, size * 34} : (ImVec2){size * 24, size * 18},
+    ImGui_SetNextWindowSize(window == WINDOW_HELP ? (ImVec2){size * 40, size * 34} : (ImVec2){size * 24, size * 18},
         ImGuiCond_FirstUseEver);
+    if (window == WINDOW_HELP) {
+        // At the right, so that the nodes stay visible.
+        const ImGuiViewport *screen = ImGui_GetMainViewport();
+        ImGui_SetNextWindowPos((ImVec2){SDL_max(0, screen->WorkSize.x - size * 41), screen->WorkPos.y + size * 2},
+            ImGuiCond_FirstUseEver);
+    }
     // The wheel zooms the nodes and the picture.
     const bool zooms = window == WINDOW_NODES || window == WINDOW_PICTURE;
     ImGui_PushStyleVarImVec2(ImGuiStyleVar_WindowPadding,

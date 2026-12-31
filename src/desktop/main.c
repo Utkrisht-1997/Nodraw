@@ -627,6 +627,11 @@ static void run_command(App *app, Command command)
     case COMMAND_REDO: app->direction = 1; break;
     case COMMAND_RESET: reset(app); break;
     case COMMAND_HELP: help_window_open(NULL); break;
+    case COMMAND_NODE_HELP: {
+        const int node = app->editor.selected;
+        help_window_open(node != NO_NODE ? node_info(app->graph.nodes[node].kind)->name : NULL);
+        break;
+    }
     case COMMAND_FIRST_STEPS: help_window_open("First steps"); break;
     case COMMAND_KEYS: help_window_open("Mouse and keys"); break;
     case COMMAND_NONE:

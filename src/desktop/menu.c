@@ -24,7 +24,8 @@ static const Entry entries[COMMAND_COUNT] = {
     [COMMAND_UNDO] = {"Edit", "Undo", "Ctrl+Z", SDLK_Z, false, false},
     [COMMAND_REDO] = {"Edit", "Redo", "Ctrl+Y", SDLK_Y, false, true},
     [COMMAND_RESET] = {"Edit", "Undo everything", NULL, 0, false, false},
-    [COMMAND_HELP] = {"Help", "Search the help", NULL, 0, false, true},
+    [COMMAND_HELP] = {"Help", "Search the help", NULL, 0, false, false},
+    [COMMAND_NODE_HELP] = {"Help", "Help for the selected node", "F1", 0, false, true},
     [COMMAND_FIRST_STEPS] = {"Help", "First steps", NULL, 0, false, false},
     [COMMAND_KEYS] = {"Help", "Mouse and keys", NULL, 0, false, false},
 };
@@ -92,6 +93,9 @@ Command menu_show(MenuState state, bool *small_pictures, int *brightness)
 Command menu_find_key(const SDL_KeyboardEvent *key)
 {
     const bool shift = (key->mod & SDL_KMOD_SHIFT) != 0;
+    if (key->key == SDLK_F1 && !key->repeat) {
+        return COMMAND_NODE_HELP;
+    }
     if ((key->mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) == 0) {
         return COMMAND_NONE;
     }
