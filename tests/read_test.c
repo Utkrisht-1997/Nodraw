@@ -484,6 +484,77 @@ static void check_axis(void)
     check_error("m = Mirror", 1, "Mirror needs 1 node, not 0");
 }
 
+// Gives the box around everything that is visible.
+static bool find_box(const char *end, int box[4])
+{
+    Image image = {0};
+    const bool made = draw(end, &image);
+    box[0] = box[1] = 32;
+    box[2] = box[3] = -1;
+    for (int i = 0; made && i < 32 * 32; i++) {
+        if (image.pixels[i].a > 0) {
+            box[0] = i % 32 < box[0] ? i % 32 : box[0];
+            box[1] = i / 32 < box[1] ? i / 32 : box[1];
+            box[2] = i % 32 > box[2] ? i % 32 : box[2];
+            box[3] = i / 32 > box[3] ? i / 32 : box[3];
+        }
+    }
+    image_free(&image);
+    return made;
+}
+
+static void check_rotate_3d(void)
+{
+    static const struct {
+        const char *text;
+        int left, top, right, bottom;
+    } cases[] = {
+        // 12 / 2 pixels of the front, and 0.87 of the side.
+        {"n = Rotate_3D b degrees 60", 13, 6, 19, 25},
+        {"n = Rotate_3D b degrees -60", 13, 6, 19, 25},
+        {"n = Rotate_3D b degrees 120", 13, 6, 19, 25},
+        {"n = Rotate_3D b degrees 90 depth 4", 14, 6, 17, 25},
+        {"n = Rotate_3D b degrees -90 depth 4", 14, 6, 17, 25},
+        // The middle also gets closer to the line, from 6 pixels to 3.
+        {"m = Move b right 6\nn = Rotate_3D m degrees 60 depth 4", 15, 6, 23, 25},
+        {"x = Axis point_right 8\nn = Rotate_3D b x degrees 180", 26, 6, 31, 25},
+        {"x = Axis point_down 4 degrees 90\nn = Rotate_3D b x degrees 90 depth 2", 10, 19, 21, 20},
+        // A slanted shape is as high as before, also if only its edge is visible.
+        {"t = Rotate b degrees 45\nn = Rotate_3D t degrees 90 depth 2", 15, 5, 16, 27},
+    };
+    bool right = true;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        char text[320];
+        int box[4];
+        snprintf(text, sizeof(text), "b = Rectangle width 12 height 20\n%s\no = Output n", cases[i].text);
+        right = find_box(text, box) && right;
+        printf("3D %d: %d %d %d %d\n", (int)i, box[0], box[1], box[2], box[3]);
+        right = right && box[0] == cases[i].left && box[1] == cases[i].top && box[2] == cases[i].right
+            && box[3] == cases[i].bottom;
+    }
+    check(right, "Rotate 3D gets narrower until only the side is visible");
+
+    static const char *const same[][2] = {
+        {"n = Rotate_3D l degrees 0 depth 9\no = Output n", "o = Output l"},
+        {"n = Rotate_3D l degrees 180\no = Output n", "n = Mirror l\no = Output n"},
+        {"h = Rectangle width 4 height 4\nc = Cut a h\nn = Rotate_3D c degrees 70 depth 3\no = Output n",
+            "n = Rotate_3D a degrees 70 depth 3\no = Output n"},
+    };
+    static const char *const names[] = {"at 0 degrees, nothing changes", "from behind, it is mirrored",
+        "from the side, a hole is covered"};
+    for (int i = 0; i < 3; i++) {
+        Image a = {0}, b = {0};
+        right = draw(same[i][0], &a) && draw(same[i][1], &b);
+        for (int j = 0; right && j < 32 * 32; j++) {
+            // The colors around a hole differ.
+            right = i == 2 ? a.pixels[j].a == b.pixels[j].a : memcmp(&a.pixels[j], &b.pixels[j], sizeof(Color)) == 0;
+        }
+        check(right, names[i]);
+        image_free(&a);
+        image_free(&b);
+    }
+}
+
 // The nodes behind Rotate move its point as well.
 static void check_points(void)
 {
@@ -536,6 +607,8 @@ static void check_lines(void)
         // A selected Rotate has only a cross, but its selected Axis has a line.
         {"r = Rotate a x degrees 30\no = Output r", 3, 1, {{19, 14}, {19, 14}}},
         {"r = Rotate a x degrees 30\nn = Move r down 5\no = Output n", 1, 1, {{19, 19}, {20, 19}}},
+        {"r = Rotate_3D a\nn = Move r down 5\no = Output n", 3, 1, {{16, 21}, {16, 20}}},
+        {"r = Rotate_3D m degrees 60\no = Output r", 1, 1, {{17.5, 14}, {18, 14}}},
         // Without a visible object, it is where its settings say.
         {"o = Output a", 1, 1, {{19, 14}, {20, 14}}},
         {"o = Output a", 2, 0, {{0, 0}, {0, 0}}},
@@ -912,6 +985,7 @@ int main(void)
     check_edges();
     check_rotate();
     check_axis();
+    check_rotate_3d();
     check_points();
     check_lines();
     check_smooth();
