@@ -88,7 +88,13 @@ For arms and legs, use Bend for the elbow or the knee, and Rotate for the should
 
 ## Palette
 
-A palette is a list of colors, and the picture only uses these. That makes different drawings fit together. Open the window with View > Palette.
+Open the window with View > Palette. It has two tabs.
+
+For Colorize shows palettes with the four shades of one thing, such as Leaf, Gold or Skin. Select a Colorize node, and click on one to use it there. The same list is in the Inspector.
+
+To make your own, open New palette. Choose the Color. Nodraw makes the other three shades from it, unless you choose them too. Write a name, and click on Keep. It is then there in all of your drawings. The same name again replaces the old one. Right-click on one of yours to remove it. Drawings that use it keep their colors.
+
+Colors is about the whole picture. It is a list of colors, and the picture only uses these. That makes different drawings fit together.
 
 Open palette takes a .hex file with colors, for example from the website Lospec. Save palette makes such a file. From picture makes a list of all colors that are in the picture now. Remove all allows every color again.
 
@@ -514,7 +520,7 @@ Gives something your own color, with the right shades for light and shadow.
 
 | Setting | What it does |
 |---|---|
-| Palette | The four shades from dark to bright. There are many ready ones, such as Leaf or Water. Custom takes your color. Plain takes it without any light and shadow. Classic and Fire give every material another color |
+| Palette | The four shades from dark to bright. There are many ready ones, such as Leaf or Water, and those that you made in View > Palette. Custom takes your color. Plain takes it without any light and shadow. Classic and Fire give every material another color |
 | Color | The color. Click on it to choose another one, or to pick it from the picture |
 | Darkest, Dark, Brightest | The shades. Automatic means that Nodraw makes them from Color. Click on one to choose it yourself |
 | Shine | Only for the lamps in a game: how strongly it glints, like metal or water |

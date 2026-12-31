@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "shades.h"
 
+#include "library.h"
 #include "part.h"
+#include "settings.h"
 
 #include <SDL3/SDL.h>
 #include <dcimgui.h>
@@ -41,6 +43,37 @@ static const Shades ready[] = {
     {"Amethyst", {0xA86CD6, 0x3A1E5E, 0x6A3A9A, 0xE8C2FA, 70}},
     {"Night", {0x384478, 0x12142A, 0x20264A, 0x6478B0, 0}},
 };
+
+// Reads those of the user again if something has changed. The names belong to the library.
+static const Shades *find_own(int *count)
+{
+    static Shades *own;
+    static int read_count, version = -1;
+    const char *const *names = library_names(LIBRARY_PALETTES);
+    if (version != library_version()) {
+        version = library_version();
+        read_count = 0;
+        for (int i = 0; names[i] != NULL; i++) {
+            Shades *more = SDL_realloc(own, (size_t)(read_count + 1) * sizeof(Shades));
+            char *text = more != NULL ? library_load(LIBRARY_PALETTES, names[i]) : NULL;
+            own = more != NULL ? more : own;
+            Shades one = {names[i], {0}};
+            int *v = one.values;
+            bool right = text != NULL && SDL_sscanf(text, "%d %d %d %d %d", v, v + 1, v + 2, v + 3, v + 4) == VALUES
+                && v[0] >= 0;
+            // Somebody may have changed the file.
+            for (int j = 0; j < VALUES; j++) {
+                right = right && v[j] >= -1 && v[j] <= (j == VALUES - 1 ? 100 : 0xFFFFFF);
+            }
+            if (right) {
+                own[read_count++] = one;
+            }
+            SDL_free(text);
+        }
+    }
+    *count = read_count;
+    return own;
+}
 
 static bool is_used(const Shades *shades, const Node *node)
 {
@@ -84,13 +117,17 @@ static bool show_row(const Shades *shades, bool used)
     return clicked;
 }
 
-// Returns the one that the user clicks on, or NULL.
-static const Shades *show_list(const Shades *list, int count, const Node *node)
+// Returns the one that the user clicks on, or NULL. Node can be NULL. Removed gets the name of one that has to go.
+static const Shades *show_list(const Shades *list, int count, const Node *node, const char **removed)
 {
     const Shades *taken = NULL;
     for (int i = 0; i < count; i++) {
         ImGui_PushIDInt(i);
-        taken = show_row(&list[i], is_used(&list[i], node)) ? &list[i] : taken;
+        taken = show_row(&list[i], node != NULL && is_used(&list[i], node)) ? &list[i] : taken;
+        if (removed != NULL && ImGui_BeginPopupContextItem()) {
+            *removed = ImGui_MenuItem("Remove from my palettes") ? list[i].name : *removed;
+            ImGui_EndPopup();
+        }
         ImGui_PopID();
     }
     return taken;
@@ -99,9 +136,14 @@ static const Shades *show_list(const Shades *list, int count, const Node *node)
 bool shades_choose(Node *node)
 {
     const char *const *choices = node_info(NODE_COLORIZE)->settings[0].choices;
+    int own_count;
+    const Shades *own = find_own(&own_count), *taken = NULL;
     const char *title = choices[(int)node->settings[0]];
     for (size_t i = 0; i < SDL_arraysize(ready); i++) {
         title = is_used(&ready[i], node) ? ready[i].name : title;
+    }
+    for (int i = 0; i < own_count; i++) {
+        title = is_used(&own[i], node) ? own[i].name : title;
     }
     if (!ImGui_BeginCombo("##palette", title, ImGuiComboFlags_HeightLarge)) {
         return false;
@@ -113,8 +155,15 @@ bool shades_choose(Node *node)
         choice = ImGui_SelectableEx(choices[i], choices[i] == title, 0, (ImVec2){0, 0}) ? i : choice;
         ImGui_SetItemTooltip("%s", helps[i]);
     }
+    if (own_count > 0) {
+        ImGui_SeparatorText("My palettes");
+        ImGui_PushID("own");
+        taken = show_list(own, own_count, node, NULL);
+        ImGui_PopID();
+    }
     ImGui_SeparatorText("Ready palettes");
-    const Shades *taken = show_list(ready, (int)SDL_arraysize(ready), node);
+    const Shades *other = show_list(ready, (int)SDL_arraysize(ready), node, NULL);
+    taken = other != NULL ? other : taken;
     ImGui_EndCombo();
     if (taken != NULL) {
         use(taken, node);
@@ -122,4 +171,75 @@ bool shades_choose(Node *node)
         node->settings[0] = choice;
     }
     return taken != NULL || choice >= 0;
+}
+
+// Lets the user change the four shades and keep them. The node in this graph is only for that.
+static void show_new(Graph *shelf, const Node *node)
+{
+    static char name[48];
+    for (int i = 1; i <= VALUES; i++) {
+        show_setting(shelf, 0, i, false);
+    }
+    ImGui_BeginDisabled(node == NULL || node->settings[0] < CUSTOM);
+    if (ImGui_ButtonEx("Take from the selected node", (ImVec2){-1, 0})) {
+        SDL_memcpy(shelf->nodes[0].settings + 1, node->settings + 1, VALUES * sizeof(double));
+    }
+    ImGui_EndDisabled();
+    ImGui_SetNextItemWidth(-4 * ImGui_GetFontSize());
+    ImGui_InputTextWithHint("##name", "Name", name, sizeof(name), 0);
+    ImGui_SameLine();
+    ImGui_BeginDisabled(name[0] == '\0');
+    if (ImGui_ButtonEx("Keep", (ImVec2){-1, 0})) {
+        const double *values = shelf->nodes[0].settings + 1;
+        char text[80];
+        SDL_snprintf(text, sizeof(text), "%d %d %d %d %d\n", (int)values[0], (int)values[1], (int)values[2],
+            (int)values[3], (int)values[4]);
+        if (library_save(LIBRARY_PALETTES, name, text)) {
+            name[0] = '\0';
+        }
+    }
+    ImGui_EndDisabled();
+    ImGui_SetItemTooltip("Keeps it under this name, for all of your drawings");
+}
+
+bool shades_show(Graph *graph, int index)
+{
+    // Too big for the stack on Windows.
+    static Graph shelf;
+    if (shelf.count == 0) {
+        graph_add(&shelf, NODE_COLORIZE);
+        shelf.nodes[0].settings[0] = CUSTOM;
+    }
+    Node *node = index != NO_NODE && graph->nodes[index].kind == NODE_COLORIZE ? &graph->nodes[index] : NULL;
+    ImGui_PushStyleColor(ImGuiCol_Text, ImGui_GetColorU32(ImGuiCol_TextDisabled));
+    ImGui_TextWrapped(node != NULL ? "Click on one to use it for the selected node."
+                                   : "Select a Colorize node, and click on one to use it there.");
+    ImGui_PopStyleColor();
+    int count;
+    const Shades *own = find_own(&count), *taken = NULL;
+    const char *removed = NULL;
+    ImGui_SeparatorText("My palettes");
+    ImGui_PushID("own");
+    taken = show_list(own, count, node, &removed);
+    ImGui_PopID();
+    if (count == 0) {
+        ImGui_TextDisabled("None yet");
+    }
+    if (ImGui_CollapsingHeader("New palette", 0)) {
+        show_new(&shelf, node);
+    }
+    ImGui_SeparatorText("Ready palettes");
+    const Shades *other = show_list(ready, (int)SDL_arraysize(ready), node, NULL);
+    taken = other != NULL ? other : taken;
+    if (taken != NULL) {
+        // So a new one can begin with any other.
+        use(taken, &shelf.nodes[0]);
+    }
+    if (taken != NULL && node != NULL) {
+        use(taken, node);
+    }
+    if (removed != NULL) {
+        library_remove(LIBRARY_PALETTES, removed);
+    }
+    return taken != NULL && node != NULL;
 }
