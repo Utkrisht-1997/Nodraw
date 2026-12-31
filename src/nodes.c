@@ -163,6 +163,7 @@ static void swap_axes(Object *object)
         for (int j = 0; j < shape->count; j++) {
             shape->points[j] = (Point){shape->points[j].y, shape->points[j].x};
         }
+        shape->mark = (Point){shape->mark.y, shape->mark.x};
     }
 }
 
@@ -378,6 +379,7 @@ static bool run_scale(const double *settings, const Value *const *inputs, Value 
         for (int j = 0; j < shape->count; j++) {
             shape->points[j] = (Point){shape->points[j].x * wider, shape->points[j].y * higher};
         }
+        shape->mark = (Point){shape->mark.x * wider, shape->mark.y * higher};
         // Otherwise a larger ball would become flat in the middle.
         if (before > 0) {
             object->layers[i].surface.size *= narrow_side(&object->layers[i]) / before;
@@ -399,6 +401,7 @@ static bool run_mirror(const double *settings, const Value *const *inputs, Value
         for (int j = 0; j < shape->count; j++) {
             shape->points[j] = (Point){shape->points[j].x * x_sign, shape->points[j].y * -x_sign};
         }
+        shape->mark = (Point){shape->mark.x * x_sign, shape->mark.y * -x_sign};
     }
     return true;
 }
@@ -428,7 +431,7 @@ static Point taper_point(const Taper *taper, Point point)
 
 static Shape taper_shape(const Taper *taper, const Shape *old)
 {
-    Shape shape = {.thickness = old->thickness};
+    Shape shape = {.thickness = old->thickness, .mark = taper_point(taper, old->mark), .marked = old->marked};
     // A side that crosses the start needs a corner there, or it could not bend.
     int room = SHAPE_MAX_POINTS - old->count;
     for (int i = 0; i < old->count; i++) {
@@ -705,6 +708,27 @@ bool object_shade(const Object *object, int canvas, ShadedImage *shaded)
     created = created && shade_layers(placed.layers, placed.count, NULL, shaded);
     object_free(&placed);
     return created;
+}
+
+int object_marks(const Object *object, int canvas, Point *marks, int count, int max)
+{
+    // Only after this, everything is where it is drawn.
+    Object placed;
+    const bool made = object_create(&placed, object->layers, object->count)
+        && place_groups(&placed, (Point){canvas / 2.0, canvas / 2.0});
+    for (int i = 0; made && i < placed.count; i++) {
+        const Shape *shape = &placed.layers[i].shape;
+        bool wanted = shape->marked && shape->count > 0 && !placed.layers[i].hidden && count < max;
+        // Every layer of an object has the same mark, but lining up with the pixels can move them apart a little.
+        for (int j = 0; j < count; j++) {
+            wanted = wanted && hypot(shape->mark.x - marks[j].x, shape->mark.y - marks[j].y) > 1.5;
+        }
+        if (wanted) {
+            marks[count++] = shape->mark;
+        }
+    }
+    object_free(&placed);
+    return count;
 }
 
 bool object_draw(const Object *object, int canvas, Image *image)

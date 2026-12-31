@@ -422,6 +422,39 @@ static void check_rotate(void)
     image_free(&middle);
 }
 
+// The nodes behind Rotate move its point as well. Lining up with the pixels can move it by less than a pixel.
+static void check_points(void)
+{
+    static const struct {
+        const char *end;
+        int count;
+        Point first;
+    } cases[] = {
+        {"o = Output r", 1, {11, 19}},
+        {"m = Move r right 4 down 2\ns = Scale m size 200\no = Output s", 1, {14, 26}},
+        {"m = Mirror r\no = Output m", 1, {21, 19}},
+        {"s = Rotate r degrees 90\no = Output s", 1, {13, 11}},
+        {"t = Taper r amount 100 narrow_end Bottom\no = Output t", 1, {16 - 5 / 6.0, 19}},
+        {"m = Move r right 9\nc = Combine r m\no = Output c", 2, {11, 19}},
+        {"b = Rectangle width 4 height 4\nc = Combine b r right_of b distance 5\no = Output c", 1, {22.5, 19}},
+        {"hide r\no = Output r", 0, {0, 0}},
+        {"o = Output a", 0, {0, 0}},
+    };
+    bool right = true;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        char text[320];
+        snprintf(text, sizeof(text), "a = Rectangle width 9 height 9\nr = Rotate a degrees 0 point_right -5 "
+            "point_down 3\n%s", cases[i].end);
+        Graph graph;
+        ReadError error;
+        Point points[4] = {{0, 0}};
+        right = graph_read(&graph, text, 0, &error) && right
+            && graph_find_points(&graph, 1, graph.count - 1, points, 4) == cases[i].count
+            && fabs(points[0].x - cases[i].first.x) < 1 && fabs(points[0].y - cases[i].first.y) < 1;
+    }
+    check(right, "the point of Rotate stays with its object");
+}
+
 static void check_center(void)
 {
     // Two balls that are far from the middle, and the same two after each choice.
@@ -747,6 +780,7 @@ int main(void)
     check_hollow();
     check_edges();
     check_rotate();
+    check_points();
     check_crown_surface();
     check_one_layer("Shade", "light From_right", "light From_bottom");
     check_one_layer("Colorize", "palette Fire", "palette Classic");

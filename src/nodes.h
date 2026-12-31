@@ -23,6 +23,10 @@ bool object_shade(const Object *object, int canvas, ShadedImage *shaded);
 // The caller must free them with image_free, even after a failure.
 bool object_draw(const Object *object, int canvas, Image *image);
 
+// Adds where the marks of the visible layers are in the picture to the ones that are already in there. Returns
+// how many there are now, but never more than max.
+int object_marks(const Object *object, int canvas, Point *marks, int count, int max);
+
 // Kind is the kind of node that made the value.
 void value_free(NodeKind kind, Value *value);
 
