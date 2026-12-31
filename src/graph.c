@@ -8,6 +8,7 @@ static const char *const palettes[] = {"Classic", "Fire", "Custom", "Plain", NUL
 static const char *const ends[] = {"Top", "Bottom", "Left", "Right", NULL};
 static const char *const lights[] = {"From top left", "From top", "From top right", "From right", "From bottom right",
     "From bottom", "From bottom left", "From left", "From the front", NULL};
+static const char *const ways[] = {"Both ways", "Left and right", "Up and down", NULL};
 static const char *const directions[] = {"Left and right", "Up and down", NULL};
 
 // After the first choice, these have the same order as Material and SurfaceKind.
@@ -26,6 +27,7 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_CUT] = {"Cut", VALUE_OBJECT, 2, {VALUE_OBJECT, VALUE_PART}},
     [NODE_LAYER] = {"Layer", VALUE_OBJECT, 1, {VALUE_OBJECT}},
     [NODE_MOVE] = {"Move", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Right", 0, -256, 256}, {"Down", 0, -256, 256}}},
+    [NODE_CENTER] = {"Center", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Direction", 0, 0, 2, ways}}},
     [NODE_ROTATE] = {"Rotate", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Degrees", 45, -360, 360}}},
     [NODE_SCALE] = {"Scale", VALUE_OBJECT, 1, {VALUE_OBJECT},
         {{"Size", 100, 10, 1000, NULL, false, true}, {"Width", 100, 10, 1000, NULL, false, true},

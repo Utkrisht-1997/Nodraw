@@ -9,5 +9,5 @@ Leaves = Combine Green Left Right
 Crown = Shade Leaves Light From_top_left Together 50 Shadows 3
 Low = Move Bark Down 13
 Tree = Combine Low Crown
-Middle = Move Tree Down -7
+Middle = Center Tree
 Result = Output Middle Canvas 32

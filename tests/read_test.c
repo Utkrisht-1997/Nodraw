@@ -6,6 +6,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int failures = 0;
@@ -323,6 +324,50 @@ static void check_together(void)
     }
 }
 
+static void check_center(void)
+{
+    // Two balls that are far from the middle, and the same two after each choice.
+    const char *form = "a = Ellipse width 8 height 8\nb = Move a right 9 down 3\nc = Combine a b\n"
+                       "d = Move c right %d down %d\ne = %s\no = Output e";
+    static const struct {
+        int right, down;
+        const char *node;
+    } cases[] = {{0, 0, "Center d"}, {-7, 5, "Center d"}, {-7, 0, "Center d direction Left_and_right"},
+        {3, -9, "Center d direction Up_and_down"}};
+    Image images[4] = {0};
+    bool ran = true;
+    for (int i = 0; i < 4; i++) {
+        char text[320];
+        snprintf(text, sizeof(text), form, cases[i].right, cases[i].down, cases[i].node);
+        Graph graph;
+        ReadError error;
+        ran = ran && graph_read(&graph, text, 0, &error) && graph_run(&graph, graph.count - 1, &images[i]);
+    }
+    int left = 32, right = -1, top = 32, bottom = -1;
+    for (int i = 0; ran && i < 32 * 32; i++) {
+        if (images[1].pixels[i].a > 0) {
+            left = i % 32 < left ? i % 32 : left;
+            right = i % 32 > right ? i % 32 : right;
+            top = i / 32 < top ? i / 32 : top;
+            bottom = i / 32;
+        }
+    }
+    // 17 pixels wide and 11 high, so one side has one pixel more.
+    check(abs(left - (31 - right)) == 1 && abs(top - (31 - bottom)) == 1, "Center puts an object in the middle");
+    check(ran && count_changes(&images[0], &images[1], false) + count_changes(&images[0], &images[1], true) == 0,
+        "it doesn't matter where the object was");
+    for (int i = 0; ran && i < 32 * 32; i++) {
+        const bool sideways = images[2].pixels[i].a == 0 || (i % 32 >= left && i % 32 <= right);
+        const bool down = images[3].pixels[i].a == 0 || (i / 32 >= top && i / 32 <= bottom);
+        ran = sideways && down;
+    }
+    check(ran && count_changes(&images[1], &images[2], true) > 0 && count_changes(&images[1], &images[3], true) > 0,
+        "it can center in only one direction");
+    for (int i = 0; i < 4; i++) {
+        image_free(&images[i]);
+    }
+}
+
 // How many pixels of the big, flat box are exactly one shade darker, because the small one throws a shadow.
 static int count_shadow(const char *shade, const char *end)
 {
@@ -599,6 +644,7 @@ int main(void)
     check_attached_order();
     check_together();
     check_shadows();
+    check_center();
     check_crown_surface();
     check_one_layer("Shade", "light From_right", "light From_bottom");
     check_one_layer("Colorize", "palette Fire", "palette Classic");
