@@ -9,6 +9,7 @@
 #include "points.h"
 #include "read.h"
 #include "run.h"
+#include "sheet.h"
 #include "timeline.h"
 #include "view.h"
 #include "write.h"
@@ -390,12 +391,13 @@ static void ask_to_save_picture(App *app, Answer answer)
     SDL_free(full);
 }
 
-// Always what reaches the Output, also in another view.
+// Always what reaches the Output, also in another view. For an animation, all frames are in one picture.
 static void save_finished_picture(App *app, const char *path)
 {
     Image image = {0};
     char *saved = NULL;
-    if (graph_run(&app->graph, graph_output(&app->graph), &image)) {
+    Sheet sheet;
+    if (sheet_draw(&app->graph, graph_output(&app->graph), DRAW_FINISHED, &image, &sheet)) {
         saved = save_picture(path, &image);
     } else {
         SDL_SetError("The picture can't be made.");
@@ -405,7 +407,12 @@ static void save_finished_picture(App *app, const char *path)
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Nothing was saved", SDL_GetError(), app->window);
         return;
     }
+    const int frames = animation_timing(&app->graph).frames;
     SDL_snprintf(app->note, sizeof(app->note), "Saved %s", open_file_name(saved));
+    if (frames > 1) {
+        SDL_snprintf(app->note, sizeof(app->note), "Saved %s\n%d frames, %d in each row", open_file_name(saved), frames,
+            sheet.columns);
+    }
     SDL_free(app->picture_path);
     app->picture_path = saved;
 }

@@ -3,6 +3,7 @@
 
 #include "open.h"
 #include "run.h"
+#include "sheet.h"
 #include "tileset.h"
 
 #define MAX_LAYERS 64
@@ -121,6 +122,20 @@ static bool save_tileset(const Node *output, const char *folder, const char *nam
     return saved;
 }
 
+// Saves a scene for Godot that plays the animation. The user has already agreed to replace the pictures, and the scene
+// must fit to them, so it is replaced too.
+static bool save_animation(const Graph *graph, Sheet sheet, const char *folder, const char *name)
+{
+    const size_t size = (size_t)sheet_write(graph, sheet, name, NULL, 0) + 1;
+    char *path = NULL, *text = SDL_malloc(size);
+    SDL_asprintf(&path, "%s/%s_animation.tscn", folder, name);
+    const bool saved = path != NULL && text != NULL && sheet_write(graph, sheet, name, text, size) > 0
+        && SDL_SaveFile(path, text, size - 1);
+    SDL_free(path);
+    SDL_free(text);
+    return saved;
+}
+
 int save_light(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name)
 {
     static const char *const names[LIGHT_PICTURES] = {"color", "normal", "height", "specular"};
@@ -129,8 +144,9 @@ int save_light(SDL_Window *window, const Graph *graph, int result, const char *f
     Image images[LIGHT_PICTURES] = {0};
     char *paths[LIGHT_PICTURES] = {0};
     bool made = true;
+    Sheet sheet = {1, 1};
     for (int i = 0; made && i < LIGHT_PICTURES; i++) {
-        made = graph_run_as(graph, result, drawings[i], &images[i]);
+        made = sheet_draw(graph, result, drawings[i], &images[i], &sheet);
     }
     for (int i = 0; made && i < LIGHT_PICTURES; i++) {
         if (has_pixels(&images[i])) {
@@ -142,6 +158,10 @@ int save_light(SDL_Window *window, const Graph *graph, int result, const char *f
     const int source = output->kind == NODE_OUTPUT ? output->inputs[0] : NO_NODE;
     if (made && saved == LIGHT_PICTURES && source != NO_NODE && graph->nodes[source].kind == NODE_TILESET
         && !save_tileset(output, folder, name)) {
+        return -1;
+    }
+    const bool moves = sheet.columns * sheet.rows > 1;
+    if (made && moves && saved == LIGHT_PICTURES && !save_animation(graph, sheet, folder, name)) {
         return -1;
     }
     return made ? saved : fail();

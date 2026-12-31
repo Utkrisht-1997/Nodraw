@@ -20,7 +20,7 @@ add_library(options INTERFACE)
 
 add_library(engine STATIC
   src/animation.c src/curve.c src/draw.c src/graph.c src/image.c src/nodes.c src/noise.c src/part.c src/png.c
-  src/point.c src/read.c src/run.c src/seed.c src/shade.c src/shape.c src/surface.c src/tileset.c src/token.c
+  src/point.c src/read.c src/run.c src/seed.c src/sheet.c src/shade.c src/shape.c src/surface.c src/tileset.c src/token.c
   src/write.c
   src/history.c)
 target_include_directories(engine PUBLIC src)
@@ -173,6 +173,10 @@ add_test(NAME gradient COMMAND gradient_test)
 add_executable(animation_test tests/animation_test.c)
 target_link_libraries(animation_test PRIVATE engine)
 add_test(NAME animation COMMAND animation_test)
+
+add_executable(sheet_test tests/sheet_test.c)
+target_link_libraries(sheet_test PRIVATE engine)
+add_test(NAME sheet COMMAND sheet_test)
 
 add_executable(tileset_test tests/tileset_test.c)
 target_link_libraries(tileset_test PRIVATE engine)
