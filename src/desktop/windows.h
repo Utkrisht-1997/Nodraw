@@ -12,6 +12,7 @@ typedef enum {
     WINDOW_PALETTE,
     WINDOW_VARIATIONS,
     WINDOW_INSPECTOR,
+    WINDOW_HELP,
     WINDOW_COUNT,
 } WindowKind;
 
@@ -39,6 +40,9 @@ const char *windows_name(WindowKind window);
 
 bool windows_is_open(WindowKind window);
 void windows_set_open(WindowKind window, bool open);
+
+// Opens it, and puts it in front of the others in the next frame.
+void windows_bring(WindowKind window);
 
 // Returns whether there is something to draw. If so, windows_end must follow.
 bool windows_begin(WindowKind window);

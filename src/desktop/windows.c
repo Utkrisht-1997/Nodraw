@@ -5,11 +5,14 @@
 #include <dcimgui.h>
 
 static const char *const names[WINDOW_COUNT] = {"Nodes", "Picture", "Animation", "Palette", "Variations",
-    "Inspector"};
-static const bool at_first[WINDOW_COUNT] = {true, true, true, false, false, true};
+    "Inspector", "Help"};
+static const bool at_first[WINDOW_COUNT] = {true, true, true, false, false, true, false};
 
 static bool open[WINDOW_COUNT];
 static bool resets;
+
+// The window that comes to the front, or WINDOW_COUNT.
+static WindowKind brought = WINDOW_COUNT;
 
 // How wide each window was in the last frame.
 static float widths[WINDOW_COUNT];
@@ -188,14 +191,25 @@ void windows_set_open(WindowKind window, bool is_open)
     open[window] = is_open;
 }
 
+void windows_bring(WindowKind window)
+{
+    open[window] = true;
+    brought = window;
+}
+
 bool windows_begin(WindowKind window)
 {
     if (!open[window]) {
         return false;
     }
-    // Only for a window that was dragged out of the others.
+    if (brought == window) {
+        ImGui_SetNextWindowFocus();
+        brought = WINDOW_COUNT;
+    }
+    // Only for a window that isn't in a place with the others. The help begins like that.
     const float size = ImGui_GetFontSize();
-    ImGui_SetNextWindowSize((ImVec2){size * 24, size * 18}, ImGuiCond_FirstUseEver);
+    ImGui_SetNextWindowSize(window == WINDOW_HELP ? (ImVec2){size * 42, size * 34} : (ImVec2){size * 24, size * 18},
+        ImGuiCond_FirstUseEver);
     // The wheel zooms the nodes and the picture.
     const bool zooms = window == WINDOW_NODES || window == WINDOW_PICTURE;
     ImGui_PushStyleVarImVec2(ImGuiStyleVar_WindowPadding,

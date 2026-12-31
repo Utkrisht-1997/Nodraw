@@ -24,6 +24,9 @@ static const Entry entries[COMMAND_COUNT] = {
     [COMMAND_UNDO] = {"Edit", "Undo", "Ctrl+Z", SDLK_Z, false, false},
     [COMMAND_REDO] = {"Edit", "Redo", "Ctrl+Y", SDLK_Y, false, true},
     [COMMAND_RESET] = {"Edit", "Undo everything", NULL, 0, false, false},
+    [COMMAND_HELP] = {"Help", "Search the help", NULL, 0, false, true},
+    [COMMAND_FIRST_STEPS] = {"Help", "First steps", NULL, 0, false, false},
+    [COMMAND_KEYS] = {"Help", "Mouse and keys", NULL, 0, false, false},
 };
 
 static bool is_possible(Command command, MenuState state)
@@ -53,7 +56,7 @@ static void show_view(bool *small_pictures, int *brightness)
 
 Command menu_show(MenuState state, bool *small_pictures, int *brightness)
 {
-    static const char *const menus[] = {"File", "Edit", "View"};
+    static const char *const menus[] = {"File", "Edit", "View", "Help"};
     Command chosen = COMMAND_NONE;
     if (!ImGui_BeginMainMenuBar()) {
         return chosen;
