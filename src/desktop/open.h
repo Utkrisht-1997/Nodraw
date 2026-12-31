@@ -18,12 +18,13 @@ typedef enum {
     ANSWER_COLORS,
     ANSWER_SAVE_COLORS,
     ANSWER_PAINTING,
+    ANSWER_DRAWING,
     ANSWER_COUNT,
 } Answer;
 
 // Shows the system's window for choosing a file and returns at once. The answer comes later, as an SDL_EVENT_USER
 // with an Answer in code and the path in data1. Free it with SDL_free.
-void open_ask(SDL_Window *window);
+void open_ask(SDL_Window *window, Answer answer);
 
 // The same for a new file or one that will be replaced. Name is what it suggests.
 void save_ask(SDL_Window *window, Answer answer, const char *name);

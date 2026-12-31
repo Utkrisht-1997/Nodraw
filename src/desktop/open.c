@@ -16,7 +16,7 @@ static const SDL_DialogFileFilter picture_filters[] = {{"PNG pictures", "png"}};
 static const SDL_DialogFileFilter color_filters[] = {{"Palettes", "hex"}, {"All files", "*"}};
 static Answer answers[ANSWER_COUNT] = {ANSWER_OPEN, ANSWER_SAVE, ANSWER_PICTURE, ANSWER_LAYERS,
     ANSWER_LIGHT, ANSWER_VARIATIONS, ANSWER_COLORS, ANSWER_SAVE_COLORS,
-    ANSWER_PAINTING};
+    ANSWER_PAINTING, ANSWER_DRAWING};
 
 // This can run on another thread, so it only passes the answer on. Data is one of the answers.
 static void SDLCALL send_answer(void *data, const char *const *paths, int filter)
@@ -30,9 +30,9 @@ static void SDLCALL send_answer(void *data, const char *const *paths, int filter
     }
 }
 
-void open_ask(SDL_Window *window)
+void open_ask(SDL_Window *window, Answer answer)
 {
-    SDL_ShowOpenFileDialog(send_answer, &answers[ANSWER_OPEN], window, filters, SDL_arraysize(filters), NULL, false);
+    SDL_ShowOpenFileDialog(send_answer, &answers[answer], window, filters, SDL_arraysize(filters), NULL, false);
 }
 
 void save_ask(SDL_Window *window, Answer answer, const char *name)

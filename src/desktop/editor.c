@@ -1097,7 +1097,7 @@ static int show_originals(Editor *editor, Graph *graph)
 {
     const Graph *from = &originals.graph;
     int added = NO_NODE;
-    if (from->count == 0 || !ImGui_BeginMenu("My nodes")) {
+    if (!ImGui_BeginMenu("My nodes")) {
         return NO_NODE;
     }
     for (int i = 0; i < from->count; i++) {
@@ -1115,6 +1115,9 @@ static int show_originals(Editor *editor, Graph *graph)
         }
         ImGui_PopID();
     }
+    ImGui_Separator();
+    editor->wants_drawing = ImGui_MenuItem("From another drawing...");
+    ImGui_SetItemTooltip("Adds a whole drawing as one node, such as a tree for a forest");
     ImGui_EndMenu();
     return added;
 }
@@ -1144,6 +1147,85 @@ static bool add_to_original(Editor *editor, Graph *graph, int first, int index)
     place_added(editor, graph, added, graph, editor->places, count);
     place_added(editor, graph, added, &originals.graph, originals.places, all);
     return true;
+}
+
+// Puts a new node where the menu was, into the box that is open. Everything from first on belongs to it.
+static bool place_new(Editor *editor, Graph *graph, int first, int added, const char *name)
+{
+    graph_put(graph, added, editor->inside, name);
+    editor->places[added] = editor->menu;
+    if (editor->inside != NO_NODE && editor->modifies && !add_to_original(editor, graph, first, added)) {
+        return false;
+    }
+    editor->reason[0] = '\0';
+    editor->front = added;
+    select_only(editor, added);
+    editor->fitted = false;
+    return true;
+}
+
+// Puts everything that the output uses into one box, which gives what the output had. Returns the box, or NO_NODE.
+static int group_drawing(Editor *editor, Graph *graph)
+{
+    const int output = graph_output(graph), source = graph->nodes[output].inputs[0];
+    if (graph->nodes[output].kind != NODE_OUTPUT || source == NO_NODE
+        || node_info(graph->nodes[source].kind)->output == VALUE_IMAGE) {
+        editor->message = source == NO_NODE ? "Nothing is connected to the Output of that drawing."
+                                            : "That drawing ends with a node that can't be inside of a box.";
+        return NO_NODE;
+    }
+    bool chosen[GRAPH_MAX_NODES] = {false};
+    int count = 1, box = graph_box(graph, source, NO_NODE);
+    chosen[box] = true;
+    // Every round goes at least one node further back, until nothing is new.
+    for (int before = 0; before < count;) {
+        before = count;
+        for (int i = 0; i < graph->count * NODE_MAX_INPUTS; i++) {
+            const int node = i / NODE_MAX_INPUTS, input = graph->nodes[node].inputs[i % NODE_MAX_INPUTS];
+            const int from = input == NO_NODE ? NO_NODE : graph_box(graph, input, NO_NODE);
+            if (from != NO_NODE && !chosen[from] && chosen[graph_box(graph, node, NO_NODE)]) {
+                chosen[from] = true;
+                count++;
+            }
+        }
+    }
+    for (int i = 0; i < graph->count; i++) {
+        // It was copied from something that only the other file has.
+        graph->nodes[i].original = NO_NODE;
+        SDL_zeroa(graph->nodes[i].own);
+    }
+    return count == 1 && graph->nodes[box].kind == NODE_GROUP ? box
+        : graph_group(graph, chosen, editor->reason, sizeof(editor->reason));
+}
+
+bool editor_add_drawing(Editor *editor, Graph *graph, Graph *other, const char *name)
+{
+    static Point places[GRAPH_MAX_NODES];
+    const int first = graph->count, box = group_drawing(editor, other);
+    if (box == NO_NODE) {
+        return false;
+    }
+    find_places(other, places);
+    // Otherwise it keeps the name of a box.
+    graph_rename(other, box, name);
+    const int added = graph_copy(graph, other, box, true);
+    if (added == NO_NODE) {
+        editor->message = "There is no room for so many nodes.";
+        return false;
+    }
+    bool marked[GRAPH_MAX_NODES] = {false};
+    marked[box] = true;
+    for (int i = 0, next = first; i < other->count; i++) {
+        if (graph_is_marked(other, i, marked)) {
+            editor->places[next++] = places[i];
+        }
+    }
+    editor->message = "";
+    add_originals(editor, graph, added);
+    if (copy_node(editor, graph, added, true) == NO_NODE) {
+        editor->message = "The menu has no room for this drawing, so you can't add it from there again.";
+    }
+    return place_new(editor, graph, first, added, other->nodes[box].name);
 }
 
 // A right click on the background opens a menu with all nodes. Returns true if the user
@@ -1181,16 +1263,7 @@ static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
     const char *name = made == NO_NODE ? node_info(graph->nodes[added].kind)->name
                                        : originals.graph.nodes[graph->nodes[made].original].name;
     added = added == NO_NODE ? made : added;
-    graph_put(graph, added, editor->inside, name);
-    editor->places[added] = editor->menu;
-    if (editor->inside != NO_NODE && editor->modifies && !add_to_original(editor, graph, first, added)) {
-        return false;
-    }
-    editor->reason[0] = '\0';
-    editor->front = added;
-    select_only(editor, added);
-    editor->fitted = false;
-    return true;
+    return place_new(editor, graph, first, added, name);
 }
 
 // Returns true if the first object can be attached to the second one.
