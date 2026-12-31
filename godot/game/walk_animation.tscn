@@ -4,6 +4,7 @@
 [ext_resource type="Texture2D" path="walk_normal.png" id="normal"]
 [ext_resource type="Texture2D" path="walk_specular.png" id="specular"]
 [ext_resource type="Texture2D" path="walk_height.png" id="height"]
+[ext_resource type="Texture2D" path="walk_shades.png" id="shades"]
 [ext_resource type="Shader" path="nodraw_light.gdshader" id="shader"]
 [ext_resource type="Script" path="nodraw_picture.gd" id="script"]
 
@@ -15,6 +16,9 @@ specular_texture = ExtResource("specular")
 [sub_resource type="ShaderMaterial" id="material"]
 shader = ExtResource("shader")
 shader_parameter/height_map = ExtResource("height")
+shader_parameter/shade_map = ExtResource("shades")
+shader_parameter/own_shades = true
+shader_parameter/glints = false
 shader_parameter/frames = Vector2i(8, 1)
 shader_parameter/shadows = true
 shader_parameter/shades = 4

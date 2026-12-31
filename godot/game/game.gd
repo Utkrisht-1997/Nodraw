@@ -40,6 +40,6 @@ func _change_time() -> void:
 	night = not night
 	$Interface/Button.text = "Day" if night else "Night"
 	var change := create_tween().set_parallel()
-	change.tween_property($Dark, "color", Color(0.16, 0.18, 0.34) if night else Color(0.45, 0.45, 0.5), 1.5)
-	change.tween_property($Sun, "energy", 0.0 if night else 0.8, 1.5)
+	change.tween_property($Dark, "color", Color(0.16, 0.18, 0.34) if night else Color.BLACK, 1.5)
+	change.tween_property($Sun, "energy", 0.0 if night else 1.0, 1.5)
 	change.tween_property($People/Person/Lamp, "energy", 1.4 if night else 0.0, 1.5)
