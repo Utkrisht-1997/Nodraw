@@ -405,16 +405,18 @@ static void check_scale(void)
     check(same, "Scale makes the same shape as a larger setting");
 }
 
-// In every size, both halves must look the same, and a rectangle must fill all its pixels.
+// In every size, both halves must look the same, and a rectangle must fill all pixels that aren't in its hole.
 // With an odd number of corners, the top and the bottom are different.
-static void check_basic_shape(NodeKind kind, int corners, double star)
+static void check_basic_shape(NodeKind kind, int corners, double star, int thickness)
 {
     bool even = true;
     for (int size = 0; size < 20 * 20; size++) {
         const int width = size % 20 + 1, height = size / 20 + 1;
         Value values[2] = {0};
         ShadedImage shaded = {0};
-        const Node shape = {kind, .settings = {width, height, corners, star}};
+        Node shape = {kind, .settings = {width, height, corners, star}};
+        shape.settings[kind == NODE_POLYGON ? 4 : 2] = thickness;
+        const int empty = thickness == 0 ? 0 : (int)(fmax(0, width - 2 * thickness) * fmax(0, height - 2 * thickness));
         const bool ran = node_run(&shape, (const Value *[NODE_MAX_INPUTS]){0}, &values[0])
             && node_run(&(Node){NODE_COMBINE}, (const Value *[NODE_MAX_INPUTS]){&values[0]}, &values[1])
             && object_shade(&values[1].object, 32, &shaded);
@@ -432,12 +434,12 @@ static void check_basic_shape(NodeKind kind, int corners, double star)
         }
         // The smallest stars are too thin for any pixel.
         const bool tiny_star = star > 0 && height <= 4 && width <= 6;
-        even = even && ran && (filled > 0 || tiny_star) && (kind != NODE_RECTANGLE || filled == width * height);
+        even = even && ran && (filled > 0 || tiny_star) && (kind != NODE_RECTANGLE || filled == width * height - empty);
         value_free(kind, &values[0]);
         value_free(NODE_COMBINE, &values[1]);
         shaded_free(&shaded);
     }
-    printf("%s, %d corners, star %.1f: ", node_info(kind)->name, corners, star);
+    printf("%s, %d corners, star %.1f, thickness %d: ", node_info(kind)->name, corners, star, thickness);
     check(even, "even in every size");
 }
 
@@ -559,11 +561,15 @@ int main(void)
     check_own_color();
     check_plain_color();
     check_lines();
-    check_basic_shape(NODE_RECTANGLE, 4, 0);
-    check_basic_shape(NODE_ELLIPSE, 4, 0);
+    check_basic_shape(NODE_RECTANGLE, 4, 0, 0);
+    check_basic_shape(NODE_RECTANGLE, 4, 0, 1);
+    check_basic_shape(NODE_RECTANGLE, 4, 0, 4);
+    check_basic_shape(NODE_ELLIPSE, 4, 0, 2);
+    check_basic_shape(NODE_POLYGON, 5, 0, 3);
+    check_basic_shape(NODE_ELLIPSE, 4, 0, 0);
     for (int corners = 3; corners <= 12; corners++) {
-        check_basic_shape(NODE_POLYGON, corners, 0);
-        check_basic_shape(NODE_POLYGON, corners, 0.5);
+        check_basic_shape(NODE_POLYGON, corners, 0, 0);
+        check_basic_shape(NODE_POLYGON, corners, 0.5, 0);
     }
     check_picture(&turned, 0, &PALETTE_CLASSIC, OUTPUT_DIR "/nodes_classic.png");
     check_picture(&turned, 1, &PALETTE_FIRE, OUTPUT_DIR "/nodes_fire.png");

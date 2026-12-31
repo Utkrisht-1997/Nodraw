@@ -17,10 +17,13 @@ static const char *const materials[] = {"Keep material", "Steel", "Gold", "Leath
 static const char *const surfaces[] = {"Keep surface", "Flat", "Ridge", "Round", "Bevel", "Custom", NULL};
 
 static const NodeInfo infos[NODE_KIND_COUNT] = {
-    [NODE_RECTANGLE] = {"Rectangle", VALUE_PART, 0, {0}, {{"Width", 16, 1, 64}, {"Height", 10, 1, 64}}},
-    [NODE_ELLIPSE] = {"Ellipse", VALUE_PART, 0, {0}, {{"Width", 16, 1, 64}, {"Height", 16, 1, 64}}},
+    [NODE_RECTANGLE] = {"Rectangle", VALUE_PART, 0, {0},
+        {{"Width", 16, 1, 64}, {"Height", 10, 1, 64}, {"Thickness", 0, 0, 32, NULL, false, false, "full"}}},
+    [NODE_ELLIPSE] = {"Ellipse", VALUE_PART, 0, {0},
+        {{"Width", 16, 1, 64}, {"Height", 16, 1, 64}, {"Thickness", 0, 0, 32, NULL, false, false, "full"}}},
     [NODE_POLYGON] = {"Polygon", VALUE_PART, 0, {0},
-        {{"Width", 16, 1, 64}, {"Height", 16, 1, 64}, {"Corners", 6, 3, 12}, {"Star", 0, 0, 0.9}}},
+        {{"Width", 16, 1, 64}, {"Height", 16, 1, 64}, {"Corners", 6, 3, 12}, {"Star", 0, 0, 0.9},
+            {"Thickness", 0, 0, 32, NULL, false, false, "full"}}},
     // All its inputs are parts, because VALUE_PART is 0.
     [NODE_COMBINE] = {"Combine", VALUE_OBJECT, NODE_MAX_INPUTS, {VALUE_PART}},
     // The second one may be empty, so that the picture stays while you are still connecting.

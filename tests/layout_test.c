@@ -49,7 +49,7 @@ static void check_settings(void)
     for (int surface = 0; surface < 6; surface++) {
         right = right && graph_set(&graph, material, 1, surface) && setting_count(look) == counts[surface];
     }
-    check(right && setting_count(&graph.nodes[graph_add(&graph, NODE_POLYGON)]) == 4,
+    check(right && setting_count(&graph.nodes[graph_add(&graph, NODE_POLYGON)]) == 5,
         "Material only has a size and heights for the surfaces that need them");
 }
 

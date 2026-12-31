@@ -16,6 +16,8 @@ static const Light lights[] = {{-1, -1, 1}, {0, -DIAGONAL, 1}, {1, -1, 1}, {DIAG
 // Every kind of node has a function like this one.
 typedef bool (*NodeFunction)(const double *settings, const Value *const *inputs, Value *output);
 
+static double find_depth(const Part *layer);
+
 // Shapes hang down from (0, 0). This puts their middle there, like that of every object.
 static bool give_part(Part part, Value *output)
 {
@@ -28,9 +30,15 @@ static bool give_part(Part part, Value *output)
 }
 
 // Until it goes through a Material node, every basic shape is made of steel.
-static Part steel_part(Shape shape, double width, double height)
+static Part steel_part(Shape shape, double width, double height, double thickness)
 {
-    return (Part){shape, {SURFACE_ROUND, fmin(width, height) / 2}, MATERIAL_STEEL};
+    Part part = {shape, {SURFACE_ROUND, fmin(width, height) / 2}, MATERIAL_STEEL};
+    // If nothing is left to be empty, it is a full shape.
+    if (thickness > 0 && thickness < find_depth(&part)) {
+        part.shape.thickness = thickness;
+        part.surface.size = thickness / 2;
+    }
+    return part;
 }
 
 static bool run_rectangle(const double *settings, const Value *const *inputs, Value *output)
@@ -38,7 +46,7 @@ static bool run_rectangle(const double *settings, const Value *const *inputs, Va
     (void)inputs;
     const double half = settings[0] / 2, height = settings[1];
     const Shape shape = {{{-half, 0}, {half, 0}, {half, height}, {-half, height}}, 4};
-    return give_part(steel_part(shape, settings[0], height), output);
+    return give_part(steel_part(shape, settings[0], height, settings[2]), output);
 }
 
 static bool run_ellipse(const double *settings, const Value *const *inputs, Value *output)
@@ -50,7 +58,7 @@ static bool run_ellipse(const double *settings, const Value *const *inputs, Valu
         const Point corner = point_rotate((Point){0, 0}, (Point){0, 0.5}, 360.0 * i / SHAPE_MAX_POINTS);
         shape_add(&shape, (Point){corner.x * settings[0], corner.y * settings[1]});
     }
-    return give_part(steel_part(shape, settings[0], settings[1]), output);
+    return give_part(steel_part(shape, settings[0], settings[1], settings[2]), output);
 }
 
 static bool run_polygon(const double *settings, const Value *const *inputs, Value *output)
@@ -77,7 +85,7 @@ static bool run_polygon(const double *settings, const Value *const *inputs, Valu
         const double middle = 0.5 / bottom * height, stay = 1 - settings[3];
         shape_add(&shape, (Point){(a.x + b.x) / 2 * stay, middle + ((a.y + b.y) / 2 - middle) * stay});
     }
-    return give_part(steel_part(shape, width, height), output);
+    return give_part(steel_part(shape, width, height, settings[4]), output);
 }
 
 // Puts the layers of all inputs into one object, the first input at the back. Each section
@@ -373,6 +381,7 @@ static bool run_scale(const double *settings, const Value *const *inputs, Value 
         // Otherwise a larger ball would become flat in the middle.
         if (before > 0) {
             object->layers[i].surface.size *= narrow_side(&object->layers[i]) / before;
+            shape->thickness *= narrow_side(&object->layers[i]) / before;
         }
     }
     return true;
@@ -419,7 +428,7 @@ static Point taper_point(const Taper *taper, Point point)
 
 static Shape taper_shape(const Taper *taper, const Shape *old)
 {
-    Shape shape = {0};
+    Shape shape = {.thickness = old->thickness};
     // A side that crosses the start needs a corner there, or it could not bend.
     int room = SHAPE_MAX_POINTS - old->count;
     for (int i = 0; i < old->count; i++) {
@@ -454,7 +463,7 @@ static bool run_taper(const double *settings, const Value *const *inputs, Value 
         Part *layer = &object->layers[i];
         const double before = narrow_side(layer);
         layer->shape = taper_shape(&taper, &layer->shape);
-        if (before > 0) {
+        if (before > 0 && layer->shape.thickness == 0) {
             layer->surface.size *= narrow_side(layer) / before;
         }
     }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "shape.h"
 
+#include <math.h>
+
 bool shape_add(Shape *shape, Point point)
 {
     if (shape->count >= SHAPE_MAX_POINTS) {
@@ -11,8 +13,34 @@ bool shape_add(Shape *shape, Point point)
     return true;
 }
 
+static double distance_to_side(Point a, Point b, Point point)
+{
+    const double side_x = b.x - a.x;
+    const double side_y = b.y - a.y;
+    const double length_squared = side_x * side_x + side_y * side_y;
+
+    // How far along the side the nearest spot is: 0 at a, 1 at b.
+    double along = 0;
+    if (length_squared > 0) {
+        along = ((point.x - a.x) * side_x + (point.y - a.y) * side_y) / length_squared;
+        along = fmax(0, fmin(1, along));
+    }
+    return hypot(point.x - (a.x + along * side_x), point.y - (a.y + along * side_y));
+}
+
+static double distance_to_outline(const Shape *shape, Point point, bool all)
+{
+    double nearest = INFINITY;
+    for (int i = 0; i < shape->count; i++) {
+        if (all || !shape->joined[i]) {
+            nearest = fmin(nearest, distance_to_side(shape->points[i], shape->points[(i + 1) % shape->count], point));
+        }
+    }
+    return nearest;
+}
+
 // Walking right from a point inside, you cross the outline an odd number of times.
-bool shape_contains(const Shape *shape, Point point)
+static bool is_inside_outline(const Shape *shape, Point point)
 {
     bool inside = false;
     for (int i = 0; i < shape->count; i++) {
@@ -29,6 +57,21 @@ bool shape_contains(const Shape *shape, Point point)
         }
     }
     return inside;
+}
+
+bool shape_contains(const Shape *shape, Point point)
+{
+    return is_inside_outline(shape, point)
+        && (shape->thickness == 0 || distance_to_outline(shape, point, true) <= shape->thickness);
+}
+
+double shape_distance(const Shape *shape, Point point, bool all)
+{
+    const double outer = distance_to_outline(shape, point, all);
+    if (shape->thickness == 0 || !is_inside_outline(shape, point)) {
+        return outer;
+    }
+    return fmin(outer, fabs(shape->thickness - distance_to_outline(shape, point, true)));
 }
 
 Shape shape_move(Shape shape, double right, double down)

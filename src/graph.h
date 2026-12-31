@@ -50,6 +50,7 @@ typedef struct {
     // The value is red * 65536 + green * 256 + blue. -1 means that Nodraw makes the color.
     bool color;
     bool percent;
+    const char *zero; // Shown instead of the number 0, unless it is NULL.
 } SettingInfo;
 
 typedef struct {

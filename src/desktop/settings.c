@@ -9,6 +9,9 @@
 
 // Where sliders end, because 1 to 256 is hard to aim at. 0 means at the real limit.
 static const double slider_ends[NODE_KIND_COUNT][NODE_MAX_SETTINGS] = {
+    [NODE_RECTANGLE] = {0, 0, 10},
+    [NODE_ELLIPSE] = {0, 0, 10},
+    [NODE_POLYGON] = {0, 0, 0, 0, 10},
     [NODE_MOVE] = {32, 32},
     [NODE_ROTATE] = {180},
     [NODE_SCALE] = {200, 200, 200},
@@ -89,6 +92,9 @@ static bool show_slider(const SettingInfo *info, double end, double *value)
     char format[96];
     const char *number_format = info->percent ? "%.0f%%" : info->max <= 1 ? "%.2f" : "%.0f";
     SDL_snprintf(format, sizeof(format), "%s  %s", info->name, number_format);
+    if (*value == 0 && info->zero != NULL) {
+        SDL_snprintf(format, sizeof(format), "%s  %s", info->name, info->zero);
+    }
     float number = (float)*value;
     const bool changed = ImGui_SliderFloatEx("##slider", &number, (float)low, (float)high, format, 0);
     // A typed number can be outside the slider, but not outside the real limits.

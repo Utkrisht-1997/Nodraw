@@ -347,6 +347,38 @@ static void check_shift(void)
     check(same, "a shift along the side does the same as Move, and nothing on the middle");
 }
 
+// Both graphs of a pair must make the same picture.
+static void check_hollow(void)
+{
+    static const char *const pairs[][2] = {
+        {"b = Rectangle width 20 height 28 thickness 6\no = Output b",
+            "b = Rectangle width 10 height 14 thickness 3\nc = Scale b size 200\no = Output c"},
+        {"b = Ellipse width 20 height 14\no = Output b", "b = Ellipse width 20 height 14 thickness 7\no = Output b"},
+    };
+    bool same = true;
+    for (int i = 0; i < 2; i++) {
+        Image first = {0}, second = {0};
+        same = draw(pairs[i][0], &first) && draw(pairs[i][1], &second) && same
+            && count_changes(&first, &second, false) + count_changes(&first, &second, true) == 0;
+        image_free(&first);
+        image_free(&second);
+    }
+    check(same, "Scale makes the edge thicker, and a thickness that leaves no hole changes nothing");
+
+    // The light comes from the top left. So the inner edge is bright where the outer one is dark.
+    Image ring = {0};
+    const bool ran = draw("b = Rectangle width 24 height 24 thickness 6\no = Output b", &ring);
+    const Color *row = ran ? &ring.pixels[16 * 32] : NULL;
+    check(ran && row[4].a > 0 && row[16].a == 0 && row[4].r > row[9].r && row[4].r == row[22].r
+            && row[9].r == row[27].r,
+        "the inner edge bends as well");
+    image_free(&ring);
+    check(draw("b = Rectangle width 24 height 24 thickness 6\nc = Taper b amount 50\no = Output c", &ring)
+            && ring.pixels[16 * 32 + 16].a == 0 && ring.pixels[26 * 32 + 16].a > 0,
+        "Taper keeps the hole");
+    image_free(&ring);
+}
+
 static void check_center(void)
 {
     // Two balls that are far from the middle, and the same two after each choice.
@@ -669,6 +701,7 @@ int main(void)
     check_shadows();
     check_center();
     check_shift();
+    check_hollow();
     check_crown_surface();
     check_one_layer("Shade", "light From_right", "light From_bottom");
     check_one_layer("Colorize", "palette Fire", "palette Classic");
