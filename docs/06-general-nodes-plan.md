@@ -216,7 +216,7 @@ Sessions 42c to 42j come from the owner's feedback in 42b.
 Most of them need two to four pull requests of the usual size. Session 44 needs about six:
 one for each of the four pictures, the shader, and the example scene.
 
-**Session 45 is the stop-or-go point** that session 34 was before.
+The owner has left out session 45. What follows is in [07-plan-to-ui-design.md](07-plan-to-ui-design.md).
 
 ## After the trial
 
