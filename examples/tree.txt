@@ -1,4 +1,4 @@
-# A tree. Together in the box Crown decides whether the leaves look like one crown or like three balls.
+# A tree. In the box Crown, Together lights the leaves as one, and Shadows lets them throw a shadow on the trunk.
 Trunk = Rectangle Width 6 Height 18
 Bark = Colorize Trunk Palette Custom Color 8009484
 Ball = Ellipse Width 14 Height 14
@@ -6,7 +6,7 @@ Green = Colorize Ball Palette Custom Color 5028864
 Left = Move Green Right -6 Down 6
 Right = Move Green Right 6 Down 6
 Leaves = Combine Green Left Right
-Crown = Shade Leaves Light From_top_left Together 50
+Crown = Shade Leaves Light From_top_left Together 50 Shadows 3
 Low = Move Bark Down 13
 Tree = Combine Low Crown
 Middle = Move Tree Down -7
