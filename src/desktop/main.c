@@ -9,6 +9,7 @@
 #include "points.h"
 #include "read.h"
 #include "run.h"
+#include "timeline.h"
 #include "view.h"
 #include "write.h"
 
@@ -68,6 +69,7 @@ typedef struct {
     int mark_count, marked;
     int frame; // The one that the settings and the picture show. It counts from 0.
     bool playing;
+    bool records; // Changes belong to this frame only.
     Uint64 play_start;               // In milliseconds.
     SDL_Texture *frames[MAX_FRAMES]; // Those that were played since the last change. The others are NULL.
     bool large;          // The picture is shown instead of the nodes.
@@ -168,7 +170,32 @@ static bool update_picture(App *app)
     return app->shown != SHOW_SEPARATE || update_layers(app);
 }
 
-// What to show now: the picture, or a frame while it plays.
+// After the user has changed something. First, that may have to become a key.
+static void show_change(App *app)
+{
+    if (!editor_record(&app->graph, app->frame, app->records)) {
+        app->editor.message = "This node has no room for more keys, so the change is gone.";
+    }
+    // The number of frames may have changed too.
+    go_to_frame(app, app->frame);
+    if (!update_picture(app)) {
+        app->editor.message = "The picture can't be made.";
+    }
+}
+
+// Which frame is in the picture now: the one with the settings, or another one while it plays.
+static int find_frame(const App *app)
+{
+    const Timing timing = animation_timing(&app->graph);
+    if (!app->playing) {
+        return app->frame;
+    }
+    const Uint64 passed = (Uint64)((double)(SDL_GetTicks() - app->play_start) * timing.speed / 1000);
+    // After the last frame, it waits a second, or you could not see how it ends.
+    const int pause = timing.repeats ? 0 : (int)SDL_ceil(timing.speed);
+    return SDL_min((int)(passed % (Uint64)(timing.frames + pause)), timing.frames - 1);
+}
+
 static SDL_Texture *find_picture(App *app)
 {
     const Timing timing = animation_timing(&app->graph);
@@ -176,10 +203,7 @@ static SDL_Texture *find_picture(App *app)
         app->playing = false;
         return app->picture;
     }
-    const Uint64 passed = (Uint64)((double)(SDL_GetTicks() - app->play_start) * timing.speed / 1000);
-    // After the last frame, it waits a second, or you could not see how it ends.
-    const int pause = timing.repeats ? 0 : (int)SDL_ceil(timing.speed);
-    const int frame = SDL_min((int)(passed % (Uint64)(timing.frames + pause)), timing.frames - 1);
+    const int frame = find_frame(app);
     if (app->frames[frame] == NULL) {
         // Too big for the stack on Windows.
         static Graph moment;
@@ -240,6 +264,7 @@ static bool reset(App *app)
     app->shown = SHOW_OUTPUT;
     app->graph = app->start;
     app->playing = false;
+    app->records = true;
     go_to_frame(app, 0);
     editor_arrange(&app->editor, &app->graph, &app->start_originals);
     return update_picture(app);
@@ -629,7 +654,7 @@ static bool show_points(App *app, Screen screen, bool clicked)
     const Node before = app->graph.nodes[index];
     if (points_show(&app->graph.nodes[index], app->marks[0], screen, &clicked)) {
         editor_changed(&app->editor, &app->graph, index, &before);
-        app->editor.message = update_picture(app) ? "" : "The picture can't be made.";
+        show_change(app);
     }
     return clicked;
 }
@@ -729,11 +754,14 @@ static void show_time(App *app)
         app->play_start = SDL_GetTicks();
     }
     ImGui_SameLine();
-    int number = app->frame + 1;
-    ImGui_SetNextItemWidth(-1);
-    if (ImGui_SliderIntEx("##frame", &number, 1, timing.frames, "Frame %d", ImGuiSliderFlags_AlwaysClamp)) {
+    ImGui_Checkbox("Record", &app->records);
+    ImGui_SetItemTooltip("What you change belongs to this frame only.\nNodraw makes the frames in between.");
+    ImGui_SameLine();
+    ImGui_Text("Frame %d of %d", app->frame + 1, timing.frames);
+    int frame = app->frame;
+    if (timeline_show(&app->graph, app->editor.selected, timing.frames, find_frame(app), &frame)) {
         app->playing = false;
-        go_to_frame(app, number - 1);
+        go_to_frame(app, frame);
         app->editor.message = update_picture(app) ? "" : "The picture can't be made.";
     }
 }
@@ -811,12 +839,13 @@ static void draw(App *app)
 {
     interface_begin();
     undo_or_redo(app);
+    editor_watch(&app->graph);
     const float width = ImGui_GetIO()->DisplaySize.x;
     const float panel = SDL_min(ImGui_GetFontSize() * 16, width / 2);
     if (app->large && app->shown != SHOW_SEPARATE) {
         show_large(app, width - panel);
-    } else if (show_nodes(&app->editor, &app->graph, width - panel) && !update_picture(app)) {
-        app->editor.message = "The picture can't be made.";
+    } else if (show_nodes(&app->editor, &app->graph, width - panel)) {
+        show_change(app);
     }
     update_marks(app);
     show_panel(app, panel);

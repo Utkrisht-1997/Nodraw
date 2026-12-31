@@ -35,6 +35,65 @@ bool key_set(Node *node, Key key)
     return true;
 }
 
+const Key *key_find(const Node *node, int setting, int frame)
+{
+    const Key *found = NULL;
+    for (int i = 0; i < node->key_count; i++) {
+        const Key *key = &node->keys[i];
+        if (key->setting == setting && (found == NULL || key->frame <= frame)) {
+            found = key;
+        }
+    }
+    return found;
+}
+
+static Key make_key(const Node *node, int setting, int frame)
+{
+    const Point place = setting >= KEY_POINT ? node->points[setting - KEY_POINT].place : (Point){0, 0};
+    const double value = setting >= KEY_POINT ? place.x : setting == OWN_EYE ? node->hidden : node->settings[setting];
+    return (Key){(short)setting, (short)frame, KEY_SMOOTH, (float)value, (float)place.y};
+}
+
+static bool record_node(Node *node, const Node *before, int frame, bool all)
+{
+    bool room = true;
+    const int points = node->point_count == before->point_count ? node->point_count : 0;
+    for (int i = 0; i <= OWN_EYE + points; i++) {
+        const int setting = i <= OWN_EYE ? i : KEY_POINT + i - OWN_EYE - 1;
+        const Key *near = key_find(node, setting, frame);
+        Key key = make_key(node, setting, frame);
+        const Key old = make_key(before, setting, 0);
+        const bool changed = key.value != old.value || key.second != old.second;
+        if (!changed || (near == NULL && (!all || frame == 0))) {
+            continue;
+        }
+        if (near != NULL) {
+            // A new one between two others goes on in the same way.
+            key.way = near->way;
+        } else if (node->key_count <= NODE_MAX_KEYS - 2) {
+            key_set(node, old);
+        } else {
+            room = false;
+            continue;
+        }
+        room = key_set(node, key) && room;
+    }
+    return room;
+}
+
+bool animation_record(Graph *graph, const Graph *before, int frame, bool all)
+{
+    bool room = true;
+    // If a node came or went, no setting has changed, and all others may have new places.
+    for (int i = 0; i < graph->count && graph->count == before->count; i++) {
+        Node *node = &graph->nodes[i];
+        if (node->kind == before->nodes[i].kind && node->kind != NODE_OUTPUT) {
+            room = record_node(node, &before->nodes[i], frame, all) && room;
+        }
+    }
+    return room;
+}
+
 // The key this many places after or before another one. If the animation repeats, the first comes after the last.
 static Key get_key(const Key *keys, int count, int index, Timing timing)
 {
