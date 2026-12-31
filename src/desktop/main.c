@@ -65,6 +65,8 @@ typedef struct {
     bool running;
     char name[128];   // Of the open file, for the title.
     char *path;       // Where Ctrl+S saves. NULL if it has to ask.
+    char *picture_path; // Of the last saved picture of this file, or NULL.
+    char note[160];     // Says that the picture was saved, until it changes.
     char *saved_text; // What the open file would be without any changes.
     // After saving, Nodraw opens the next file, makes a new picture if that is empty, or closes if it is NULL.
     bool leaving;
@@ -133,6 +135,7 @@ static bool update_picture(App *app)
     }
     SDL_DestroyTexture(app->picture);
     app->picture = texture;
+    app->note[0] = '\0';
     app->marked = NO_NODE;
     return app->shown != SHOW_SEPARATE || update_layers(app);
 }
@@ -265,6 +268,52 @@ static bool save_file(App *app, const char *path)
     return true;
 }
 
+// Suggests the name of the last picture, or else that of the open file.
+static void ask_to_save_picture(App *app)
+{
+    const int output = graph_output(&app->graph);
+    int node, input;
+    if (graph_find_empty(&app->graph, output, &node, &input)) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "The picture is empty",
+            "Nothing reaches the Output yet. The line at the bottom says what is missing.", app->window);
+        return;
+    }
+    const char *path = app->path != NULL ? app->path : "picture.txt";
+    const char *ending = SDL_strrchr(open_file_name(path), '.');
+    const int length = (int)(ending != NULL ? (size_t)(ending - path) : SDL_strlen(path));
+    char *name = NULL;
+    SDL_asprintf(&name, "%.*s.png", length, path);
+    save_ask(app->window, ANSWER_PICTURE, app->picture_path != NULL ? app->picture_path : name);
+    SDL_free(name);
+}
+
+// Always what reaches the Output, also in another view.
+static void save_finished_picture(App *app, const char *path)
+{
+    Image image = {0};
+    char *saved = NULL;
+    if (graph_run(&app->graph, graph_output(&app->graph), &image)) {
+        saved = save_picture(path, &image);
+    } else {
+        SDL_SetError("The picture can't be made.");
+    }
+    image_free(&image);
+    if (saved == NULL) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Nothing was saved", SDL_GetError(), app->window);
+        return;
+    }
+    SDL_snprintf(app->note, sizeof(app->note), "Saved %s", open_file_name(saved));
+    SDL_free(app->picture_path);
+    app->picture_path = saved;
+}
+
+// Another file must not replace the picture of this one.
+static void forget_picture(App *app)
+{
+    SDL_free(app->picture_path);
+    app->picture_path = NULL;
+}
+
 // If something is wrong with the file, the current sword stays.
 static void open_file(App *app, const char *path)
 {
@@ -281,6 +330,7 @@ static void open_file(App *app, const char *path)
     app->start_originals = originals;
     editor_arrange(&app->editor, &app->graph, &app->start_originals);
     set_file(app, open_file_name(path), ours ? path : NULL);
+    forget_picture(app);
     history_clear(&app->history);
     remember(app);
 }
@@ -292,13 +342,14 @@ static void make_new(App *app)
     graph_add(&app->start, NODE_OUTPUT);
     reset(app);
     set_file(app, "New picture", NULL);
+    forget_picture(app);
     history_clear(&app->history);
     remember(app);
 }
 
 static void ask_to_save(App *app)
 {
-    save_ask(app->window, app->path != NULL ? app->path : "picture.txt");
+    save_ask(app->window, ANSWER_SAVE, app->path != NULL ? app->path : "picture.txt");
 }
 
 static void leave(App *app)
@@ -375,8 +426,10 @@ static void handle_event(App *app, const SDL_Event *event)
     } else if (event->type == SDL_EVENT_KEY_DOWN && (event->key.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) != 0) {
         handle_shortcut(app, &event->key);
     } else if (event->type == SDL_EVENT_USER && event->user.data1 != NULL) {
-        if (event->user.code != 1) {
+        if (event->user.code == ANSWER_OPEN) {
             ask_and_leave(app, event->user.data1);
+        } else if (event->user.code == ANSWER_PICTURE) {
+            save_finished_picture(app, event->user.data1);
         } else if (save_file(app, event->user.data1) && app->leaving) {
             leave(app);
         }
@@ -468,7 +521,7 @@ static void show_layers(const App *app)
 {
     const float scale = ImGui_GetIO()->DisplayFramebufferScale.x, text = ImGui_GetTextLineHeightWithSpacing();
     // Leaves room for the buttons, and scrolls if there are many layers.
-    const float height = ImGui_GetContentRegionAvail().y - 5 * ImGui_GetFrameHeightWithSpacing();
+    const float height = ImGui_GetContentRegionAvail().y - 7 * ImGui_GetFrameHeightWithSpacing();
     ImGui_BeginChild("Layers", (ImVec2){0, height}, 0, 0);
     const float width = ImGui_GetContentRegionAvail().x, gap = ImGui_GetFontSize() / 2;
     const float size = (float)app->picture->w / scale;
@@ -528,6 +581,9 @@ static void show_panel(App *app, float width)
         app->leaving = false;
         ask_to_save(app);
     }
+    if (ImGui_Button("Save picture...")) {
+        ask_to_save_picture(app);
+    }
     static const char *const names[] = {"Undo", "Redo"};
     for (int i = 0; i < 2; i++) {
         ImGui_BeginDisabled(!history_can_go(&app->history, 2 * i - 1));
@@ -545,6 +601,7 @@ static void show_panel(App *app, float width)
     // Leaves room for the name.
     ImGui_SetNextItemWidth(ImGui_GetFontSize() * -6);
     ImGui_SliderIntEx("Background", &app->brightness, 0, 239, "%d", ImGuiSliderFlags_AlwaysClamp);
+    ImGui_TextUnformatted(app->note);
     ImGui_End();
 }
 
@@ -640,6 +697,7 @@ int main(int argc, char **argv)
     history_clear(&app.history);
     free(app.saved_text);
     SDL_free(app.path);
+    SDL_free(app.picture_path);
     SDL_free(app.next);
     SDL_DestroyTexture(app.picture);
     SDL_DestroyTexture(app.before);

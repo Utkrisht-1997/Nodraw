@@ -10,14 +10,16 @@
 #define MAX_FILE_SIZE 1000000
 
 static const SDL_DialogFileFilter filters[] = {{"Text files", "txt"}, {"All files", "*"}};
+static const SDL_DialogFileFilter picture_filters[] = {{"PNG pictures", "png"}};
+static Answer answers[ANSWER_COUNT] = {ANSWER_OPEN, ANSWER_SAVE, ANSWER_PICTURE};
 
-// This can run on another thread, so it only passes the answer on. Data is NULL when opening.
+// This can run on another thread, so it only passes the answer on. Data is one of the answers.
 static void SDLCALL send_answer(void *data, const char *const *paths, int filter)
 {
     (void)filter;
     if (paths != NULL && paths[0] != NULL) {
         SDL_Event event = {.type = SDL_EVENT_USER};
-        event.user.code = data != NULL;
+        event.user.code = *(const Answer *)data;
         event.user.data1 = SDL_strdup(paths[0]);
         SDL_PushEvent(&event);
     }
@@ -25,12 +27,14 @@ static void SDLCALL send_answer(void *data, const char *const *paths, int filter
 
 void open_ask(SDL_Window *window)
 {
-    SDL_ShowOpenFileDialog(send_answer, NULL, window, filters, SDL_arraysize(filters), NULL, false);
+    SDL_ShowOpenFileDialog(send_answer, &answers[ANSWER_OPEN], window, filters, SDL_arraysize(filters), NULL, false);
 }
 
-void save_ask(SDL_Window *window, const char *name)
+void save_ask(SDL_Window *window, Answer answer, const char *name)
 {
-    SDL_ShowSaveFileDialog(send_answer, window, window, filters, SDL_arraysize(filters), name);
+    const bool picture = answer == ANSWER_PICTURE;
+    SDL_ShowSaveFileDialog(send_answer, &answers[answer], window, picture ? picture_filters : filters,
+        picture ? SDL_arraysize(picture_filters) : SDL_arraysize(filters), name);
 }
 
 const char *open_file_name(const char *path)
@@ -44,28 +48,52 @@ const char *open_file_name(const char *path)
     return name;
 }
 
-char *save_graph(const char *path, const Graph *graph, const Graph *originals)
+// Saves the text, or else the picture. Ending is what the path still needs, or "".
+static char *save(const char *path, const char *ending, const char *text, SDL_Surface *picture)
 {
-    char *text = graph_write(graph, originals), *full = NULL, *unfinished = NULL;
-    const bool has_ending = SDL_strchr(open_file_name(path), '.') != NULL;
-    SDL_asprintf(&full, "%s%s", path, has_ending ? "" : ".txt");
+    char *full = NULL, *unfinished = NULL;
+    SDL_asprintf(&full, "%s%s", path, ending);
     SDL_asprintf(&unfinished, "%s.unfinished", path);
     bool saved = false;
-    if (text == NULL) {
-        SDL_SetError("There is not enough memory.");
-    } else if (!has_ending && SDL_GetPathInfo(full, NULL)) {
-        // The system only asked about the name without .txt.
+    if (ending[0] != '\0' && SDL_GetPathInfo(full, NULL)) {
+        // The system only asked about the name without the ending.
         SDL_SetError("There is already a file called %s. Choose that one to replace it.", open_file_name(full));
     } else {
         // If the disk is full, the old file is still there.
-        saved = SDL_SaveFile(unfinished, text, SDL_strlen(text)) && SDL_RenamePath(unfinished, full);
+        saved = (text != NULL ? SDL_SaveFile(unfinished, text, SDL_strlen(text)) : SDL_SavePNG(picture, unfinished))
+            && SDL_RenamePath(unfinished, full);
     }
-    free(text);
     SDL_free(unfinished);
     if (!saved) {
         SDL_free(full);
     }
     return saved ? full : NULL;
+}
+
+char *save_graph(const char *path, const Graph *graph, const Graph *originals)
+{
+    char *text = graph_write(graph, originals);
+    if (text == NULL) {
+        SDL_SetError("There is not enough memory.");
+        return NULL;
+    }
+    char *saved = save(path, SDL_strchr(open_file_name(path), '.') != NULL ? "" : ".txt", text, NULL);
+    free(text);
+    return saved;
+}
+
+char *save_picture(const char *path, const Image *image)
+{
+    // Not our own writer, because on Windows it can't use every letter in a path.
+    SDL_Surface *surface = SDL_CreateSurfaceFrom(image->width, image->height, SDL_PIXELFORMAT_RGBA32, image->pixels,
+        image->width * (int)sizeof(Color));
+    if (surface == NULL) {
+        return NULL;
+    }
+    const char *ending = SDL_strrchr(open_file_name(path), '.');
+    char *saved = save(path, ending != NULL && SDL_strcasecmp(ending, ".png") == 0 ? "" : ".png", NULL, surface);
+    SDL_DestroySurface(surface);
+    return saved;
 }
 
 bool open_graph(const char *path, Graph *graph, Graph *originals, bool *ours)
