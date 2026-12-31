@@ -120,14 +120,16 @@ static bool save_once(const char *folder, const char *name, const char *ending, 
 
 // Saves what Godot needs to paint with a tileset. Files that are already there stay, because collisions may have been
 // added in Godot, or a whole level. They still fit, since the order of the tiles never changes.
-static bool save_tileset(const Node *output, const char *folder, const char *name)
+static bool save_tileset(const Graph *graph, int result, const char *folder, const char *name)
 {
+    const Node *output = &graph->nodes[result];
     const int width = (int)output->settings[0], height = (int)output->settings[1];
     const size_t size = (size_t)tileset_write(name, width, height, NULL, 0) + 1;
     char *text = SDL_malloc(size), map[4096];
     const bool saved = text != NULL && tileset_write(name, width, height, text, size) > 0
         && save_once(folder, name, "_tileset.tres", text)
-        && tileset_write_map(name, map, sizeof(map)) < (int)sizeof(map) && save_once(folder, name, "_map.tscn", map);
+        && tileset_write_map(name, sheet_shades(graph), map, sizeof(map)) < (int)sizeof(map)
+        && save_once(folder, name, "_map.tscn", map);
     SDL_free(text);
     return saved;
 }
@@ -238,7 +240,7 @@ static bool save_for_godot(const Graph *graph, int result, const Image *shaded, 
     return save_once(folder, SHEET_SHADER, "", GODOT_SHADER)
         && (tiles || (save_once(folder, SHEET_SHADOW, "", GODOT_SHADOW)
                 && save_once(folder, SHEET_SCRIPT, "", GODOT_SCRIPT)))
-        && (tiles ? save_tileset(&graph->nodes[result], folder, name)
+        && (tiles ? save_tileset(graph, result, folder, name)
                   : save_scene(graph, sheet, folder, name));
 }
 

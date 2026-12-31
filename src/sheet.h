@@ -29,4 +29,7 @@ bool sheet_draw(const Graph *graph, int result, Drawing drawing, Image *image, S
 // not enough room.
 int sheet_write(const Graph *graph, Sheet sheet, const char *name, char *text, size_t size);
 
+// How many steps the light in Godot must have, to look like the picture here.
+int sheet_shades(const Graph *graph);
+
 #endif
