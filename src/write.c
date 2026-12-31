@@ -34,7 +34,7 @@ static void add(Text *text, const char *format, ...)
 // A space would end the word, so it becomes a _.
 static void add_word(Text *text, const char *word)
 {
-    const bool first = text->length > 0 && text->start != NULL && text->start[text->length - 1] == '\n';
+    const bool first = text->length > 0 && text->start != NULL && strchr("\n ", text->start[text->length - 1]) != NULL;
     add(text, "%s%s", first ? "" : " ", word);
     for (size_t i = text->length - strlen(word); text->start != NULL && i < text->length; i++) {
         text->start[i] = text->start[i] == ' ' ? '_' : text->start[i];
@@ -53,56 +53,133 @@ static void add_number(Text *text, double value)
     add(text, " %.*s", length, number);
 }
 
-static void add_eyes(Text *text, const Node *node)
+typedef struct {
+    Text text;
+    const Graph *graph;
+    bool written[GRAPH_MAX_NODES];                 // A group only is after its end.
+    bool late[GRAPH_MAX_NODES][NODE_MAX_INPUTS]; // This line has to wait until all nodes are there.
+} Writer;
+
+// Starts a line in this group.
+static void start_line(Writer *writer, int group, const char *word)
 {
-    if (node->hidden) {
-        add(text, "hide");
-        add_word(text, node->name);
-        add(text, "\n");
+    for (int i = group; i != NO_NODE; i = writer->graph->nodes[i].group) {
+        add(&writer->text, "  ");
     }
-    for (int i = 0; i < NODE_MAX_INPUTS; i++) {
-        if (node->hidden_inputs[i] && node->inputs[i] != NO_NODE) {
-            add(text, "hide");
-            add_word(text, node->name);
-            add(text, " %d\n", i + 1);
-        }
-    }
+    add_word(&writer->text, word);
 }
 
-static void add_attachment(Text *text, const Node *node, int input)
+// Adds the name of a node as seen from this group: "tip", or "blade tip" if it is in a group in there.
+static void add_path(Writer *writer, int group, int index)
+{
+    const Node *node = &writer->graph->nodes[index];
+    if (node->group != group) {
+        add_path(writer, group, node->group);
+    }
+    add_word(&writer->text, node->name);
+}
+
+// Returns the box that stands for this node in the group: the node itself, or a group with that result.
+static int find_box(const Graph *graph, int index, int group)
+{
+    const int box = graph_box(graph, index, group);
+    return box != NO_NODE && graph_result(graph, box) == index ? box : index;
+}
+
+// Tells whether graph_read would find this source by its name alone. Returns its box, or else NO_NODE.
+static int find_source(const Writer *writer, int from, int index)
+{
+    const Graph *graph = writer->graph;
+    const int own = graph->nodes[index].group;
+    int group = own;
+    while (graph_box(graph, from, group) == NO_NODE) {
+        group = graph->nodes[group].group;
+    }
+    const int box = find_box(graph, from, group);
+    if (!writer->written[box] || graph->nodes[box].group != group) {
+        return NO_NODE;
+    }
+    // A node further inside with the same name would be found first.
+    for (int inner = own; inner != group; inner = graph->nodes[inner].group) {
+        for (int i = 0; i < graph->count; i++) {
+            if (graph->nodes[i].group == inner && graph_is_same_name(graph->nodes[i].name, graph->nodes[box].name)) {
+                return NO_NODE;
+            }
+        }
+    }
+    return box;
+}
+
+// Adds what belongs to the lines of a Combine: closed eyes and attached objects.
+static void add_rows(Writer *writer, int group, int index)
 {
     static const char *const sides[] = {"", "above", "below", "left_of", "right_of", "on"};
-    const Attachment *attached = &node->attached[input];
-    // If the other object is gone, this one isn't attached to anything right now.
-    if (attached->side == SIDE_NONE || node->inputs[input] == NO_NODE || node->inputs[attached->to] == NO_NODE) {
-        return;
-    }
-    add(text, "attach");
-    add_word(text, node->name);
-    add(text, " %d %s %d", input + 1, sides[attached->side], attached->to + 1);
-    if (attached->distance != 0) {
-        add(text, " distance");
-        add_number(text, attached->distance);
-    }
-    add(text, "\n");
-}
-
-// Adds one line for this node, and before it one for every node it needs.
-static void add_node(Text *text, const Graph *graph, int index, bool written[GRAPH_MAX_NODES])
-{
-    const Node *node = &graph->nodes[index];
-    const NodeInfo *info = node_info(node->kind);
-    if (written[index]) {
-        return;
-    }
-    written[index] = true;
-    // A line can only use nodes above it.
-    for (int i = 0; i < info->input_count; i++) {
-        if (node->inputs[i] != NO_NODE) {
-            add_node(text, graph, node->inputs[i], written);
+    const Node *node = &writer->graph->nodes[index];
+    for (int i = 0; i < NODE_MAX_INPUTS; i++) {
+        if (node->hidden_inputs[i] && node->inputs[i] != NO_NODE) {
+            start_line(writer, group, "hide");
+            add_path(writer, group, index);
+            add(&writer->text, " %d\n", i + 1);
         }
     }
-    add_word(text, node->name);
+    for (int i = 0; i < NODE_MAX_INPUTS; i++) {
+        const Attachment *attached = &node->attached[i];
+        // If the other object is gone, this one isn't attached to anything right now.
+        if (attached->side == SIDE_NONE || node->inputs[i] == NO_NODE || node->inputs[attached->to] == NO_NODE) {
+            continue;
+        }
+        start_line(writer, group, "attach");
+        add_path(writer, group, index);
+        add(&writer->text, " %d %s %d", i + 1, sides[attached->side], attached->to + 1);
+        if (attached->distance != 0) {
+            add(&writer->text, " distance");
+            add_number(&writer->text, attached->distance);
+        }
+        add(&writer->text, "\n");
+    }
+}
+
+// Adds the place and the eye, which every kind of node has.
+static void add_box(Writer *writer, int index)
+{
+    const Node *node = &writer->graph->nodes[index];
+    if (node->placed) {
+        start_line(writer, node->group, "place");
+        add_word(&writer->text, node->name);
+        add(&writer->text, " %.0f %.0f\n", node->x, node->y);
+    }
+    if (node->hidden) {
+        start_line(writer, node->group, "hide");
+        add_word(&writer->text, node->name);
+        add(&writer->text, "\n");
+    }
+}
+
+static void add_shown(Writer *writer, int index)
+{
+    const Node *node = &writer->graph->nodes[index];
+    const NodeInfo *info = node_info(node->kind);
+    bool any = false;
+    for (int i = 0; i < NODE_MAX_SETTINGS && node->group != NO_NODE; i++) {
+        if (node->shown[i] && info->settings[i].name != NULL) {
+            if (!any) {
+                start_line(writer, node->group, "show");
+                add_word(&writer->text, node->name);
+            }
+            add_word(&writer->text, info->settings[i].name);
+            any = true;
+        }
+    }
+    add(&writer->text, any ? "\n" : "");
+}
+
+static void add_node(Writer *writer, int index)
+{
+    Text *text = &writer->text;
+    const Graph *graph = writer->graph;
+    const Node *node = &graph->nodes[index];
+    const NodeInfo *info = node_info(node->kind);
+    start_line(writer, node->group, node->name);
     add(text, " =");
     add_word(text, info->name);
     int count = info->input_count;
@@ -110,8 +187,12 @@ static void add_node(Text *text, const Graph *graph, int index, bool written[GRA
     while (node->kind == NODE_COMBINE && count > 0 && node->inputs[count - 1] == NO_NODE) {
         count--;
     }
+    bool late = false;
     for (int i = 0; i < count; i++) {
-        add_word(text, node->inputs[i] != NO_NODE ? graph->nodes[node->inputs[i]].name : "?");
+        const int source = node->inputs[i] != NO_NODE ? find_source(writer, node->inputs[i], index) : NO_NODE;
+        add_word(text, source != NO_NODE ? graph->nodes[source].name : "?");
+        writer->late[index][i] = node->inputs[i] != NO_NODE && source == NO_NODE;
+        late = late || writer->late[index][i];
     }
     // All of them, so that the picture stays the same if a start value changes one day.
     for (int i = 0; i < NODE_MAX_SETTINGS && info->settings[i].name != NULL; i++) {
@@ -123,31 +204,78 @@ static void add_node(Text *text, const Graph *graph, int index, bool written[GRA
         }
     }
     add(text, "\n");
-    if (node->placed) {
-        add(text, "place");
-        add_word(text, node->name);
-        add(text, " %.0f %.0f\n", node->x, node->y);
+    writer->written[index] = true;
+    add_box(writer, index);
+    add_shown(writer, index);
+    for (int i = 0; i < NODE_MAX_INPUTS && node->kind == NODE_COMBINE && node->group != NO_NODE; i++) {
+        if (node->open[i]) {
+            start_line(writer, node->group, "open");
+            add_word(text, node->name);
+            add(text, " %d\n", i + 1);
+        }
     }
-    add_eyes(text, node);
-    for (int i = 0; i < count; i++) {
-        add_attachment(text, node, i);
+    if (!late) {
+        add_rows(writer, node->group, index);
     }
 }
 
-char *graph_write(const Graph *graph, const char **reason)
+// Adds everything in this group. The order stays, because it decides about the dots and sliders of a box, and
+// about what is in front.
+static void add_contents(Writer *writer, int group)
 {
+    const Graph *graph = writer->graph;
     for (int i = 0; i < graph->count; i++) {
-        if (graph->nodes[i].kind == NODE_GROUP) {
-            *reason = "Boxes made of other nodes can't be saved yet.";
-            return NULL;
+        const int box = graph_box(graph, i, group);
+        const int result = box != NO_NODE ? graph_result(graph, box) : NO_NODE;
+        // A group comes where its result is, because the nodes that need it are usually later.
+        if (box == NO_NODE || i != (result != NO_NODE ? result : box)) {
+            continue;
+        }
+        if (graph->nodes[box].kind != NODE_GROUP) {
+            add_node(writer, box);
+            continue;
+        }
+        start_line(writer, group, graph->nodes[box].name);
+        add(&writer->text, " = Group\n");
+        add_contents(writer, box);
+        if (result != NO_NODE) {
+            start_line(writer, box, "result");
+            add_path(writer, box, find_box(graph, result, box));
+            add(&writer->text, "\n");
+        }
+        start_line(writer, group, "end");
+        add(&writer->text, "\n");
+        writer->written[box] = true;
+        add_box(writer, box);
+    }
+}
+
+// Now every node is there, so the rest of the lines can follow.
+static void add_late_lines(Writer *writer)
+{
+    for (int i = 0; i < writer->graph->count; i++) {
+        bool late = false;
+        for (int j = 0; j < NODE_MAX_INPUTS; j++) {
+            if (writer->late[i][j]) {
+                start_line(writer, NO_NODE, "connect");
+                add_path(writer, NO_NODE, i);
+                add(&writer->text, " %d", j + 1);
+                add_path(writer, NO_NODE, find_box(writer->graph, writer->graph->nodes[i].inputs[j], NO_NODE));
+                add(&writer->text, "\n");
+                late = true;
+            }
+        }
+        if (late) {
+            add_rows(writer, NO_NODE, i);
         }
     }
-    Text text = {malloc(1000), 0, 1000};
-    bool written[GRAPH_MAX_NODES] = {false};
-    add(&text, "# A picture made with Nodraw\n");
-    for (int i = 0; i < graph->count; i++) {
-        add_node(&text, graph, i, written);
-    }
-    *reason = text.start == NULL ? "There is not enough memory." : NULL;
-    return text.start;
+}
+
+char *graph_write(const Graph *graph)
+{
+    Writer writer = {.text = {malloc(1000), 0, 1000}, .graph = graph};
+    add(&writer.text, "# A picture made with Nodraw\n");
+    add_contents(&writer, NO_NODE);
+    add_late_lines(&writer);
+    return writer.text.start;
 }

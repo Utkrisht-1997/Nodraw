@@ -110,6 +110,9 @@ int graph_add(Graph *graph, NodeKind kind);
 // it. It needs a letter first and then letters, digits, spaces or _. Capitals don't matter.
 bool graph_rename(Graph *graph, int index, const char *name);
 
+// Capitals don't matter, and a _ is the same as a space.
+bool graph_is_same_name(const char *a, const char *b);
+
 // Puts a node into a group, or into none, with this name. It gets a number if the name is taken there.
 void graph_put(Graph *graph, int index, int group, const char *name);
 

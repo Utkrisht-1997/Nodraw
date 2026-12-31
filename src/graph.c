@@ -59,7 +59,7 @@ static char plain(char c)
     return c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c == '_' ? ' ' : c;
 }
 
-static bool is_same_name(const char *a, const char *b)
+bool graph_is_same_name(const char *a, const char *b)
 {
     while (*a != '\0' && plain(*a) == plain(*b)) {
         a++;
@@ -90,7 +90,7 @@ bool graph_rename(Graph *graph, int index, const char *name)
     }
     for (int i = 0; i < graph->count; i++) {
         const bool together = graph->nodes[i].group == graph->nodes[index].group;
-        if (i != index && together && is_same_name(graph->nodes[i].name, name)) {
+        if (i != index && together && graph_is_same_name(graph->nodes[i].name, name)) {
             return false;
         }
     }
