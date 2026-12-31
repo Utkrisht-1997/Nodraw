@@ -329,3 +329,15 @@ bool show_curve(Graph *graph, int index, float width, float height)
     }
     return changed;
 }
+
+bool show_keep(char *name, size_t size)
+{
+    ImGui_SetNextItemWidth(-4 * ImGui_GetFontSize());
+    ImGui_InputTextWithHint("##name", "Name", name, size, 0);
+    ImGui_SameLine();
+    ImGui_BeginDisabled(name[0] == '\0');
+    const bool kept = ImGui_ButtonEx("Keep", (ImVec2){-1, 0});
+    ImGui_EndDisabled();
+    ImGui_SetItemTooltip("Keeps it under this name, for all of your drawings");
+    return kept;
+}

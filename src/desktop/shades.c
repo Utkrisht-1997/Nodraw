@@ -185,11 +185,7 @@ static void show_new(Graph *shelf, const Node *node)
         SDL_memcpy(shelf->nodes[0].settings + 1, node->settings + 1, VALUES * sizeof(double));
     }
     ImGui_EndDisabled();
-    ImGui_SetNextItemWidth(-4 * ImGui_GetFontSize());
-    ImGui_InputTextWithHint("##name", "Name", name, sizeof(name), 0);
-    ImGui_SameLine();
-    ImGui_BeginDisabled(name[0] == '\0');
-    if (ImGui_ButtonEx("Keep", (ImVec2){-1, 0})) {
+    if (show_keep(name, sizeof(name))) {
         const double *values = shelf->nodes[0].settings + 1;
         char text[80];
         SDL_snprintf(text, sizeof(text), "%d %d %d %d %d\n", (int)values[0], (int)values[1], (int)values[2],
@@ -198,8 +194,6 @@ static void show_new(Graph *shelf, const Node *node)
             name[0] = '\0';
         }
     }
-    ImGui_EndDisabled();
-    ImGui_SetItemTooltip("Keeps it under this name, for all of your drawings");
 }
 
 bool shades_show(Graph *graph, int index)

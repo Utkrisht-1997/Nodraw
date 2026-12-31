@@ -8,6 +8,7 @@
 typedef enum {
     LIBRARY_PALETTES, // For Colorize.
     LIBRARY_COLORS,   // For the whole picture.
+    LIBRARY_MATERIALS,
     LIBRARY_COUNT,
 } Library;
 
