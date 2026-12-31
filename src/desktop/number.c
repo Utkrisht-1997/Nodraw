@@ -45,7 +45,7 @@ bool show_number(const char *id, const NumberInfo *info, double *value)
     }
     typed = active && io->WantTextInput ? own : typed == own ? 0 : typed;
     if (ImGui_IsItemHovered(0) && typed != own) {
-        ImGui_SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+        ImGui_SetMouseCursor(ImGuiMouseCursor_TextInput);
     }
     // A typed number can be anything.
     const double next = SDL_clamp((double)(info->decimals ? number : SDL_roundf(number)), info->low, info->high);
