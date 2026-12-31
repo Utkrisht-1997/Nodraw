@@ -561,6 +561,33 @@ static void handle_shortcut(App *app, const SDL_KeyboardEvent *key)
     }
 }
 
+static bool is_png(const char *path)
+{
+    const char *ending = SDL_strrchr(open_file_name(path), '.');
+    return ending != NULL && SDL_strcasecmp(ending, ".png") == 0;
+}
+
+// Gives the picture to the Paint node that is selected.
+static void use_painting_file(App *app, const char *path)
+{
+    const int index = app->editor.selected;
+    if (index == NO_NODE || app->graph.nodes[index].kind != NODE_PAINT) {
+        app->editor.message = "Select a Paint node first, and then drop the picture again.";
+        return;
+    }
+    const int painting = open_painting(path);
+    if (painting < 0) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "This picture can't be opened", SDL_GetError(), app->window);
+        return;
+    }
+    const Node before = app->graph.nodes[index];
+    paint_set(&app->graph.nodes[index], painting);
+    editor_changed(&app->editor, &app->graph, index, &before);
+    app->editor.message = "";
+    show_change(app);
+    remember(app);
+}
+
 static void use_palette_file(App *app, Answer answer, const char *path)
 {
     if (answer == ANSWER_SAVE_COLORS ? palette_save(&app->graph, path) : palette_open(&app->graph, path)) {
@@ -576,6 +603,8 @@ static void handle_event(App *app, const SDL_Event *event)
     interface_event(event);
     if (event->type == SDL_EVENT_QUIT) {
         ask_and_leave(app, NULL);
+    } else if (event->type == SDL_EVENT_DROP_FILE && is_png(event->drop.data)) {
+        use_painting_file(app, event->drop.data);
     } else if (event->type == SDL_EVENT_DROP_FILE) {
         ask_and_leave(app, event->drop.data);
     } else if (event->type == SDL_EVENT_KEY_DOWN && (event->key.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) != 0) {
@@ -588,6 +617,8 @@ static void handle_event(App *app, const SDL_Event *event)
         } else if (event->user.code == ANSWER_LAYERS || event->user.code == ANSWER_LIGHT
             || event->user.code == ANSWER_VARIATIONS) {
             save_pictures(app, (Answer)event->user.code, event->user.data1);
+        } else if (event->user.code == ANSWER_PAINTING) {
+            use_painting_file(app, event->user.data1);
         } else if (event->user.code == ANSWER_COLORS || event->user.code == ANSWER_SAVE_COLORS) {
             use_palette_file(app, (Answer)event->user.code, event->user.data1);
         } else if (save_file(app, event->user.data1) && app->leaving) {
@@ -907,7 +938,9 @@ static void show_panel(App *app, float width)
         const float height = SDL_min(ImGui_GetContentRegionAvail().x, window.y / 2);
         app->large = show_picture(app, height) ? !app->large : app->large;
         if (find_canvas_node(app) != NO_NODE) {
-            paint_show_tools(&app->graph, &app->large);
+            if (paint_show_tools(&app->graph, &app->large)) {
+                painting_ask(app->window);
+            }
             if (app->shown == SHOW_OUTPUT && !is_connected(&app->graph, app->editor.selected)) {
                 ImGui_TextColored((ImVec4){1, 0.55f, 0.45f, 1}, "Not connected to Output yet");
             }

@@ -17,6 +17,7 @@ typedef enum {
     ANSWER_VARIATIONS,
     ANSWER_COLORS,
     ANSWER_SAVE_COLORS,
+    ANSWER_PAINTING,
     ANSWER_COUNT,
 } Answer;
 
@@ -26,6 +27,9 @@ void open_ask(SDL_Window *window);
 
 // The same for a new file or one that will be replaced. Name is what it suggests.
 void save_ask(SDL_Window *window, Answer answer, const char *name);
+
+// The same for a PNG file that becomes a painting.
+void painting_ask(SDL_Window *window);
 
 // The same for a palette, to open or to save.
 void colors_ask(SDL_Window *window, Answer answer);
@@ -46,5 +50,9 @@ bool open_graph(const char *path, Graph *graph, Graph *originals, bool *ours);
 
 // The part of a path after the last slash.
 const char *open_file_name(const char *path);
+
+// Makes a painting of a picture, with its middle in the middle. Returns its number, or -1 if that isn't possible.
+// SDL_GetError then says why.
+int open_painting(const char *path);
 
 #endif
