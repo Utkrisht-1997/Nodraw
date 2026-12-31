@@ -37,7 +37,7 @@ with pixel art. Nothing is built or prepared for them before that.
 | 60 | Boxes in other files, and looking inside a chain | Use your own nodes in every drawing |
 | 61 | Examples | A small scene in Godot where everything comes from Nodraw |
 
-Then comes the design of the interface. A piece can move if another one needs it first.
+**All of these are done.** The next step is the design of the interface.
 
 ## Rules for new nodes
 
