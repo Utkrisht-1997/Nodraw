@@ -59,7 +59,7 @@ int save_layers(SDL_Window *window, const Graph *graph, int result, const char *
     Image images[MAX_LAYERS + 1];
     char *paths[MAX_LAYERS + 1] = {0};
     const int count = graph_stack(graph, result, layers, MAX_LAYERS);
-    int saved = 0, existing = 0;
+    int saved = 0, existing = 0, wanted = 0;
     if (!graph_run_stack(graph, result, layers, count, images)) {
         SDL_SetError("The pictures can't be made.");
         saved = -1;
@@ -68,8 +68,13 @@ int save_layers(SDL_Window *window, const Graph *graph, int result, const char *
         // Without an outline or a shadow, there are no extras.
         if (i < count || has_pixels(&images[i])) {
             paths[i] = make_path(graph, i < count ? &layers[i] : NULL, i + 1, folder, name);
+            wanted++;
             existing += SDL_GetPathInfo(paths[i], NULL);
         }
+    }
+    if (saved == 0 && wanted == 0) {
+        SDL_SetError("There is nothing to see. Maybe an eye is closed.");
+        saved = -1;
     }
     if (saved == 0 && (existing == 0 || ask_to_replace(window, existing))) {
         for (int i = 0; i <= count && saved >= 0; i++) {
