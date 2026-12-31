@@ -5,6 +5,7 @@
 #include "run.h"
 #include "settings.h"
 #include "surface.h"
+#include "variation.h"
 
 #include <SDL3/SDL.h>
 #include <dcimgui.h>
@@ -1003,6 +1004,30 @@ static void show_outside_menu(Graph *graph, int index)
     ImGui_EndMenu();
 }
 
+// Lets the user choose what is different in every variation.
+static bool show_vary_menu(Editor *editor, Graph *graph, int index)
+{
+    const Node before = graph->nodes[index];
+    int count = setting_count(&before);
+    while (count > 0 && !variation_is_possible(before.kind, count - 1)) {
+        count--;
+    }
+    if (count == 0 || !ImGui_BeginMenu("Vary")) {
+        return false;
+    }
+    ImGui_PushStyleColor(ImGuiCol_FrameBg, RGB(58, 74, 110));
+    bool changed = false;
+    for (int i = 0; i < count; i++) {
+        changed = (variation_is_possible(before.kind, i) && show_range(graph, index, i)) || changed;
+    }
+    ImGui_PopStyleColor();
+    ImGui_EndMenu();
+    if (changed) {
+        editor_changed(editor, graph, index, &before);
+    }
+    return changed;
+}
+
 // Renames, groups or deletes the selected nodes with a key or the menu of a right click.
 // Returns true if the graph changed.
 static bool change_node(Editor *editor, Graph *graph, Point mouse)
@@ -1047,6 +1072,9 @@ static bool change_node(Editor *editor, Graph *graph, Point mouse)
         }
         if (editor->inside != NO_NODE && editor->selected != NO_NODE) {
             show_outside_menu(graph, editor->selected);
+        }
+        if (editor->selected != NO_NODE) {
+            changed = show_vary_menu(editor, graph, editor->selected) || changed;
         }
         apart = is_group && ImGui_MenuItem("Take apart");
         chosen = ImGui_MenuItemEx("Delete", "Del", false, true) || pressed;

@@ -5,6 +5,7 @@
 
 #include "eyedropper.h"
 #include "part.h"
+#include "variation.h"
 
 #include <SDL3/SDL.h>
 #include <dcimgui.h>
@@ -140,9 +141,11 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
         : mixed                      ? find_middle(settings)
                                      : find_color(settings + first, setting - first);
     ImGui_PushIDInt(index * NODE_MAX_SETTINGS + setting);
-    // What moves in an animation is red.
+    // What moves in an animation is red, and what is different in every variation is green.
     const bool keys = key_find(&graph->nodes[index], setting, 0) != NULL;
-    ImGui_PushStyleColor(ImGuiCol_FrameBg, keys ? IM_COL32(110, 35, 45, 255) : ImGui_GetColorU32(ImGuiCol_FrameBg));
+    ImGui_PushStyleColor(ImGuiCol_FrameBg, keys ? IM_COL32(110, 35, 45, 255)
+        : graph->nodes[index].ranges[setting].on                  ? IM_COL32(30, 84, 56, 255)
+                                                                  : ImGui_GetColorU32(ImGuiCol_FrameBg));
     if (info->text) {
         const bool typed = ImGui_InputText("##text", graph->nodes[index].text, NODE_TEXT_SIZE, 0);
         ImGui_PopStyleColor();
@@ -167,6 +170,61 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
     ImGui_PopStyleColor();
     ImGui_PopID();
     return moved && graph_set(graph, index, setting, value);
+}
+
+static bool show_color_end(const char *name, float *value)
+{
+    const int color = (int)*value;
+    float parts[] = {(float)(color / 65536) / 255, (float)(color / 256 % 256) / 255, (float)(color % 256) / 255};
+    if (!ImGui_ColorEdit3(name, parts, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel)) {
+        return false;
+    }
+    *value = (float)(SDL_lroundf(parts[0] * 255) * 65536 + SDL_lroundf(parts[1] * 255) * 256
+        + SDL_lroundf(parts[2] * 255));
+    return true;
+}
+
+bool show_range(Graph *graph, int index, int setting)
+{
+    Node *node = &graph->nodes[index];
+    const SettingInfo *info = &node_info(node->kind)->settings[setting];
+    Range *range = &node->ranges[setting];
+    ImGui_PushIDInt(setting);
+    bool changed = ImGui_Checkbox(info->name, &range->on);
+    if (changed && range->on) {
+        *range = variation_suggest(node, setting);
+    }
+    if (range->on && info->choices != NULL) {
+        ImGui_SameLineEx(ImGui_GetFontSize() * 7, -1);
+        ImGui_TextDisabled("any of them");
+    } else if (range->on && info->color) {
+        ImGui_SameLineEx(ImGui_GetFontSize() * 7, -1);
+        changed = show_color_end("##from", &range->from) || changed;
+        ImGui_SameLine();
+        ImGui_TextUnformatted("to");
+        ImGui_SameLine();
+        changed = show_color_end("##to", &range->to) || changed;
+    } else if (range->on) {
+        const double end = slider_ends[node->kind][setting];
+        const float high = (float)(end > 0 ? end : info->max), low = (float)SDL_max(info->min, -high);
+        const char *format = info->percent ? "%.0f%%" : info->max <= 1 ? "%.2f" : "%.0f";
+        ImGui_SameLineEx(ImGui_GetFontSize() * 7, -1);
+        ImGui_SetNextItemWidth(ImGui_GetFontSize() * 6);
+        const bool lower = ImGui_SliderFloatEx("##from", &range->from, low, high, format, ImGuiSliderFlags_AlwaysClamp);
+        ImGui_SameLine();
+        ImGui_TextUnformatted("to");
+        ImGui_SameLine();
+        ImGui_SetNextItemWidth(ImGui_GetFontSize() * 6);
+        const bool higher = ImGui_SliderFloatEx("##to", &range->to, low, high, format, ImGuiSliderFlags_AlwaysClamp);
+        // Only settings from 0 to 1 have decimals. One end pushes the other one.
+        range->from = info->max <= 1 ? range->from : SDL_roundf(range->from);
+        range->to = info->max <= 1 ? range->to : SDL_roundf(range->to);
+        range->from = higher ? SDL_min(range->from, range->to) : range->from;
+        range->to = lower ? SDL_max(range->from, range->to) : range->to;
+        changed = lower || higher || changed;
+    }
+    ImGui_PopID();
+    return changed;
 }
 
 bool show_curve(Graph *graph, int index, float width, float height)

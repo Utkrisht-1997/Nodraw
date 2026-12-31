@@ -24,4 +24,9 @@ bool save_panel(const Graph *graph, const Image *image, Sheet sheet, const char 
 // picture, or NULL if something went wrong. Free it with SDL_free. Size is the font size that Godot needs.
 char *save_font(const Graph *graph, int result, const char *path, int *size);
 
+// Saves the variations from this seed on, as many as the window shows, as "sword_1.png" and so on. The rest is as in
+// save_layers.
+int save_variations(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name,
+    uint32_t first);
+
 #endif

@@ -7,6 +7,8 @@
 #include "panel.h"
 #include "run.h"
 #include "tileset.h"
+#include "variation.h"
+#include "variations.h"
 
 #define MAX_LAYERS 64
 #define LIGHT_PICTURES 4
@@ -214,4 +216,29 @@ int save_light(SDL_Window *window, const Graph *graph, int result, const char *f
         return -1;
     }
     return made ? saved : fail();
+}
+
+int save_variations(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name,
+    uint32_t first)
+{
+    // Too big for the stack on Windows.
+    static Graph other;
+    Image images[VARIATION_COUNT] = {0};
+    char *paths[VARIATION_COUNT] = {0};
+    Sheet sheet;
+    bool made = true;
+    for (int i = 0; made && i < VARIATION_COUNT; i++) {
+        other = *graph;
+        variation_apply(&other, first + (uint32_t)i);
+        made = sheet_draw(&other, result, DRAW_FINISHED, &images[i], &sheet);
+        SDL_asprintf(&paths[i], "%s/%s_%d.png", folder, name, (int)first + i);
+    }
+    if (!made) {
+        for (int i = 0; i < VARIATION_COUNT; i++) {
+            image_free(&images[i]);
+            SDL_free(paths[i]);
+        }
+        return fail();
+    }
+    return save_all(window, images, paths, VARIATION_COUNT);
 }

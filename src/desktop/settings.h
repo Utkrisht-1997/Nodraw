@@ -15,4 +15,7 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere);
 // Returns true if one of them changed.
 bool show_curve(Graph *graph, int index, float width, float height);
 
+// Shows whether a setting can vary, and in which range. For the menu of a node. Returns true if that changed.
+bool show_range(Graph *graph, int index, int setting);
+
 #endif

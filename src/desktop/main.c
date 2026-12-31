@@ -6,12 +6,15 @@
 #include "interface.h"
 #include "open.h"
 #include "panel.h"
+#include "picture.h"
 #include "pictures.h"
 #include "points.h"
 #include "read.h"
 #include "run.h"
 #include "sheet.h"
 #include "timeline.h"
+#include "variation.h"
+#include "variations.h"
 #include "view.h"
 #include "write.h"
 
@@ -29,17 +32,6 @@ extern const char start_sword[];
 static void show_error(void)
 {
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Nodraw can't start", SDL_GetError(), NULL);
-}
-
-// The caller must free the texture with SDL_DestroyTexture. NULL means failure.
-static SDL_Texture *make_texture(SDL_Renderer *renderer, const Image *image)
-{
-    SDL_Texture *texture = SDL_CreateTexture(
-        renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, image->width, image->height);
-    if (texture != NULL) {
-        SDL_UpdateTexture(texture, NULL, image->pixels, image->width * (int)sizeof(Color));
-    }
-    return texture;
 }
 
 #define MAX_LAYERS 64
@@ -75,6 +67,8 @@ typedef struct {
     bool records; // Changes belong to this frame only.
     Uint64 play_start;               // In milliseconds.
     SDL_Texture *frames[MAX_FRAMES]; // Those that were played since the last change. The others are NULL.
+    bool choosing;       // Variations are shown instead of the nodes.
+    Variations variations;
     bool large;          // The picture is shown instead of the nodes.
     SDL_Texture *before; // The picture without that turn. NULL if no Rotate node is selected.
     bool running;
@@ -105,6 +99,7 @@ static void free_frames(App *app)
         SDL_DestroyTexture(app->frames[i]);
         app->frames[i] = NULL;
     }
+    variations_clear(&app->variations);
 }
 
 static bool update_layers(App *app)
@@ -435,8 +430,11 @@ static void save_finished_picture(App *app, const char *path)
 static void save_pictures(App *app, Answer answer, const char *folder)
 {
     char *name = picture_name(app);
-    const int count = (answer == ANSWER_LAYERS ? save_layers : save_light)(app->window, &app->graph,
-        graph_output(&app->graph), folder, open_file_name(name));
+    const int output = graph_output(&app->graph);
+    const char *file = open_file_name(name);
+    const int count = answer == ANSWER_VARIATIONS
+        ? save_variations(app->window, &app->graph, output, folder, file, variations_first(&app->variations))
+        : (answer == ANSWER_LAYERS ? save_layers : save_light)(app->window, &app->graph, output, folder, file);
     SDL_free(name);
     if (count < 0) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Not every picture was saved", SDL_GetError(), app->window);
@@ -572,41 +570,14 @@ static void handle_event(App *app, const SDL_Event *event)
             ask_and_leave(app, event->user.data1);
         } else if (event->user.code == ANSWER_PICTURE) {
             save_finished_picture(app, event->user.data1);
-        } else if (event->user.code == ANSWER_LAYERS || event->user.code == ANSWER_LIGHT) {
+        } else if (event->user.code == ANSWER_LAYERS || event->user.code == ANSWER_LIGHT
+            || event->user.code == ANSWER_VARIATIONS) {
             save_pictures(app, (Answer)event->user.code, event->user.data1);
         } else if (save_file(app, event->user.data1) && app->leaving) {
             leave(app);
         }
         SDL_free(event->user.data1);
     }
-}
-
-// The checkerboard shows which parts of the picture are transparent. Before is pale and behind it, or NULL.
-static void draw_picture(SDL_Texture *picture, SDL_Texture *before, float left, float top, float zoom, int brightness)
-{
-    ImDrawList *list = ImGui_GetWindowDrawList();
-    // Larger squares for a large picture, or there would be too many.
-    const int size = SDL_max(4, SDL_max(picture->w, picture->h) / 32);
-    for (int y = 0; y < picture->h; y += size) {
-        for (int x = 0; x < picture->w; x += size) {
-            const ImU32 grey = (ImU32)(brightness + ((x + y) / size % 2 == 0 ? 0 : 16));
-            const ImVec2 end = {left + SDL_min(x + size, picture->w) * zoom, top + SDL_min(y + size, picture->h) * zoom};
-            ImDrawList_AddRectFilled(list, (ImVec2){left + x * zoom, top + y * zoom}, end, 0xFF000000u | grey * 0x010101u);
-        }
-    }
-    const ImTextureRef texture = {._TexID = (ImTextureID)(uintptr_t)picture};
-    const ImVec2 end = {left + picture->w * zoom, top + picture->h * zoom};
-    // Dear ImGui smooths all pictures, unless we switch that off around ours.
-    const ImGuiPlatformIO *platform = ImGui_GetPlatformIO();
-    if (zoom * ImGui_GetIO()->DisplayFramebufferScale.x >= 1) {
-        ImDrawList_AddCallback(list, platform->DrawCallback_SetSamplerNearest);
-    }
-    if (before != NULL) {
-        const ImTextureRef pale = {._TexID = (ImTextureID)(uintptr_t)before};
-        ImDrawList_AddImageEx(list, pale, (ImVec2){left, top}, end, (ImVec2){0, 0}, (ImVec2){1, 1}, 0x60FFFFFFu);
-    }
-    ImDrawList_AddImage(list, texture, (ImVec2){left, top}, end);
-    ImDrawList_AddCallback(list, platform->DrawCallback_SetSamplerLinear);
 }
 
 // White on black, so that it can be seen on every color.
@@ -864,6 +835,9 @@ static void show_panel(App *app, float width)
         ask_to_save_picture(app, ANSWER_LIGHT);
     }
     ImGui_SetItemTooltip("The colors without light, a normal map, a height map and a specular map");
+    if (ImGui_Button("Variations")) {
+        app->choosing = !app->choosing;
+    }
     static const char *const names[] = {"Undo", "Redo"};
     for (int i = 0; i < 2; i++) {
         ImGui_BeginDisabled(!history_can_go(&app->history, 2 * i - 1));
@@ -885,6 +859,20 @@ static void show_panel(App *app, float width)
     ImGui_End();
 }
 
+// Takes the place of the nodes, until the user has chosen one.
+static void show_variations(App *app, float width)
+{
+    uint32_t seed = 0;
+    const Choice choice = variations_show(&app->variations, app->renderer, &app->graph, width, app->brightness, &seed);
+    if (choice == CHOICE_TAKE) {
+        variation_apply(&app->graph, seed);
+        app->editor.message = update_picture(app) ? "" : "The picture can't be made.";
+    } else if (choice == CHOICE_SAVE) {
+        ask_to_save_picture(app, ANSWER_VARIATIONS);
+    }
+    app->choosing = choice == CHOICE_NONE || choice == CHOICE_SAVE;
+}
+
 // Takes the place of the nodes.
 static void show_large(App *app, float width)
 {
@@ -903,7 +891,9 @@ static void draw(App *app)
     editor_watch(&app->graph);
     const float width = ImGui_GetIO()->DisplaySize.x;
     const float panel = SDL_min(ImGui_GetFontSize() * 16, width / 2);
-    if (app->large && app->shown != SHOW_SEPARATE) {
+    if (app->choosing) {
+        show_variations(app, width - panel);
+    } else if (app->large && app->shown != SHOW_SEPARATE) {
         show_large(app, width - panel);
     } else if (show_nodes(&app->editor, &app->graph, width - panel)) {
         show_change(app);
