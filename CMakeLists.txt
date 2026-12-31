@@ -19,7 +19,7 @@ endif()
 add_library(options INTERFACE)
 
 add_library(engine STATIC
-  src/animation.c src/bend.c src/curve.c src/draw.c src/font.c src/graph.c src/image.c src/letters.c src/nodes.c src/noise.c src/panel.c src/part.c src/png.c
+  src/animation.c src/bend.c src/colors.c src/curve.c src/draw.c src/font.c src/graph.c src/image.c src/letters.c src/nodes.c src/noise.c src/panel.c src/part.c src/png.c
   src/point.c src/read.c src/run.c src/seed.c src/sheet.c src/shade.c src/shape.c src/surface.c src/tileset.c src/token.c
   src/variation.c src/write.c
   src/history.c)
@@ -110,7 +110,7 @@ file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/start_sword.c CONTENT
 add_executable(nodraw-desktop WIN32
   src/desktop/editor.c src/desktop/eyedropper.c src/desktop/interface.c src/desktop/layout.c
   src/desktop/main.c src/desktop/open.c src/desktop/pictures.c src/desktop/points.c
-  src/desktop/settings.c src/desktop/timeline.c src/desktop/variations.c src/desktop/view.c src/desktop/picture.c ${CMAKE_BINARY_DIR}/font.c
+  src/desktop/settings.c src/desktop/timeline.c src/desktop/variations.c src/desktop/view.c src/desktop/picture.c src/desktop/palette.c ${CMAKE_BINARY_DIR}/font.c
   ${CMAKE_BINARY_DIR}/start_sword.c)
 target_link_libraries(nodraw-desktop PRIVATE engine imgui)
 target_compile_definitions(nodraw-desktop PRIVATE NODRAW_VERSION="${NODRAW_VERSION}")
@@ -193,6 +193,10 @@ add_test(NAME font COMMAND font_test)
 add_executable(variation_test tests/variation_test.c)
 target_link_libraries(variation_test PRIVATE engine)
 add_test(NAME variation COMMAND variation_test)
+
+add_executable(colors_test tests/colors_test.c)
+target_link_libraries(colors_test PRIVATE engine)
+add_test(NAME colors COMMAND colors_test)
 
 add_executable(sheet_test tests/sheet_test.c)
 target_link_libraries(sheet_test PRIVATE engine)

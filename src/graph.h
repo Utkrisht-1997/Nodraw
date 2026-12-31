@@ -13,6 +13,7 @@
 #define NODE_MAX_POINTS 24
 #define NODE_MAX_KEYS 48
 #define NODE_TEXT_SIZE 64
+#define GRAPH_MAX_COLORS 64
 // The Kind of Output for a panel or a button, and for all letters in the look of a Text.
 #define KIND_PANEL 4
 #define KIND_FONT 5
@@ -161,6 +162,8 @@ typedef struct {
 typedef struct {
     Node nodes[GRAPH_MAX_NODES];
     int count;
+    int colors[GRAPH_MAX_COLORS]; // The only ones that a finished picture can have. Any, if there are none.
+    int color_count;
 } Graph;
 
 const NodeInfo *node_info(NodeKind kind);

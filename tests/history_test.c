@@ -12,6 +12,23 @@ static void check(bool passed, const char *description)
     failures += !passed;
 }
 
+static void check_palette(void)
+{
+    static Graph picture, others;
+    static History history;
+    int inside;
+    graph_add(&picture, NODE_OUTPUT);
+    history_add(&history, &picture, &others, NO_NODE);
+    picture.colors[0] = 255;
+    picture.color_count = 1;
+    history_add(&history, &picture, &others, NO_NODE);
+    check(history_go(&history, -1, &picture, &others, &inside) && picture.color_count == 0,
+        "undo takes back a palette");
+    check(history_go(&history, 1, &picture, &others, &inside) && picture.color_count == 1 && picture.colors[0] == 255,
+        "and redo brings it again");
+    history_clear(&history);
+}
+
 int main(void)
 {
     static History history;
@@ -55,5 +72,6 @@ int main(void)
         "a full history loses its oldest steps");
     history_clear(&history);
     check(!history_can_go(&history, 1), "after clearing, it is empty");
+    check_palette();
     return failures == 0 ? 0 : 1;
 }
