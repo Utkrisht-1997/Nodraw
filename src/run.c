@@ -17,7 +17,8 @@ static bool find_needed(const Graph *graph, int index, const int *order, bool *n
         for (int j = 0; needed[order[i]] && j < node_info(node->kind)->input_count; j++) {
             if (node->inputs[j] != NO_NODE) {
                 needed[node->inputs[j]] = true;
-            } else if (node_info(node->kind)->inputs[j] != VALUE_PART) {
+            } else if (node_info(node->kind)->inputs[j] != VALUE_PART
+                && node_info(node->kind)->inputs[j] != VALUE_AXIS) {
                 *empty = order[i];
                 *input = j;
                 return false;
@@ -64,7 +65,7 @@ static void hide_inputs(const Node *node, const Value *const *inputs, Object *ob
 
 static bool is_shape(const Graph *graph, int index)
 {
-    return node_info(graph->nodes[index].kind)->input_count == 0;
+    return graph->nodes[index].kind != NODE_AXIS && node_info(graph->nodes[index].kind)->input_count == 0;
 }
 
 static void hide_other_layers(Object *object, int layer)
@@ -198,7 +199,8 @@ bool graph_run(const Graph *graph, int index, Image *image)
 static bool is_loose(const Graph *graph, int index)
 {
     int node, input;
-    bool loose = graph->nodes[index].kind != NODE_GROUP && !graph_find_empty(graph, index, &node, &input);
+    const NodeKind kind = graph->nodes[index].kind;
+    bool loose = kind != NODE_GROUP && kind != NODE_AXIS && !graph_find_empty(graph, index, &node, &input);
     for (int i = 0; i < graph->count * NODE_MAX_INPUTS; i++) {
         loose = loose && graph->nodes[i / NODE_MAX_INPUTS].inputs[i % NODE_MAX_INPUTS] != index;
     }

@@ -17,6 +17,7 @@ typedef enum {
     VALUE_PART,
     VALUE_OBJECT,
     VALUE_IMAGE,
+    VALUE_AXIS, // A line that other nodes use. It is never drawn, and always optional.
 } ValueType;
 
 typedef enum {
@@ -32,6 +33,7 @@ typedef enum {
     NODE_SCALE,
     NODE_MIRROR,
     NODE_TAPER,
+    NODE_AXIS,
     NODE_MATERIAL,
     NODE_EDGES,
     NODE_COLORIZE,
@@ -92,7 +94,7 @@ typedef struct {
     int original;                         // What it was copied from, in the graph of originals, or NO_NODE.
     bool own[NODE_MAX_SETTINGS + 1];      // This setting differs from the original. The last one is the eye.
     bool shown[NODE_MAX_SETTINGS];        // The Group around it shows this setting too.
-    bool open[NODE_MAX_INPUTS];           // For Combine: stays a dot of its Group without a line too.
+    bool open[NODE_MAX_INPUTS];           // For Combine and an axis: stays a dot of its Group without a line.
     char name[NODE_NAME_SIZE];            // No other node in the graph has the same.
     // Where its box is in a file. The editor has its own places, and only uses these to open and save.
     bool placed;

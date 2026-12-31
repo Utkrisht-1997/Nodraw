@@ -40,10 +40,13 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_SCALE] = {"Scale", VALUE_OBJECT, 1, {VALUE_OBJECT},
         {{"Size", 100, 10, 1000, NULL, false, true}, {"Width", 100, 10, 1000, NULL, false, true},
             {"Height", 100, 10, 1000, NULL, false, true}}},
-    [NODE_MIRROR] = {"Mirror", VALUE_OBJECT, 1, {VALUE_OBJECT}, {{"Direction", 0, 0, 1, directions}}},
+    [NODE_MIRROR] = {"Mirror", VALUE_OBJECT, 2, {VALUE_OBJECT, VALUE_AXIS}, {{"Direction", 0, 0, 1, directions}}},
     [NODE_TAPER] = {"Taper", VALUE_OBJECT, 1, {VALUE_OBJECT},
         {{"Amount", 50, 0, 100, NULL, false, true}, {"Length", 100, 1, 100, NULL, false, true},
             {"Narrow end", 0, 0, 3, ends}}},
+    // At 0 degrees, the line goes straight up.
+    [NODE_AXIS] = {"Axis", VALUE_AXIS, 0, {0},
+        {{"Point right", 0, -256, 256}, {"Point down", 0, -256, 256}, {"Degrees", 0, -360, 360}}},
     [NODE_MATERIAL] = {"Material", VALUE_OBJECT, 1, {VALUE_OBJECT},
         {{"Material", 2, 0, 8, materials}, {"Surface", 0, 0, 5, surfaces}, {"Size", 4, 1, 32},
             {"Edge", 0, 0, 100, NULL, false, true}, {"Near edge", 75, 0, 100, NULL, false, true},
@@ -182,7 +185,7 @@ bool graph_set(Graph *graph, int index, int setting, double value)
 static bool fits(ValueType from, ValueType to)
 {
     // A part is an object with a single layer, so these two fit both ways.
-    return from != VALUE_IMAGE || to == VALUE_IMAGE;
+    return (from == VALUE_AXIS) == (to == VALUE_AXIS) && (from != VALUE_IMAGE || to == VALUE_IMAGE);
 }
 
 bool graph_connect(Graph *graph, int from, int to, int input)
@@ -367,9 +370,10 @@ bool graph_group_dot(const Graph *graph, int group, int dot, int *node, int *inp
         *input = i % NODE_MAX_INPUTS;
         const Node *owner = &graph->nodes[*node];
         const int source = owner->inputs[*input];
-        // Combine always has free inputs, so those say nothing.
-        const bool free = owner->kind == NODE_COMBINE ? owner->open[*input]
-                                                      : *input < node_info(owner->kind)->input_count;
+        const NodeInfo *info = node_info(owner->kind);
+        // Combine always has free inputs, and most nodes need no axis, so those say nothing.
+        const bool spare = owner->kind == NODE_COMBINE || info->inputs[*input] == VALUE_AXIS;
+        const bool free = spare ? owner->open[*input] : *input < info->input_count;
         if ((source != NO_NODE || free) && graph_is_marked(graph, *node, marked)
             && !graph_is_marked(graph, source, marked) && dot-- == 0) {
             return true;
@@ -874,6 +878,7 @@ bool graph_can_connect(const Graph *graph, int from, int to, int input, char *re
         [VALUE_PART] = "a part",
         [VALUE_OBJECT] = "an object",
         [VALUE_IMAGE] = "an image",
+        [VALUE_AXIS] = "an axis",
     };
     snprintf(reason, size, "%s", "");
     if (!has_node(graph, from) || !has_node(graph, to)) {

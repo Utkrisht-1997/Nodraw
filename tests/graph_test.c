@@ -56,6 +56,11 @@ static void check_connections(void)
     check(!graph_connect(&graph, 99, combine, 0), "a node that doesn't exist is refused");
     check(!graph_connect(&graph, ball, NO_NODE, 0), "connecting to no node is refused");
 
+    const int axis = graph_add(&graph, NODE_AXIS), mirror = graph_add(&graph, NODE_MIRROR);
+    check(graph_connect(&graph, axis, mirror, 1) && !graph_connect(&graph, axis, mirror, 0)
+            && !graph_connect(&graph, ball, mirror, 1),
+        "an axis only fits where one is needed");
+
     const int other = graph_add(&graph, NODE_ELLIPSE);
     graph_connect(&graph, other, combine, 0);
     check(graph.nodes[combine].inputs[0] == other, "a new connection replaces the old one");
@@ -298,7 +303,7 @@ int main(void)
     check_names();
     check_remove();
 
-    const char *types[] = {"part", "object", "image"};
+    const char *types[] = {"part", "object", "image", "axis"};
     bool all_named = true;
     for (int kind = 0; kind < NODE_KIND_COUNT; kind++) {
         const NodeInfo *info = node_info((NodeKind)kind);

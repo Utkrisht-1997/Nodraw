@@ -424,6 +424,59 @@ static void check_rotate(void)
     image_free(&middle);
 }
 
+// Every line with an angle of 45 degrees or a multiple moves pixels exactly onto other pixels.
+static void check_axis(void)
+{
+    static const char *const part = "p = Rectangle width 6 height 12\nm = Move p right -4 down 3\n"
+        "c = Colorize m\n";
+    static const struct {
+        const char *axis;
+        int from_x, from_y, x, y, across;
+    } cases[] = {
+        // The new x is from_x + x * old x, or from the old y if it goes across. The same for y.
+        {"", 31, 0, -1, 1, 0},
+        {"point_right 3", 37, 0, -1, 1, 0},
+        {"point_right 3 point_down 9 degrees 180", 37, 0, -1, 1, 0},
+        {"point_down 2 degrees 90", 0, 35, 1, -1, 0},
+        {"degrees 45", 31, 31, -1, -1, 1},
+        {"degrees -45", 0, 0, 1, 1, 1},
+        {"point_right 2 degrees 45", 33, 33, -1, -1, 1},
+    };
+    bool right = true;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        char text[320];
+        Image before = {0}, after = {0};
+        snprintf(text, sizeof(text), "%so = Output c", part);
+        right = draw(text, &before) && right;
+        snprintf(text, sizeof(text), "%sx = Axis %s\nn = Mirror c x\no = Output n", part, cases[i].axis);
+        right = draw(text, &after) && right;
+        int filled = 0, wrong = 0;
+        for (int j = 0; right && j < 32 * 32; j++) {
+            const int x = j % 32, y = j / 32, old_x = cases[i].across ? y : x, old_y = cases[i].across ? x : y;
+            const int to_x = cases[i].from_x + cases[i].x * old_x, to_y = cases[i].from_y + cases[i].y * old_y;
+            const bool there = before.pixels[j].a > 0;
+            filled += there;
+            wrong += there
+                && (to_x < 0 || to_y < 0 || to_x > 31 || to_y > 31 || after.pixels[to_y * 32 + to_x].a == 0);
+        }
+        printf("axis %s: %d of %d are wrong\n", cases[i].axis, wrong, filled);
+        right = right && filled > 20 && wrong == 0;
+        image_free(&before);
+        image_free(&after);
+    }
+    check(right, "Mirror uses the line of an Axis");
+    Image plain = {0}, upright = {0};
+    right = draw("n = Mirror l\nc = Colorize n\no = Output c", &plain)
+        && draw("x = Axis\nn = Mirror l x\nc = Colorize n\no = Output c", &upright);
+    check(right && count_changes(&plain, &upright, false) + count_changes(&plain, &upright, true) == 0,
+        "a new Axis mirrors like no Axis");
+    image_free(&plain);
+    image_free(&upright);
+    check_error("a = Axis\nm = Mirror a", 2, "Mirror needs an object here, but \"a\" is an axis");
+    check_error("a = Ellipse\nm = Mirror a a", 2, "Mirror needs an axis here, but \"a\" is a part");
+    check_error("m = Mirror", 1, "Mirror needs 1 node, not 0");
+}
+
 // The nodes behind Rotate move its point as well.
 static void check_points(void)
 {
@@ -808,6 +861,7 @@ int main(void)
     check_hollow();
     check_edges();
     check_rotate();
+    check_axis();
     check_points();
     check_smooth();
     check_crown_surface();
