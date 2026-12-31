@@ -12,6 +12,27 @@ To see your own picture there, click **Save for game light...** in Nodraw and ch
 your drawing isn't saved as a file, the names start with `picture`, and it takes the place of the sword. Otherwise the
 names start with that of your file, so rename them.
 
+## Try the small game
+
+Open `game/game.tscn`, and press F6. Walk with the arrow keys, and click on the button: at night, the person has a lamp.
+Everything you see was drawn with Nodraw, and saved into this folder by it:
+
+| What | Drawing in `examples` | How it was saved |
+|---|---|---|
+| Sky and hills | `hills.txt` | **Save picture...**, because a sky must not have shadows |
+| Meadow | `island.txt` | **Save for game light...** |
+| Trees and flowers | `oak.txt`, `daisy.txt` | **Save for game light...** |
+| Person and flag | `walk.txt`, `flag.txt` | **Save for game light...** |
+| Title | `title.txt` | **Save picture...** |
+| Button and its letters | `button.txt`, `font.txt` | **Save picture...** |
+
+Only `game.tscn` and `game.gd` were made in Godot. Three things in there are good to know for your own game:
+
+- **Y Sort** is on for **People**, so whoever is further down is in front. For that, the **Offset** of each picture is
+  set so that its feet are at its position.
+- The hills have another **Light Mask**, which only the sun has too. So the lamp doesn't light the sky.
+- The game is only 320 x 180 pixels large, and is then enlarged by a whole number.
+
 ## Use it in your own game
 
 1. In Nodraw, click **Save for game light...** and choose a folder of your Godot project.

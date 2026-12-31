@@ -1,0 +1,13 @@
+# A small flower for a meadow.
+stem   = Rectangle width 1 height 6
+green  = Colorize stem palette Custom color 4030776
+low    = Move green down 5
+wide   = Ellipse width 9 height 5
+tall   = Ellipse width 5 height 9
+petals = Combine wide tall
+white  = Colorize petals palette Custom color 15657183
+dot    = Ellipse width 3 height 3
+gold   = Material dot material Gold
+flower = Combine low white gold
+lines  = Outline flower
+o      = Output lines width 16 height 16

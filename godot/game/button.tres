@@ -1,0 +1,44 @@
+[gd_resource type="Theme" format=3]
+
+[ext_resource type="Texture2D" path="button.png" id="picture"]
+
+[sub_resource type="StyleBoxTexture" id="normal"]
+texture = ExtResource("picture")
+texture_margin_left = 4.0
+texture_margin_top = 5.0
+texture_margin_right = 4.0
+texture_margin_bottom = 6.0
+region_rect = Rect2(2, 2, 28, 18)
+
+[sub_resource type="StyleBoxTexture" id="hover"]
+texture = ExtResource("picture")
+texture_margin_left = 4.0
+texture_margin_top = 5.0
+texture_margin_right = 4.0
+texture_margin_bottom = 6.0
+region_rect = Rect2(34, 2, 28, 18)
+
+[sub_resource type="StyleBoxTexture" id="pressed"]
+texture = ExtResource("picture")
+texture_margin_left = 4.0
+texture_margin_top = 5.0
+texture_margin_right = 4.0
+texture_margin_bottom = 6.0
+region_rect = Rect2(66, 2, 28, 18)
+
+[sub_resource type="StyleBoxTexture" id="disabled"]
+texture = ExtResource("picture")
+texture_margin_left = 4.0
+texture_margin_top = 5.0
+texture_margin_right = 4.0
+texture_margin_bottom = 6.0
+region_rect = Rect2(98, 2, 28, 18)
+
+[sub_resource type="StyleBoxEmpty" id="focus"]
+
+[resource]
+Button/styles/normal = SubResource("normal")
+Button/styles/hover = SubResource("hover")
+Button/styles/pressed = SubResource("pressed")
+Button/styles/disabled = SubResource("disabled")
+Button/styles/focus = SubResource("focus")

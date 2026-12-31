@@ -1,0 +1,113 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="game.gd" id="game"]
+[ext_resource type="Texture2D" path="hills.png" id="hills"]
+[ext_resource type="PackedScene" path="island_map.tscn" id="map"]
+[ext_resource type="PackedScene" path="oak_scene.tscn" id="oak"]
+[ext_resource type="PackedScene" path="daisy_scene.tscn" id="daisy"]
+[ext_resource type="PackedScene" path="flag_animation.tscn" id="flag"]
+[ext_resource type="PackedScene" path="walk_animation.tscn" id="walk"]
+[ext_resource type="Texture2D" path="title.png" id="title"]
+[ext_resource type="Theme" path="button.tres" id="button"]
+[ext_resource type="FontFile" path="font.fnt" id="font"]
+
+[sub_resource type="Gradient" id="fade"]
+colors = PackedColorArray(1, 0.8, 0.5, 1, 0, 0, 0, 1)
+
+[sub_resource type="GradientTexture2D" id="glow"]
+gradient = SubResource("fade")
+width = 220
+height = 220
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[node name="Game" type="Node2D"]
+script = ExtResource("game")
+
+[node name="Dark" type="CanvasModulate" parent="."]
+color = Color(0.45, 0.45, 0.5, 1)
+
+[node name="Sun" type="DirectionalLight2D" parent="."]
+rotation = 0.6
+energy = 0.8
+range_item_cull_mask = 3
+height = 0.6
+
+[node name="Hills" type="Sprite2D" parent="."]
+position = Vector2(160, 62)
+light_mask = 2
+texture_filter = 1
+texture = ExtResource("hills")
+
+[node name="Map" parent="." instance=ExtResource("map")]
+position = Vector2(-32, 84)
+
+[node name="People" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Oak" parent="People" instance=ExtResource("oak")]
+position = Vector2(70, 104)
+offset = Vector2(0, -28)
+
+[node name="Oak2" parent="People" instance=ExtResource("oak")]
+position = Vector2(262, 138)
+offset = Vector2(0, -28)
+
+[node name="Flag" parent="People" instance=ExtResource("flag")]
+position = Vector2(196, 108)
+offset = Vector2(0, -14)
+
+[node name="Daisy1" parent="People" instance=ExtResource("daisy")]
+position = Vector2(30, 140)
+offset = Vector2(0, -7)
+
+[node name="Daisy2" parent="People" instance=ExtResource("daisy")]
+position = Vector2(44, 152)
+offset = Vector2(0, -7)
+
+[node name="Daisy3" parent="People" instance=ExtResource("daisy")]
+position = Vector2(120, 112)
+offset = Vector2(0, -7)
+
+[node name="Daisy4" parent="People" instance=ExtResource("daisy")]
+position = Vector2(150, 160)
+offset = Vector2(0, -7)
+
+[node name="Daisy5" parent="People" instance=ExtResource("daisy")]
+position = Vector2(225, 158)
+offset = Vector2(0, -7)
+
+[node name="Daisy6" parent="People" instance=ExtResource("daisy")]
+position = Vector2(290, 112)
+offset = Vector2(0, -7)
+
+[node name="Person" parent="People" instance=ExtResource("walk")]
+position = Vector2(150, 136)
+offset = Vector2(0, -18)
+
+[node name="Lamp" type="PointLight2D" parent="People/Person"]
+position = Vector2(14, -14)
+energy = 0.0
+texture = SubResource("glow")
+height = 30.0
+
+[node name="Interface" type="CanvasLayer" parent="."]
+
+[node name="Title" type="TextureRect" parent="Interface"]
+offset_left = 96.0
+offset_top = 6.0
+offset_right = 224.0
+offset_bottom = 62.0
+texture = ExtResource("title")
+
+[node name="Button" type="Button" parent="Interface"]
+offset_left = 252.0
+offset_top = 6.0
+offset_right = 314.0
+offset_bottom = 32.0
+focus_mode = 0
+theme = ExtResource("button")
+theme_override_fonts/font = ExtResource("font")
+theme_override_font_sizes/font_size = 22
+text = "Night"

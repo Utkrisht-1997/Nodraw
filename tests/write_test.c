@@ -413,6 +413,8 @@ int main(void)
     check_example("ghost");
     check_example("title");
     check_example("tree");
+    check_example("oak");
+    check_example("daisy");
     check_example("walk");
     check_example("sword");
     check_axis();
