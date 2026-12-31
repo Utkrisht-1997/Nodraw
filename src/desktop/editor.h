@@ -81,6 +81,9 @@ bool show_nodes(Editor *editor, Graph *graph);
 // graph. Returns false if that isn't possible. The user then sees why.
 bool editor_add_drawing(Editor *editor, Graph *graph, Graph *other, const char *name);
 
+// Then the Inspector is empty, and the tools for painting go away.
+void editor_select_nothing(Editor *editor);
+
 // After a node inside of the open box was changed somewhere else, its original or its copies may have to follow.
 void editor_changed(Editor *editor, Graph *graph, int node, const Node *before);
 

@@ -11,6 +11,16 @@ static const bool at_first[WINDOW_COUNT] = {true, true, true, false, false, true
 static bool open[WINDOW_COUNT];
 static bool resets;
 
+// How wide each window was in the last frame.
+static float widths[WINDOW_COUNT];
+
+// How wide the picture is without painting and with it, or 0 at first.
+static float picture_widths[2];
+static bool painting;
+
+// The layout for the next frame, or NULL. Belongs to us.
+static char *next_layout;
+
 // In the format of the library. The numbers of the nodes are ours, and only the relation of the sizes matters.
 static const char *const first_layout =
     "[Window][Nodes]\nDockId=0x00000004,0\n"
@@ -62,13 +72,75 @@ void windows_start(void)
     SDL_free(path);
 }
 
+// Finds the line of the area that a window is in. Returns NULL if the window is on its own.
+static const char *find_area(const char *layout, WindowKind window, unsigned *parent)
+{
+    char wanted[64];
+    unsigned id = 0;
+    SDL_snprintf(wanted, sizeof(wanted), "[Window][%s]", names[window]);
+    const char *place = SDL_strstr(layout, wanted), *end = place != NULL ? SDL_strstr(place, "\n\n") : NULL;
+    const char *dock = place != NULL ? SDL_strstr(place, "DockId=0x") : NULL;
+    if (dock == NULL || end == NULL || dock > end || SDL_sscanf(dock, "DockId=0x%x", &id) != 1) {
+        return NULL;
+    }
+    SDL_snprintf(wanted, sizeof(wanted), " ID=0x%08X Parent=", id);
+    const char *area = SDL_strstr(layout, wanted);
+    return area != NULL && SDL_sscanf(area + SDL_strlen(wanted), "0x%x", parent) == 1 ? area : NULL;
+}
+
+// Gives the layout of now, but with this width for the picture if it is next to the nodes. With 0, nothing changes.
+// The caller must free it with SDL_free.
+static char *write_layout(int width)
+{
+    const char *now = ImGui_SaveIniSettingsToMemory(NULL);
+    unsigned nodes = 0, picture = 1;
+    const char *area = find_area(now, WINDOW_PICTURE, &picture);
+    if (width == 0 || area == NULL || find_area(now, WINDOW_NODES, &nodes) == NULL || nodes != picture) {
+        return SDL_strdup(now);
+    }
+    char wanted[32], *text = NULL;
+    SDL_snprintf(wanted, sizeof(wanted), " ID=0x%08X ", picture);
+    const char *both = SDL_strstr(now, wanted), *size = SDL_strstr(area, "SizeRef="), *rest = SDL_strchr(size, ',');
+    const char *split = both != NULL ? SDL_strstr(both, "Split=X") : NULL;
+    if (split == NULL || split > SDL_strchr(both, '\n') || rest == NULL) {
+        return SDL_strdup(now);
+    }
+    SDL_asprintf(&text, "%.*sSizeRef=%d%s", (int)(size - now), now, width, rest);
+    return text;
+}
+
+bool windows_let_paint(bool paints)
+{
+    static Uint64 since;
+    if (paints == painting || ImGui_IsAnyMouseDown()) {
+        since = SDL_GetTicks();
+        return false;
+    }
+    // Long enough for a double-click.
+    if (SDL_GetTicks() - since < 350) {
+        return true;
+    }
+    const float both = widths[WINDOW_NODES] + widths[WINDOW_PICTURE];
+    picture_widths[painting] = widths[WINDOW_PICTURE];
+    painting = paints;
+    const float wanted = picture_widths[painting] > 0 ? picture_widths[painting] : 0.62f * both;
+    SDL_free(next_layout);
+    next_layout = write_layout((int)SDL_min(wanted, 0.8f * both));
+    return true;
+}
+
 void windows_stop(void)
 {
     char *path = find_file(), *text = NULL, flags[WINDOW_COUNT + 1] = "";
+    char *layout = write_layout(painting ? (int)picture_widths[0] : 0);
     for (int i = 0; i < WINDOW_COUNT; i++) {
         flags[i] = open[i] ? '1' : '0';
     }
-    SDL_asprintf(&text, ";open %s\n%s", flags, ImGui_SaveIniSettingsToMemory(NULL));
+    if (layout != NULL) {
+        SDL_asprintf(&text, ";open %s\n%s", flags, layout);
+    }
+    SDL_free(layout);
+    SDL_free(next_layout);
     // Without it, the windows are only in their first places again.
     if (path != NULL && text != NULL) {
         SDL_SaveFile(path, text, SDL_strlen(text));
@@ -86,8 +158,13 @@ void windows_prepare(void)
 {
     if (resets) {
         use_first_layout();
-        resets = false;
+        resets = painting = false;
+        SDL_zeroa(picture_widths);
+    } else if (next_layout != NULL) {
+        ImGui_LoadIniSettingsFromMemory(next_layout, 0);
     }
+    SDL_free(next_layout);
+    next_layout = NULL;
 }
 
 void windows_show_space(void)
@@ -130,6 +207,7 @@ bool windows_begin(WindowKind window)
         zooms ? ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoScrollbar : 0);
     ImGui_PopStyleColor();
     ImGui_PopStyleVar();
+    widths[window] = ImGui_GetWindowWidth();
     if (!visible) {
         ImGui_End();
     }

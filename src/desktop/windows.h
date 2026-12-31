@@ -24,6 +24,11 @@ void windows_stop(void);
 // Puts every window back to its first place, in the next frame.
 void windows_reset(void);
 
+// Makes the picture larger while the user paints, and gives the nodes their place back afterwards. Both sizes are those
+// that the user made last. Only does that if the picture is next to the nodes. Not at once, because a click must not
+// move what is under the mouse. Returns true while it still has to wait.
+bool windows_let_paint(bool paints);
+
 // Must be called at the beginning of every frame, before the library begins it.
 void windows_prepare(void);
 

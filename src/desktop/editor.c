@@ -677,6 +677,11 @@ static void select_only(Editor *editor, int node)
     }
 }
 
+void editor_select_nothing(Editor *editor)
+{
+    select_only(editor, NO_NODE);
+}
+
 // Looks into a group, or at everything if it is NO_NODE.
 static void look_into(Editor *editor, int group)
 {
