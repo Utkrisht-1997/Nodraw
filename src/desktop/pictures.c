@@ -12,7 +12,6 @@
 #include "variations.h"
 
 #define MAX_LAYERS 64
-#define LIGHT_PICTURES 4
 
 // Letters outside of ASCII stay. Everything else could mean something in a path.
 static void make_plain(char *name)
@@ -148,83 +147,138 @@ static bool save_scene(const Graph *graph, Sheet sheet, const char *folder, cons
     return saved;
 }
 
-// Saves a file with the name of the picture, but with another ending.
-static bool save_next_to(const char *picture_path, const char *ending, const char *text, int size)
+// Saves how Godot has to stretch a panel, or a button with all of its states.
+static bool save_panel(const Graph *graph, const Image *image, Sheet sheet, const char *folder, const char *name)
 {
-    const char *end = SDL_strrchr(open_file_name(picture_path), '.');
-    const int length = (int)(end == NULL ? SDL_strlen(picture_path) : (size_t)(end - picture_path));
-    char *path = NULL;
-    SDL_asprintf(&path, "%.*s%s", length, picture_path, ending);
-    const bool saved = path != NULL && SDL_SaveFile(path, text, (size_t)size);
+    const int frames = animation_timing(graph).frames;
+    const int width = image->width / sheet.columns, height = image->height / sheet.rows;
+    const Panel panel = panel_find(image, sheet, frames, width, height);
+    char text[4096], *picture = NULL, *path = NULL;
+    SDL_asprintf(&picture, "%s.png", name);
+    SDL_asprintf(&path, "%s/%s.tres", folder, name);
+    const int size = panel_write(panel, sheet, frames, width, height, picture, text, sizeof(text));
+    const bool saved = size < (int)sizeof(text) && SDL_SaveFile(path, text, (size_t)size);
+    SDL_free(picture);
     SDL_free(path);
     return saved;
 }
 
-bool save_panel(const Graph *graph, const Image *image, Sheet sheet, const char *picture_path)
-{
-    const Timing timing = animation_timing(graph);
-    if (!timing.states) {
-        return true;
-    }
-    const int width = image->width / sheet.columns, height = image->height / sheet.rows;
-    const Panel panel = panel_find(image, sheet, timing.frames, width, height);
-    const char *picture = open_file_name(picture_path);
-    char text[4096];
-    const int size = panel_write(panel, sheet, timing.frames, width, height, picture, text, sizeof(text));
-    return size < (int)sizeof(text) && save_next_to(picture_path, ".tres", text, size);
-}
-
-char *save_font(const Graph *graph, int result, const char *path, int *size)
+// Saves all letters in the look of this graph as a picture, and a .fnt file next to it.
+static int save_font(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name,
+    int *size)
 {
     Image image = {0};
     Font font;
     if (!font_draw(graph, result, &image, &font)) {
         SDL_SetError("A font needs a Text node, for the look of its letters.");
-        return NULL;
+        return -1;
     }
-    char *saved = save_picture(path, &image), text[16384];
-    if (saved != NULL) {
-        const int length = font_write(&font, &image, open_file_name(saved), text, sizeof(text));
-        if (length >= (int)sizeof(text) || !save_next_to(saved, ".fnt", text, length)) {
-            SDL_free(saved);
-            saved = NULL;
-        }
+    char text[16384], *picture = NULL, *path = NULL, *letters = NULL;
+    SDL_asprintf(&picture, "%s.png", name);
+    SDL_asprintf(&path, "%s/%s", folder, picture);
+    SDL_asprintf(&letters, "%s/%s.fnt", folder, name);
+    const int length = font_write(&font, &image, picture, text, sizeof(text));
+    int saved = save_all(window, &image, &path, 1);
+    if (saved == 1 && (length >= (int)sizeof(text) || !SDL_SaveFile(letters, text, (size_t)length))) {
+        saved = -1;
     }
-    image_free(&image);
+    SDL_free(picture);
+    SDL_free(letters);
     *size = font.line;
     return saved;
 }
 
-int save_light(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name)
+static int find_kind(const Graph *graph, int result)
 {
-    static const char *const names[LIGHT_PICTURES] = {"color", "normal", "height", "specular"};
-    static const Drawing drawings[LIGHT_PICTURES] = {DRAW_COLORS, DRAW_NORMALS, DRAW_HEIGHTS,
-        DRAW_GLINTS};
-    Image images[LIGHT_PICTURES] = {0};
-    char *paths[LIGHT_PICTURES] = {0};
-    bool made = true;
-    Sheet sheet = {1, 1};
-    for (int i = 0; made && i < LIGHT_PICTURES; i++) {
-        made = sheet_draw(graph, result, drawings[i], &images[i], &sheet);
-    }
-    for (int i = 0; made && i < LIGHT_PICTURES; i++) {
-        if (has_pixels(&images[i])) {
-            SDL_asprintf(&paths[i], "%s/%s_%s.png", folder, name, names[i]);
-        }
-    }
-    int saved = save_all(window, images, paths, LIGHT_PICTURES);
     const Node *output = &graph->nodes[result];
-    const int source = output->kind == NODE_OUTPUT ? output->inputs[0] : NO_NODE;
-    const bool tiles = source != NO_NODE && graph->nodes[source].kind == NODE_TILESET;
-    // A button has no light. Somebody may have changed the shader, so an older one stays.
-    if (!made || saved != LIGHT_PICTURES || animation_timing(graph).states) {
-        return made ? saved : fail();
+    return output->kind == NODE_OUTPUT ? (int)output->settings[2] : 0;
+}
+
+static bool is_tileset(const Graph *graph, int result)
+{
+    const int source = graph->nodes[result].inputs[0];
+    return graph->nodes[result].kind == NODE_OUTPUT && source != NO_NODE
+        && graph->nodes[source].kind == NODE_TILESET;
+}
+
+ExportInfo export_part(const Graph *graph, int result, ExportPart part)
+{
+    static const ExportInfo infos[EXPORT_COUNT] = {
+        {"Shaded picture", ".png", "The picture as you see it, with the light of Nodraw. For a game without lights"},
+        {"Plain colors", "_color.png", "The colors without any light. The game adds its own"},
+        {"Normal map", "_normal.png", "Tells the light of a game which way each pixel looks"},
+        {"Height map", "_height.png", "Tells a game how far each pixel sticks out, for shadows"},
+        {"Shine map", "_specular.png", "Tells a game how strongly each pixel glints"},
+        {"Scene for Godot", "_scene.tscn", "Everything put together for Godot 4. Drag it into your own scene"},
+    };
+    const int kind = find_kind(graph, result);
+    if (kind == KIND_FONT) {
+        return part != EXPORT_SHADED ? (ExportInfo){0}
+            : (ExportInfo){"Font for Godot", ".fnt", "A picture of all letters, and a file that says where each is"};
     }
-    const bool complete = save_once(folder, SHEET_SHADER, "", GODOT_SHADER)
+    if (part != EXPORT_GODOT) {
+        // A button has no light.
+        return kind == KIND_PANEL && part != EXPORT_SHADED ? (ExportInfo){0} : infos[part];
+    }
+    return kind == KIND_PANEL ? (ExportInfo){"Style for Godot", ".tres", "Tells Godot how to stretch it to any size"}
+        : is_tileset(graph, result)
+        ? (ExportInfo){"Tileset for Godot", "_tileset.tres", "The tileset, and a map that you can paint on in Godot"}
+        : animation_timing(graph).frames > 1
+        ? (ExportInfo){infos[part].name, "_animation.tscn", infos[part].purpose} : infos[part];
+}
+
+// Saves what puts the pictures together. Somebody may have changed the shaders and the script, so older ones stay.
+static bool save_for_godot(const Graph *graph, int result, const Image *shaded, Sheet sheet, const char *folder,
+    const char *name)
+{
+    if (find_kind(graph, result) == KIND_PANEL) {
+        return save_panel(graph, shaded, sheet, folder, name);
+    }
+    const bool tiles = is_tileset(graph, result);
+    return save_once(folder, SHEET_SHADER, "", GODOT_SHADER)
         && (tiles || (save_once(folder, SHEET_SHADOW, "", GODOT_SHADOW)
                 && save_once(folder, SHEET_SCRIPT, "", GODOT_SCRIPT)))
-        && (tiles ? save_tileset(output, folder, name) : save_scene(graph, sheet, folder, name));
-    return complete ? saved : -1;
+        && (tiles ? save_tileset(&graph->nodes[result], folder, name)
+                  : save_scene(graph, sheet, folder, name));
+}
+
+int save_export(SDL_Window *window, const Graph *graph, int result, const bool wanted[EXPORT_COUNT],
+    const char *folder, const char *name, int *font_size)
+{
+    static const Drawing drawings[EXPORT_GODOT] = {DRAW_FINISHED, DRAW_COLORS, DRAW_NORMALS, DRAW_HEIGHTS,
+        DRAW_GLINTS};
+    *font_size = 0;
+    if (find_kind(graph, result) == KIND_FONT) {
+        return save_font(window, graph, result, folder, name, font_size);
+    }
+    Image images[EXPORT_GODOT] = {0}, shaded = {0};
+    char *paths[EXPORT_GODOT] = {0};
+    Sheet sheet = {1, 1, 0}, any;
+    const bool godot = wanted[EXPORT_GODOT];
+    bool made = !godot || sheet_draw(graph, result, DRAW_FINISHED, &shaded, &sheet);
+    for (int i = 0; made && i < EXPORT_GODOT; i++) {
+        const ExportInfo info = export_part(graph, result, (ExportPart)i);
+        // What is for Godot needs its pictures: the shaded one for a panel, and the others for a scene.
+        const bool needed = godot && (find_kind(graph, result) == KIND_PANEL || i != EXPORT_SHADED);
+        if (info.name != NULL && (wanted[i] || needed)) {
+            made = sheet_draw(graph, result, drawings[i], &images[i], &any);
+            SDL_asprintf(&paths[i], "%s/%s%s", folder, name, info.ending);
+        }
+    }
+    if (!made) {
+        for (int i = 0; i < EXPORT_GODOT; i++) {
+            image_free(&images[i]);
+            SDL_free(paths[i]);
+        }
+        image_free(&shaded);
+        return fail();
+    }
+    int saved = save_all(window, images, paths, EXPORT_GODOT);
+    if (saved > 0 && godot && !save_for_godot(graph, result, &shaded, sheet, folder, name)) {
+        saved = -1;
+    }
+    image_free(&shaded);
+    return saved;
 }
 
 int save_variations(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name,

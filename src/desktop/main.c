@@ -2,6 +2,7 @@
 #include "animation.h"
 #include "colors.h"
 #include "editor.h"
+#include "export.h"
 #include "eyedropper.h"
 #include "history.h"
 #include "interface.h"
@@ -80,8 +81,7 @@ typedef struct {
     bool running;
     char name[128];   // Of the open file, for the title.
     char *path;       // Where Ctrl+S saves. NULL if it has to ask.
-    char *folder;       // Where several pictures were saved last, or NULL.
-    char *picture_path; // Of the last saved picture of this file, or NULL.
+    Export export;
     char note[160];     // Says that the picture was saved, until it changes.
     char *saved_text; // What the open file would be without any changes.
     // After saving, Nodraw opens the next file, makes a new picture if that is empty, or closes if it is NULL.
@@ -390,62 +390,51 @@ static char *picture_name(const App *app)
     return name;
 }
 
-// Suggests the name of the last picture, or else that of the open file. For several, it only asks for a folder.
-static void ask_to_save_picture(App *app, Answer answer)
+// Tells the user if there is nothing to save yet.
+static bool has_picture(App *app)
 {
-    const int output = graph_output(&app->graph);
     int node, input;
-    if (graph_find_empty(&app->graph, output, &node, &input)) {
+    const bool empty = graph_find_empty(&app->graph, graph_output(&app->graph), &node, &input);
+    if (empty) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "The picture is empty",
             "Nothing reaches the Output yet. The line at the bottom says what is missing.", app->window);
-        return;
     }
-    if (answer != ANSWER_PICTURE) {
-        folder_ask(app->window, answer, app->folder);
-        return;
-    }
-    char *name = picture_name(app), *full = NULL;
-    SDL_asprintf(&full, "%s.png", name);
-    save_ask(app->window, ANSWER_PICTURE, app->picture_path != NULL ? app->picture_path : full);
-    SDL_free(name);
-    SDL_free(full);
+    return !empty;
 }
 
-// Always what reaches the Output, also in another view. For an animation, all frames are in one picture.
-static void save_finished_picture(App *app, const char *path)
+static void show_saved(App *app, int count)
 {
-    Image image = {0};
-    char *saved = NULL;
-    Sheet sheet = {0}; // A font has none.
-    int font_size = 0;
+    if (count < 0) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Not everything was saved", SDL_GetError(), app->window);
+    } else if (count > 0) {
+        SDL_snprintf(app->note, sizeof(app->note), count == 1 ? "Saved 1 picture" : "Saved %d pictures", count);
+    }
+}
+
+static void ask_to_export(App *app)
+{
+    char *name = picture_name(app);
+    if (name != NULL && has_picture(app)) {
+        export_open(&app->export, name);
+    }
+    SDL_free(name);
+}
+
+static void show_export(App *app)
+{
     const int output = graph_output(&app->graph);
-    if (app->graph.nodes[output].kind == NODE_OUTPUT && app->graph.nodes[output].settings[2] == KIND_FONT) {
-        saved = save_font(&app->graph, output, path, &font_size);
-    } else if (sheet_draw(&app->graph, output, DRAW_FINISHED, &image, &sheet)) {
-        saved = save_picture(path, &image);
-        if (saved != NULL && !save_panel(&app->graph, &image, sheet, saved)) {
-            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Only the picture was saved", SDL_GetError(), app->window);
+    const ExportChoice choice = export_show(&app->export, &app->graph, output);
+    if (choice == EXPORT_ASKS_FOLDER) {
+        folder_ask(app->window, ANSWER_FOLDER, app->export.folder);
+    } else if (choice == EXPORT_STARTS) {
+        int font_size;
+        const Export *export = &app->export;
+        show_saved(app, save_export(app->window, &app->graph, output, export->wanted, export->folder,
+            export->name, &font_size));
+        if (font_size > 0) {
+            SDL_snprintf(app->note, sizeof(app->note), "The font size in Godot is %d", font_size);
         }
-    } else {
-        SDL_SetError("The picture can't be made.");
     }
-    image_free(&image);
-    if (saved == NULL) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Nothing was saved", SDL_GetError(), app->window);
-        return;
-    }
-    const int frames = animation_timing(&app->graph).frames;
-    SDL_snprintf(app->note, sizeof(app->note), "Saved %s", open_file_name(saved));
-    if (frames > 1 && sheet.columns > 0) {
-        SDL_snprintf(app->note, sizeof(app->note), "Saved %s\n%d frames, %d in each row", open_file_name(saved), frames,
-            sheet.columns);
-    }
-    if (font_size > 0) {
-        SDL_snprintf(app->note, sizeof(app->note), "Saved %s\nThe font size in Godot is %d", open_file_name(saved),
-            font_size);
-    }
-    SDL_free(app->picture_path);
-    app->picture_path = saved;
 }
 
 static void save_pictures(App *app, Answer answer, const char *folder)
@@ -453,24 +442,10 @@ static void save_pictures(App *app, Answer answer, const char *folder)
     char *name = picture_name(app);
     const int output = graph_output(&app->graph);
     const char *file = open_file_name(name);
-    const int count = answer == ANSWER_VARIATIONS
+    show_saved(app, answer == ANSWER_VARIATIONS
         ? save_variations(app->window, &app->graph, output, folder, file, variations_first(&app->variations))
-        : (answer == ANSWER_LAYERS ? save_layers : save_light)(app->window, &app->graph, output, folder, file);
+        : save_layers(app->window, &app->graph, output, folder, file));
     SDL_free(name);
-    if (count < 0) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Not every picture was saved", SDL_GetError(), app->window);
-    } else if (count > 0) {
-        SDL_snprintf(app->note, sizeof(app->note), "Saved %d pictures", count);
-    }
-    SDL_free(app->folder);
-    app->folder = SDL_strdup(folder);
-}
-
-// Another file must not replace the picture of this one.
-static void forget_picture(App *app)
-{
-    SDL_free(app->picture_path);
-    app->picture_path = NULL;
 }
 
 // If something is wrong with the file, the current sword stays.
@@ -491,7 +466,6 @@ static void open_file(App *app, const char *path)
     app->start_originals = originals;
     editor_arrange(&app->editor, &app->graph, &app->start_originals);
     set_file(app, open_file_name(path), ours ? path : NULL);
-    forget_picture(app);
     history_clear(&app->history);
     remember(app);
 }
@@ -503,7 +477,6 @@ static void make_new(App *app)
     graph_add(&app->start, NODE_OUTPUT);
     reset(app);
     set_file(app, "New picture", NULL);
-    forget_picture(app);
     history_clear(&app->history);
     remember(app);
 }
@@ -572,9 +545,12 @@ static void run_command(App *app, Command command)
         ask_to_save(app);
         break;
     case COMMAND_SAVE_AS: ask_to_save(app); break;
-    case COMMAND_EXPORT: ask_to_save_picture(app, ANSWER_LIGHT); break;
-    case COMMAND_EXPORT_PICTURE: ask_to_save_picture(app, ANSWER_PICTURE); break;
-    case COMMAND_EXPORT_LAYERS: ask_to_save_picture(app, ANSWER_LAYERS); break;
+    case COMMAND_EXPORT: ask_to_export(app); break;
+    case COMMAND_EXPORT_LAYERS:
+        if (has_picture(app)) {
+            folder_ask(app->window, ANSWER_LAYERS, app->export.folder);
+        }
+        break;
     case COMMAND_QUIT: ask_and_leave(app, NULL); break;
     case COMMAND_UNDO: app->direction = -1; break;
     case COMMAND_REDO: app->direction = 1; break;
@@ -645,6 +621,33 @@ static void use_palette_file(App *app, Answer answer, const char *path)
     }
 }
 
+// Uses the file or the folder that the user has chosen.
+static void handle_answer(App *app, Answer answer, const char *path)
+{
+    switch (answer) {
+    case ANSWER_OPEN: ask_and_leave(app, path); break;
+    case ANSWER_SAVE:
+        if (save_file(app, path) && app->leaving) {
+            leave(app);
+        }
+        break;
+    case ANSWER_FOLDER:
+    case ANSWER_LAYERS:
+    case ANSWER_VARIATIONS:
+        SDL_free(app->export.folder);
+        app->export.folder = SDL_strdup(path);
+        if (answer != ANSWER_FOLDER) {
+            save_pictures(app, answer, path);
+        }
+        break;
+    case ANSWER_COLORS:
+    case ANSWER_SAVE_COLORS: use_palette_file(app, answer, path); break;
+    case ANSWER_PAINTING: use_painting_file(app, path); break;
+    case ANSWER_DRAWING: use_drawing_file(app, path); break;
+    case ANSWER_COUNT: break;
+    }
+}
+
 static void handle_event(App *app, const SDL_Event *event)
 {
     interface_event(event);
@@ -657,22 +660,7 @@ static void handle_event(App *app, const SDL_Event *event)
     } else if (event->type == SDL_EVENT_KEY_DOWN) {
         run_command(app, menu_find_key(&event->key));
     } else if (event->type == SDL_EVENT_USER && event->user.data1 != NULL) {
-        if (event->user.code == ANSWER_OPEN) {
-            ask_and_leave(app, event->user.data1);
-        } else if (event->user.code == ANSWER_PICTURE) {
-            save_finished_picture(app, event->user.data1);
-        } else if (event->user.code == ANSWER_LAYERS || event->user.code == ANSWER_LIGHT
-            || event->user.code == ANSWER_VARIATIONS) {
-            save_pictures(app, (Answer)event->user.code, event->user.data1);
-        } else if (event->user.code == ANSWER_DRAWING) {
-            use_drawing_file(app, event->user.data1);
-        } else if (event->user.code == ANSWER_PAINTING) {
-            use_painting_file(app, event->user.data1);
-        } else if (event->user.code == ANSWER_COLORS || event->user.code == ANSWER_SAVE_COLORS) {
-            use_palette_file(app, (Answer)event->user.code, event->user.data1);
-        } else if (save_file(app, event->user.data1) && app->leaving) {
-            leave(app);
-        }
+        handle_answer(app, (Answer)event->user.code, event->user.data1);
         SDL_free(event->user.data1);
     }
 }
@@ -1023,7 +1011,7 @@ static void show_variations(App *app, float width)
         variation_apply(&app->graph, seed);
         app->editor.message = update_picture(app) ? "" : "The picture can't be made.";
     } else if (choice == CHOICE_SAVE) {
-        ask_to_save_picture(app, ANSWER_VARIATIONS);
+        folder_ask(app->window, ANSWER_VARIATIONS, app->export.folder);
     }
     app->choosing = choice == CHOICE_NONE || choice == CHOICE_SAVE;
 }
@@ -1061,6 +1049,7 @@ static void draw(App *app)
     }
     update_marks(app);
     show_panel(app, panel);
+    show_export(app);
     eyedropper_show();
     // A whole drag is one step. Without the mouse, a change is remembered when it gets quiet.
     if (ImGui_IsMouseReleased(ImGuiMouseButton_Left) || ImGui_IsMouseReleased(ImGuiMouseButton_Right)) {
@@ -1144,8 +1133,7 @@ int main(int argc, char **argv)
     history_clear(&app.history);
     free(app.saved_text);
     SDL_free(app.path);
-    SDL_free(app.picture_path);
-    SDL_free(app.folder);
+    SDL_free(app.export.folder);
     SDL_free(app.next);
     SDL_DestroyTexture(app.picture);
     SDL_DestroyTexture(app.before);
