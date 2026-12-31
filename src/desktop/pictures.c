@@ -221,6 +221,8 @@ int save_light(SDL_Window *window, const Graph *graph, int result, const char *f
         return made ? saved : fail();
     }
     const bool complete = save_once(folder, SHEET_SHADER, "", GODOT_SHADER)
+        && (tiles || (save_once(folder, SHEET_SHADOW, "", GODOT_SHADOW)
+                && save_once(folder, SHEET_SCRIPT, "", GODOT_SCRIPT)))
         && (tiles ? save_tileset(output, folder, name) : save_scene(graph, sheet, folder, name));
     return complete ? saved : -1;
 }

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// CMake makes godot.h from this, with the file for Godot that the program saves next to pictures.
+// CMake makes godot.h from this, with the files for Godot that the program saves next to pictures.
 #ifndef NODRAW_GODOT_H
 #define NODRAW_GODOT_H
 
 #define GODOT_SHADER "@NODRAW_GODOT_SHADER@"
+#define GODOT_SHADOW "@NODRAW_GODOT_SHADOW@"
+#define GODOT_SCRIPT "@NODRAW_GODOT_SCRIPT@"
 
 #endif

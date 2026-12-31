@@ -21,8 +21,8 @@ names start with that of your file, so rename them.
    exactly from the side.
 4. Add a **CanvasModulate** with a dark color, or the scene is already bright without the light.
 
-Nodraw also puts `nodraw_light.gdshader` into that folder. All pictures in the folder use it. If you change it, it stays
-like that, because Nodraw never replaces it.
+Nodraw also puts `nodraw_light.gdshader`, `nodraw_shadow.gdshader` and `nodraw_picture.gd` into that folder. All pictures
+in the folder use them. If you change them, they stay like that, because Nodraw never replaces them.
 
 To change these settings, select the picture in its scene, and open **Material > Shader Parameters**. **Frames** has to
 stay as it is.
@@ -34,6 +34,21 @@ stay as it is.
 
 The specular map lets steel, gold and glass glint. Without this shader, Godot only uses it if **Specular > Shininess**
 is less than 1, such as 0.99.
+
+## Shadows on the ground
+
+Every picture throws a shadow on the ground, away from the light that is the strongest there. The lower the light is, the
+longer is the shadow. Select the picture in your scene to change it:
+
+| Setting | What it does |
+|---|---|
+| **Ground Shadow** | Turns it off, for example for a sword in an inventory |
+| **Ground View** | How much of the ground you see. 1 is for a game seen from above, a small number for one from the side |
+| **Shadow Strength** | How dark it is |
+| **Foot** | How far down the picture touches the ground. Nodraw has found that already |
+
+The shadow is behind its own picture, but in front of everything that comes before it in the scene. So put the ground
+first. Also turn on **Y Sort** for the node with your characters, or their order is wrong.
 
 ## Play an animation
 
@@ -84,5 +99,5 @@ does the map. If you change the size of the tiles, delete the `.tres` file first
 
 A border throws its shadow only inside of its own tile. If the light is very low, the shadow ends there.
 
-The shader and the example have no conditions ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)), so you can
+The shaders, the script and the example have no conditions ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)), so you can
 use them in any game. The rest of Nodraw is under the GPL.
