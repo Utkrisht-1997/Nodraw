@@ -9,6 +9,7 @@
 
 // The setting of a Paint node that is the number of its painting.
 #define PAINTING 1
+#define MAX_BRUSH 8
 
 typedef enum {
     TOOL_PENCIL,
@@ -105,7 +106,7 @@ bool paint_show_tools(void)
         const char *name, *help;
         ImGuiKey key;
     } tools[] = {{"Pencil", "Drag in the picture to paint (B)", ImGuiKey_B},
-        {"Eraser", "Drag in the picture to take pixels away (E)", ImGuiKey_E},
+        {"Eraser", "Drag in the picture to take pixels away (E). Press E again for the pencil", ImGuiKey_E},
         {"Fill", "Click on an area to give it the color, up to where another one begins (G)", ImGuiKey_G},
         {"Pick color", "Click on a color in the picture to paint with it (I). A right click always does that",
             ImGuiKey_I}};
@@ -113,9 +114,12 @@ bool paint_show_tools(void)
         && !ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup);
     ImGui_BeginGroup();
     for (int i = 0; i < 4; i++) {
-        if (show_switch(tools[i].name, (int)brush.tool == i, tools[i].help)
-            || (keys && ImGui_IsKeyPressed(tools[i].key))) {
+        if (show_switch(tools[i].name, (int)brush.tool == i, tools[i].help)) {
             brush.tool = (Tool)i;
+        }
+        // Without repeating, or the eraser would go on and off while its key is held.
+        if (keys && ImGui_IsKeyPressedEx(tools[i].key, false)) {
+            brush.tool = i == TOOL_ERASER && brush.tool == TOOL_ERASER ? TOOL_PENCIL : (Tool)i;
         }
     }
     ImGui_Spacing();
@@ -127,13 +131,19 @@ bool paint_show_tools(void)
     show_own_color();
     ImGui_SetNextItemWidth(PAINT_TOOLS_WIDTH * ImGui_GetFontSize());
     double size = brush.size;
-    show_number("##size", &(NumberInfo){1, 8, 8, "Size %.0f", NULL, false}, &size);
+    show_number("##size", &(NumberInfo){1, MAX_BRUSH, MAX_BRUSH, "Size %.0f", NULL, false}, &size);
+    ImGui_SetItemTooltip("How many pixels wide the brush is (Ctrl and the wheel)");
     brush.size = (int)size;
     ImGui_Spacing();
     const bool opens = show_switch("Open PNG...", false, "Makes a painting of a picture that you have already. "
                                                          "It replaces this one");
     ImGui_EndGroup();
     return opens;
+}
+
+void paint_resize(int step)
+{
+    brush.size = SDL_clamp(brush.size + step, 1, MAX_BRUSH);
 }
 
 bool paint_picks(void)

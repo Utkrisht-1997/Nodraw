@@ -15,6 +15,9 @@ bool paint_show_tools(void);
 void paint_show_colors(const Graph *graph);
 float paint_colors_height(const Graph *graph);
 
+// Makes the brush this many pixels larger, or smaller if it is negative.
+void paint_resize(int step);
+
 // Whether a click takes a color out of the picture.
 bool paint_picks(void);
 
