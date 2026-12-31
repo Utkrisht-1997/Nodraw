@@ -22,7 +22,7 @@ static const double slider_ends[NODE_KIND_COUNT][NODE_MAX_SETTINGS] = {
     [NODE_AXIS] = {32, 32, 90},
     [NODE_NOISE] = {0, 0, 16, 16, 20},
     [NODE_SHADE] = {0, 0, 0, 16},
-    [NODE_OUTPUT] = {64, 64},
+    [NODE_OUTPUT] = {64, 64, 0, 16, 24},
 };
 
 static bool show_choice(const SettingInfo *info, double *value)

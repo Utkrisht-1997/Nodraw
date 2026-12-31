@@ -11,6 +11,7 @@
 #define NODE_MAX_INPUTS 32
 #define NODE_MAX_SETTINGS 7
 #define NODE_MAX_POINTS 24
+#define NODE_MAX_KEYS 48
 #define NO_NODE (-1)
 #define NODE_NAME_SIZE 32
 
@@ -100,6 +101,24 @@ typedef struct {
 // What a copy can have on its own. All before these are settings.
 enum { OWN_EYE = NODE_MAX_SETTINGS, OWN_POINTS, OWN_COUNT };
 
+// How a value goes from one key to the next.
+typedef enum {
+    KEY_SMOOTH, // Starts and stops slowly.
+    KEY_EVEN,
+    KEY_JUMP, // Stays, and changes at the next key.
+} KeyWay;
+
+// Points follow after everything else that can have keys.
+enum { KEY_POINT = 100 };
+
+// The value of a setting at one frame of an animation. Float is exact enough, and keeps the nodes small.
+typedef struct {
+    short setting; // Its number, OWN_EYE, or KEY_POINT and the number of a point.
+    short frame;
+    short way; // A KeyWay.
+    float value, second; // For a point, these are right and down. For an eye, 1 means closed.
+} Key;
+
 // Each input holds the index of the node connected to it, or NO_NODE.
 typedef struct {
     NodeKind kind;
@@ -107,6 +126,8 @@ typedef struct {
     double settings[NODE_MAX_SETTINGS];
     CurvePoint points[NODE_MAX_POINTS]; // Only used by Curve, which always has at least two.
     int point_count;
+    Key keys[NODE_MAX_KEYS]; // The settings above are always their values at the frame that is shown.
+    int key_count;
     bool hidden; // Its eye is closed, so it is not drawn but keeps its place.
     bool hidden_inputs[NODE_MAX_INPUTS]; // The same for each object of Combine, but only there.
     Attachment attached[NODE_MAX_INPUTS]; // Only used by Combine.

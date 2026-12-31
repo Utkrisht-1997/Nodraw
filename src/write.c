@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "write.h"
 
+#include "animation.h"
+
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -181,6 +183,33 @@ static void add_shown(Writer *writer, int index)
     add(&writer->text, any ? "\n" : "");
 }
 
+// Adds a line such as "keys arm degrees 1 0 4 90 even" for every setting that has keys. People count frames from 1.
+static void add_keys(Writer *writer, const Node *node)
+{
+    Text *text = &writer->text;
+    for (int i = 0; i < node->key_count; i++) {
+        const Key *key = &node->keys[i];
+        if (i == 0 || key->setting != node->keys[i - 1].setting) {
+            start_line(writer, node->group, "keys");
+            add_word(text, node->name);
+            if (key->setting >= KEY_POINT) {
+                add(text, " point %d", key->setting - KEY_POINT + 1);
+            } else {
+                add_word(text, key->setting == OWN_EYE ? "eye" : node_info(node->kind)->settings[key->setting].name);
+            }
+        }
+        add_number(text, key->frame + 1);
+        add_number(text, key->value);
+        if (key->setting >= KEY_POINT) {
+            add_number(text, key->second);
+        }
+        add(text, key->way == KEY_EVEN ? " even" : key->way == KEY_JUMP ? " jump" : "");
+        if (i == node->key_count - 1 || node->keys[i + 1].setting != key->setting) {
+            add(text, "\n");
+        }
+    }
+}
+
 static void add_node(Writer *writer, int index)
 {
     Text *text = &writer->text;
@@ -224,6 +253,7 @@ static void add_node(Writer *writer, int index)
         }
         add(text, "\n");
     }
+    add_keys(writer, node);
     add_box(writer, index);
     add_shown(writer, index);
     for (int i = 0; i < NODE_MAX_INPUTS && node->group != NO_NODE; i++) {
@@ -326,8 +356,15 @@ static void add_links(Writer *writer, const Graph *originals)
     }
 }
 
-char *graph_write(const Graph *graph, const Graph *originals)
+char *graph_write(const Graph *shown, const Graph *originals)
 {
+    // A file always has the values of the first frame. Otherwise, looking at another one would be a change.
+    Graph *graph = malloc(sizeof(Graph));
+    if (graph == NULL) {
+        return NULL;
+    }
+    memcpy(graph, shown, sizeof(Graph));
+    animation_show(graph, animation_timing(graph), 0);
     Writer writer = {.text = {malloc(1000), 0, 1000}, .graph = graph};
     add(&writer.text, WRITE_FIRST_LINE);
     add_contents(&writer, NO_NODE);
@@ -343,5 +380,6 @@ char *graph_write(const Graph *graph, const Graph *originals)
         writer.originals = false;
         add_links(&writer, originals);
     }
+    free(graph);
     return writer.text.start;
 }

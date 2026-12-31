@@ -166,6 +166,10 @@ bool curve_add(Node *node, Point place)
     memmove(&node->points[index + 1], &node->points[index], (size_t)(count - index) * sizeof(CurvePoint));
     node->points[index] = (CurvePoint){place, false};
     node->point_count++;
+    // The keys stay with their points.
+    for (int i = 0; i < node->key_count; i++) {
+        node->keys[i].setting = (short)(node->keys[i].setting + (node->keys[i].setting >= KEY_POINT + index));
+    }
     return true;
 }
 
@@ -176,5 +180,14 @@ bool curve_remove(Node *node, int index)
     }
     node->point_count--;
     memmove(&node->points[index], &node->points[index + 1], (size_t)(node->point_count - index) * sizeof(CurvePoint));
+    int left = 0;
+    for (int i = 0; i < node->key_count; i++) {
+        Key key = node->keys[i];
+        if (key.setting != KEY_POINT + index) {
+            key.setting = (short)(key.setting - (key.setting > KEY_POINT + index));
+            node->keys[left++] = key;
+        }
+    }
+    node->key_count = left;
     return true;
 }

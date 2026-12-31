@@ -19,7 +19,7 @@ endif()
 add_library(options INTERFACE)
 
 add_library(engine STATIC
-  src/curve.c src/draw.c src/graph.c src/image.c src/nodes.c src/noise.c src/part.c src/png.c
+  src/animation.c src/curve.c src/draw.c src/graph.c src/image.c src/nodes.c src/noise.c src/part.c src/png.c
   src/point.c src/read.c src/run.c src/seed.c src/shade.c src/shape.c src/surface.c src/tileset.c src/token.c
   src/write.c
   src/history.c)
@@ -130,7 +130,7 @@ add_test(NAME refuses_wrong_seed COMMAND nodraw missing.txt sword.png 1.5)
 set_tests_properties(refuses_wrong_seed PROPERTIES PASS_REGULAR_EXPRESSION "The seed must be a whole number")
 add_test(NAME makes_random_sword COMMAND nodraw
   ${CMAKE_SOURCE_DIR}/examples/random_sword.txt ${CMAKE_BINARY_DIR}/random_sword.png 7)
-foreach(example axe bricks flower hammer dragon hills island meadow snowman sunflower sunset tree)
+foreach(example axe bricks flower hammer dragon flag hills island meadow snowman sunflower sunset tree)
   add_test(NAME makes_${example} COMMAND nodraw ${CMAKE_SOURCE_DIR}/examples/${example}.txt
     ${CMAKE_BINARY_DIR}/${example}.png)
 endforeach()
@@ -169,6 +169,10 @@ add_test(NAME curve COMMAND curve_test)
 add_executable(gradient_test tests/gradient_test.c)
 target_link_libraries(gradient_test PRIVATE engine)
 add_test(NAME gradient COMMAND gradient_test)
+
+add_executable(animation_test tests/animation_test.c)
+target_link_libraries(animation_test PRIVATE engine)
+add_test(NAME animation COMMAND animation_test)
 
 add_executable(tileset_test tests/tileset_test.c)
 target_link_libraries(tileset_test PRIVATE engine)

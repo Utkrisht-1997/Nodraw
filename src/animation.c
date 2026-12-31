@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "animation.h"
+
+#include <math.h>
+#include <string.h>
+
+Timing animation_timing(const Graph *graph)
+{
+    for (int i = 0; i < graph->count; i++) {
+        if (graph->nodes[i].kind == NODE_OUTPUT) {
+            const double *settings = graph->nodes[i].settings;
+            return (Timing){(int)settings[3], settings[4], settings[5] == 0};
+        }
+    }
+    return (Timing){1, 1, true};
+}
+
+bool key_set(Node *node, Key key)
+{
+    // They are in order, first by setting and then by frame.
+    int place = 0;
+    while (place < node->key_count && (node->keys[place].setting < key.setting
+        || (node->keys[place].setting == key.setting && node->keys[place].frame < key.frame))) {
+        place++;
+    }
+    const Key *old = &node->keys[place];
+    if (place == node->key_count || old->setting != key.setting || old->frame != key.frame) {
+        if (node->key_count >= NODE_MAX_KEYS) {
+            return false;
+        }
+        memmove(&node->keys[place + 1], old, (size_t)(node->key_count - place) * sizeof(Key));
+        node->key_count++;
+    }
+    node->keys[place] = key;
+    return true;
+}
+
+// The key this many places after or before another one. If the animation repeats, the first comes after the last.
+static Key get_key(const Key *keys, int count, int index, Timing timing)
+{
+    if (!timing.repeats) {
+        return keys[index < 0 ? 0 : index >= count ? count - 1 : index];
+    }
+    const int round = (int)floor((double)index / count);
+    Key key = keys[index - round * count];
+    key.frame = (short)(key.frame + round * timing.frames);
+    return key;
+}
+
+// How fast the value changes at the second of three keys. At a highest or lowest value it stands still for a moment, so
+// that it never goes too far.
+static double find_slope(double before, double here, double after, double time_before, double time_after)
+{
+    if ((here - before) * (after - here) <= 0 || time_before <= 0 || time_after <= 0) {
+        return 0;
+    }
+    const double first = (here - before) / time_before, second = (after - here) / time_after;
+    // More than three times the smaller one could go too far.
+    const double least = fmin(fabs(first), fabs(second)) * 3, middle = (after - before) / (time_before + time_after);
+    return copysign(fmin(fabs(middle), least), middle);
+}
+
+// Goes from one value to the next with these slopes. Along is from 0 to 1.
+static double bend(double from, double to, double slope_from, double slope_to, double along)
+{
+    const double a = along * along * (3 - 2 * along), b = along * (1 - along) * (1 - along);
+    const double c = along * along * (along - 1);
+    return from + (to - from) * a + slope_from * b + slope_to * c;
+}
+
+// The keys of one setting, which has at least one. Second is for the y of a point.
+static double find_value(const Key *keys, int count, Timing timing, int frame, bool second, bool jumps)
+{
+    int index = -1;
+    while (index + 1 < count && keys[index + 1].frame <= frame) {
+        index++;
+    }
+    const Key from = get_key(keys, count, index, timing), to = get_key(keys, count, index + 1, timing);
+    const double time = to.frame - from.frame, a = second ? from.second : from.value, b = second ? to.second : to.value;
+    if (time <= 0 || jumps || from.way == KEY_JUMP) {
+        return a;
+    }
+    const double along = (frame - from.frame) / time;
+    if (from.way == KEY_EVEN) {
+        return a + (b - a) * along;
+    }
+    const Key before = get_key(keys, count, index - 1, timing);
+    const Key after = get_key(keys, count, index + 2, timing);
+    const double earlier = second ? before.second : before.value, later = second ? after.second : after.value;
+    const double slope_from = find_slope(earlier, a, b, from.frame - before.frame, time);
+    const double slope_to = find_slope(a, b, later, time, after.frame - to.frame);
+    return bend(a, b, slope_from * time, slope_to * time, along);
+}
+
+// Red, green and blue each go their own way.
+static double find_color(const Key *keys, int count, Timing timing, int frame)
+{
+    double color = 0;
+    for (int shift = 16; shift >= 0; shift -= 8) {
+        Key parts[NODE_MAX_KEYS];
+        for (int i = 0; i < count; i++) {
+            parts[i] = keys[i];
+            parts[i].value = (float)((int)keys[i].value >> shift & 255);
+        }
+        color = color * 256 + round(find_value(parts, count, timing, frame, false, false));
+    }
+    return color;
+}
+
+static void show_keys(Node *node, const Key *keys, int count, Timing timing, int frame)
+{
+    const int setting = keys[0].setting;
+    if (setting >= KEY_POINT) {
+        Point *place = &node->points[setting - KEY_POINT].place;
+        *place = (Point){find_value(keys, count, timing, frame, false, false),
+            find_value(keys, count, timing, frame, true, false)};
+        return;
+    }
+    if (setting == OWN_EYE) {
+        node->hidden = find_value(keys, count, timing, frame, false, true) != 0;
+        return;
+    }
+    const SettingInfo *info = &node_info(node->kind)->settings[setting];
+    bool jumps = info->choices != NULL;
+    for (int i = 0; i < count; i++) {
+        // Nodraw makes this color itself, so there is nothing in between.
+        jumps = jumps || keys[i].value < info->min || (info->color && keys[i].value < 0);
+    }
+    node->settings[setting] = info->color && !jumps ? find_color(keys, count, timing, frame)
+                                                    : find_value(keys, count, timing, frame, false, jumps);
+}
+
+void animation_show(Graph *graph, Timing timing, int frame)
+{
+    for (int i = 0; i < graph->count; i++) {
+        Node *node = &graph->nodes[i];
+        for (int first = 0, end = 0; first < node->key_count; first = end) {
+            while (end < node->key_count && node->keys[end].setting == node->keys[first].setting) {
+                end++;
+            }
+            // If there were more frames before, later keys wait there until there are again.
+            int count = end - first;
+            while (count > 1 && node->keys[first + count - 1].frame >= timing.frames) {
+                count--;
+            }
+            show_keys(node, &node->keys[first], count, timing, frame);
+        }
+    }
+}
