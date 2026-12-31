@@ -214,6 +214,16 @@ static void add_node(Writer *writer, int index)
     }
     add(text, "\n");
     writer->written[index] = true;
+    if (node->kind == NODE_CURVE) {
+        start_line(writer, node->group, "points");
+        add_word(text, node->name);
+        for (int i = 0; i < node->point_count; i++) {
+            add_number(text, node->points[i].place.x);
+            add_number(text, node->points[i].place.y);
+            add(text, node->points[i].corner ? " corner" : "");
+        }
+        add(text, "\n");
+    }
     add_box(writer, index);
     add_shown(writer, index);
     for (int i = 0; i < NODE_MAX_INPUTS && node->group != NO_NODE; i++) {

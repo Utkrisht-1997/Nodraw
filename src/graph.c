@@ -15,6 +15,7 @@ static const char *const bottom_edges[] = {"Bottom bends", "Bottom flat", NULL};
 static const char *const left_edges[] = {"Left bends", "Left flat", NULL};
 static const char *const noises[] = {"Shades", "Bumps", "Color", "Edges", NULL};
 static const char *const kinds[] = {"Single picture", "Tile", "Tile sideways", "Tile up and down", NULL};
+static const char *const curves[] = {"Line", "Line with flat ends", "Filled", NULL};
 static const char *const turnings[] = {"Copies turn", "Copies stay upright", NULL};
 static const char *const directions[] = {"Left and right", "Up and down", NULL};
 
@@ -31,6 +32,10 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_POLYGON] = {"Polygon", VALUE_PART, 0, {0},
         {{"Width", 16, 1, 1024}, {"Height", 16, 1, 1024}, {"Corners", 6, 3, 12}, {"Star", 0, 0, 0.9},
             {"Thickness", 0, 0, 32, NULL, false, false, "full"}}},
+    [NODE_CURVE] = {"Curve", VALUE_PART, 0, {0},
+        {{"Kind", 0, 0, 2, curves}, {"Smooth", 100, 0, 100, NULL, false, true},
+            {"Thickness", 0, 0, 32, NULL, false, false, "full"}, {"Width", 4, 1, 256},
+            {"End width", 4, 0, 256, NULL, false, false, "pointed"}}},
     // All its inputs are parts, because VALUE_PART is 0.
     [NODE_COMBINE] = {"Combine", VALUE_OBJECT, NODE_MAX_INPUTS, {VALUE_PART}},
     // The second one may be empty, so that the picture stays while you are still connecting.
@@ -175,6 +180,12 @@ int graph_add(Graph *graph, NodeKind kind)
     }
     for (int i = 0; i < NODE_MAX_SETTINGS; i++) {
         node->settings[i] = node_info(kind)->settings[i].start;
+    }
+    if (kind == NODE_CURVE) {
+        node->points[0].place = (Point){-9, 5};
+        node->points[1].place = (Point){0, -5};
+        node->points[2].place = (Point){9, 5};
+        node->point_count = 3;
     }
     graph->count++;
     snprintf(node->name, sizeof(node->name), "%s", node_info(kind)->name);

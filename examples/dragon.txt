@@ -1,0 +1,25 @@
+# A small dragon, all made from curves. Its lines get narrower towards the end.
+tail   = Curve kind Line width 9 end_width 0
+points tail 2 8 11 9 10 2 5 3
+body   = Curve kind Filled
+points body -1 -6 5 0 6 8 0 12 -6 11 -6 3
+neck   = Curve kind Line width 7 end_width 5
+points neck 0 0 -1 -6 -6 -9
+snout  = Curve kind Filled
+points snout -3 -13 -2 -9 -6 -6 -13 -6 -14 -9 -8 -11
+horn   = Curve kind Line width 3 end_width 0
+points horn -4 -12 0 -14 5 -13
+wing   = Curve kind Filled
+points wing 1 1 corner 5 -13 corner 14 -9 corner 10 -5 13 -2 corner 8 -1 8 3 corner
+leg    = Curve kind Line width 5 end_width 4
+points leg -3 9 -5 12 -8 12
+skin   = Combine tail body neck snout leg
+green  = Colorize skin palette Custom color 5089371
+bone   = Colorize horn palette Custom color 15261110
+red    = Colorize wing palette Custom color 14240842
+eye    = Ellipse width 2 height 2
+black  = Colorize eye palette Plain color 1579045
+look   = Move black right -7 down -9
+dragon = Combine green bone red look
+lines  = Outline dragon
+o      = Output lines width 32 height 32

@@ -7,7 +7,7 @@
 
 #include <stdbool.h>
 
-#define SHAPE_MAX_POINTS 64
+#define SHAPE_MAX_POINTS 128
 
 // Points that go everywhere with a shape, but aren't drawn.
 enum {

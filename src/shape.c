@@ -42,10 +42,11 @@ static double distance_to_outline(const Shape *shape, Point point, bool all)
     return sqrt(nearest);
 }
 
-// Walking right from a point inside, you cross the outline an odd number of times.
+// Walking right from a point inside, you cross the outline once more often in one direction than in the other. So where
+// a line crosses itself, there is no hole.
 static bool is_inside_outline(const Shape *shape, Point point)
 {
-    bool inside = false;
+    int around = 0;
     for (int i = 0; i < shape->count; i++) {
         const Point a = shape->points[i];
         const Point b = shape->points[(i + 1) % shape->count];
@@ -56,10 +57,10 @@ static bool is_inside_outline(const Shape *shape, Point point)
         }
         const double crossing_x = a.x + (point.y - a.y) * (b.x - a.x) / (b.y - a.y);
         if (crossing_x > point.x) {
-            inside = !inside;
+            around += b.y > a.y ? 1 : -1;
         }
     }
-    return inside;
+    return around != 0;
 }
 
 bool shape_contains(const Shape *shape, Point point)

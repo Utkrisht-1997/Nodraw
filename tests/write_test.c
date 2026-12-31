@@ -395,6 +395,7 @@ static void check_originals(void)
 int main(void)
 {
     check_example("axe");
+    check_example("dragon");
     check_example("island");
     check_example("sunflower");
     check_example("bricks");
