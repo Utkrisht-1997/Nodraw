@@ -24,12 +24,16 @@ Light shade_facing(Surface surface, const Shape *shape, Point point)
 {
     // Compare the height a little to each side to find how steep the surface is.
     const double gap = 0.01;
-    const double left = surface_height(surface, shape, point_move(point, -gap, 0));
-    const double right = surface_height(surface, shape, point_move(point, gap, 0));
-    const double above = surface_height(surface, shape, point_move(point, 0, -gap));
-    const double below = surface_height(surface, shape, point_move(point, 0, gap));
-    const double slope_x = (right - left) / (2 * gap);
-    const double slope_y = (below - above) / (2 * gap);
+    double slope_x = 0, slope_y = 0;
+    // Backgrounds are mostly flat, and measuring would take long there.
+    if (surface.kind != SURFACE_FLAT || surface.bumps.amount > 0) {
+        const double left = surface_height(surface, shape, point_move(point, -gap, 0));
+        const double right = surface_height(surface, shape, point_move(point, gap, 0));
+        const double above = surface_height(surface, shape, point_move(point, 0, -gap));
+        const double below = surface_height(surface, shape, point_move(point, 0, gap));
+        slope_x = (right - left) / (2 * gap);
+        slope_y = (below - above) / (2 * gap);
+    }
 
     Light facing = {-slope_x, -slope_y, 1};
     const double share = surface.dome.share;
@@ -43,9 +47,8 @@ Light shade_facing(Surface surface, const Shape *shape, Point point)
     return facing;
 }
 
-int shade_step(Surface surface, const Shape *shape, Point point, Light light, int steps)
+int shade_step(Light facing, Light light, int steps)
 {
-    const Light facing = shade_facing(surface, shape, point);
     const double facing_length = sqrt(facing.x * facing.x + facing.y * facing.y + facing.z * facing.z);
     const double light_length = sqrt(light.x * light.x + light.y * light.y + light.z * light.z);
     if (light_length == 0 || facing_length == 0) {

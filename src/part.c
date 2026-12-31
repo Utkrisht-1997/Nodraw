@@ -187,11 +187,33 @@ static double find_gap(const ShadedPixel *behind, int crown, double raised)
     return behind->crown == crown && crown > 0 ? 1 : 1 + raised;
 }
 
+// The pixels that a shape can reach, up to but without right and bottom.
+typedef struct {
+    int left, right, top, bottom;
+} Range;
+
+static Range find_range(const ShadedImage *shaded, const Shape *shape)
+{
+    Range range = {shaded->width, 0, shaded->height, 0};
+    for (int i = 0; i < shape->count; i++) {
+        // Limited before it becomes an int, because a shape can be very far away.
+        const double x = fmax(0, fmin(shaded->width, shape->points[i].x));
+        const double y = fmax(0, fmin(shaded->height, shape->points[i].y));
+        range.left = (int)fmin(range.left, floor(x));
+        range.right = (int)fmax(range.right, ceil(x));
+        range.top = (int)fmin(range.top, floor(y));
+        range.bottom = (int)fmax(range.bottom, ceil(y));
+    }
+    return range;
+}
+
 // How far to lift the part, so that it lies on what it covers without going through it.
-static double find_below(const ShadedImage *shaded, const Part *part)
+static double find_below(const ShadedImage *shaded, const Part *part, Range range)
 {
     double below = part->raised;
-    for (int i = 0; i < shaded->width * shaded->height; i++) {
+    const int width = range.right - range.left, height = range.bottom - range.top;
+    for (int j = 0; width > 0 && j < width * height; j++) {
+        const int i = (range.top + j / width) * shaded->width + range.left + j % width;
         const double needed = shaded->pixels[i].height + find_gap(&shaded->pixels[i], part->crown, part->raised);
         const Point middle = {i % shaded->width + 0.5, i / shaded->width + 0.5};
         // The part itself is at least 1 high, so most places can't change anything.
@@ -223,12 +245,14 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
     if (part->hidden) {
         return;
     }
-    const double below = find_below(shaded, part);
-    for (int y = 0; y < shaded->height; y++) {
-        for (int x = 0; x < shaded->width; x++) {
+    const Range range = find_range(shaded, &part->shape);
+    const double below = find_below(shaded, part, range);
+    for (int y = range.top; y < range.bottom; y++) {
+        for (int x = range.left; x < range.right; x++) {
             const Point middle = {x + 0.5, y + 0.5};
             if (shape_contains(&part->shape, middle)) {
-                const int step = shade_step(part->surface, &part->shape, middle, light, PALETTE_SHADES);
+                const Light facing = shade_facing(part->surface, &part->shape, middle);
+                const int step = shade_step(facing, light, PALETTE_SHADES);
                 ShadedPixel *pixel = &shaded->pixels[y * shaded->width + x];
                 const int patch = find_patch(part, middle);
                 *pixel = (ShadedPixel){true, part->material, limit_step(step + patch), patch,
@@ -236,7 +260,7 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
                     .custom = part->custom, .shine = part->shine};
                 pixel->shadow_x = (light.x < 0) - (light.x > 0);
                 pixel->shadow_y = (light.y < 0) - (light.y > 0);
-                pixel->facing = shade_facing(part->surface, &part->shape, middle);
+                pixel->facing = facing;
                 pixel->height = below + height_at(part, middle);
                 const bool spot = part->spots.amount > 0
                     && noise_at(&part->spots, shape_grain(&part->shape, middle)) < part->spots.amount;

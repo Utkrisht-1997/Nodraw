@@ -13,19 +13,20 @@ bool shape_add(Shape *shape, Point point)
     return true;
 }
 
-static double distance_to_side(Point a, Point b, Point point)
+// The square of the distance, because the root takes long and is only needed for the nearest side.
+static double square_to_side(Point a, Point b, Point point)
 {
-    const double side_x = b.x - a.x;
-    const double side_y = b.y - a.y;
+    const double side_x = b.x - a.x, side_y = b.y - a.y;
     const double length_squared = side_x * side_x + side_y * side_y;
 
     // How far along the side the nearest spot is: 0 at a, 1 at b.
     double along = 0;
     if (length_squared > 0) {
         along = ((point.x - a.x) * side_x + (point.y - a.y) * side_y) / length_squared;
-        along = fmax(0, fmin(1, along));
+        along = along < 0 ? 0 : along > 1 ? 1 : along;
     }
-    return hypot(point.x - (a.x + along * side_x), point.y - (a.y + along * side_y));
+    const double right = point.x - (a.x + along * side_x), down = point.y - (a.y + along * side_y);
+    return right * right + down * down;
 }
 
 static double distance_to_outline(const Shape *shape, Point point, bool all)
@@ -33,10 +34,12 @@ static double distance_to_outline(const Shape *shape, Point point, bool all)
     double nearest = INFINITY;
     for (int i = 0; i < shape->count; i++) {
         if (all || !shape->joined[i]) {
-            nearest = fmin(nearest, distance_to_side(shape->points[i], shape->points[(i + 1) % shape->count], point));
+            const Point next = shape->points[i + 1 < shape->count ? i + 1 : 0];
+            const double square = square_to_side(shape->points[i], next, point);
+            nearest = square < nearest ? square : nearest;
         }
     }
-    return nearest;
+    return sqrt(nearest);
 }
 
 // Walking right from a point inside, you cross the outline an odd number of times.
