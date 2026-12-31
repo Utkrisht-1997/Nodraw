@@ -815,8 +815,8 @@ static void place_domes(Object *object)
 {
     for (int i = 0; i < object->count; i++) {
         const int crown = object->layers[i].crown;
-        // Without a crown, or when an earlier layer of it has already made the dome.
-        if (crown == 0 || object->layers[i].surface.dome.share > 0) {
+        // Without any share of the light, or when an earlier layer has already made the dome.
+        if (object->layers[i].together == 0 || object->layers[i].surface.dome.share > 0) {
             continue;
         }
         Box all = {INFINITY, -INFINITY, INFINITY, -INFINITY};
@@ -927,9 +927,10 @@ static bool run_shade(const double *settings, const Value *const *inputs, Value 
     for (int i = 0; i < output->object.count; i++) {
         Part *part = &output->object.layers[i];
         part->light = (int)settings[0];
-        part->crown = settings[1] > 0;
+        part->crown = 1;
         part->together = settings[1] / 100;
         part->shadow = (int)settings[2];
+        part->raised = settings[3];
     }
     return true;
 }

@@ -589,6 +589,7 @@ static double find_height(const char *text)
 static void check_heights(void)
 {
     static const char *const shadows[] = {"0", "2"};
+    double beside = 0;
     for (int i = 0; i < 2; i++) {
         double heights[2];
         for (int j = 0; j < 2; j++) {
@@ -598,8 +599,23 @@ static void check_heights(void)
                 shadows[i]);
             heights[j] = find_height(text);
         }
+        beside = heights[0];
         printf("two balls: %.1f beside each other, %.1f above each other\n", heights[0], heights[1]);
         check(heights[0] > 6.5 && heights[0] < 9 && heights[1] > heights[0] + 1, "a ball slides down until it touches");
+    }
+    // The same balls in front of a flat plate, raised by 4: first together, then one by one.
+    static const char *const ends[] = {"k = Combine m r\ns = Shade k raised 4 shadows %d\nz = Combine f s\n",
+        "s = Shade m raised 4 shadows %d\nt = Shade r raised 4 shadows %d\nz = Combine f s t\n"};
+    for (int i = 0; i < 4; i++) {
+        char text[400], end[128];
+        snprintf(end, sizeof(end), ends[i / 2], i % 2, i % 2);
+        snprintf(text, sizeof(text), "p = Rectangle width 30 height 30\nf = Material p surface Flat\n"
+            "a = Ellipse width 12 height 12\nm = Material a surface Round size 6\nr = Move m right 11\n%s"
+            "o = Output z\n", end);
+        const double height = find_height(text), expected = beside + (i < 2 ? 4 : 8);
+        printf("raised: %.1f\n", height);
+        check(fabs(height - expected) < 0.2, i < 2 ? "one Shade node raises both balls together"
+            : "two Shade nodes raise the second ball twice");
     }
     // The slanted plate is only high where the hole is, so the flat one lies low.
     const double hole = find_height("p = Rectangle width 20 height 20\nf = Material p surface Flat\n"

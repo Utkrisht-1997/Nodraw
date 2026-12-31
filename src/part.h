@@ -38,9 +38,10 @@ typedef struct {
     double turned; // By how many degrees. Mirroring changes the sign.
     bool attached; // Follows the parts of its group that are not attached.
     int light;     // A choice of the Shade node. 0 is from the top left.
-    // Layers with the same number, if it isn't 0, are lit as one. Together is how much, from 0 to 1.
+    // Layers with the same number, if it isn't 0, went through the same Shade node. Together is how much they are lit
+    // as one, from 0 to 1. Raised is how many pixels further they all stick out, only for the height map.
     int crown;
-    double together;
+    double together, raised;
     int shadow; // How many pixels far it throws a shadow on what is behind it.
     const Palette *palette; // Used instead of the one in Colorize, unless it is NULL. Never freed.
     // If it isn't 0, this is not a shape, but a line around that many layers before it.
@@ -83,6 +84,8 @@ typedef struct {
     int shadow_x, shadow_y;
     Light facing;              // Which way the surface faces. All 0 for an outline.
     double height;             // How many pixels it sticks out. It lies on what it covers.
+    int crown;                 // The same as in Part.
+    double raised;
 } ShadedPixel;
 
 // A picture that is shaded but has no colours yet. Pixels are stored in rows.

@@ -17,6 +17,7 @@ static const double slider_ends[NODE_KIND_COUNT][NODE_MAX_SETTINGS] = {
     [NODE_ROTATE_3D] = {180, 16},
     [NODE_SCALE] = {200, 200, 200},
     [NODE_AXIS] = {32, 32, 90},
+    [NODE_SHADE] = {0, 0, 0, 16},
     [NODE_OUTPUT] = {64},
 };
 
@@ -124,6 +125,9 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
                       : show_slider(info, slider_ends[kind][setting], &value);
     if (kind == NODE_ROTATE && setting > 0 && ImGui_IsItemActive()) {
         ImGui_SetTooltip("Turns the pale object, which is at 0 degrees, around the cross");
+    }
+    if (kind == NODE_SHADE && SDL_strcmp(node_info(kind)->settings[setting].name, "Raised") == 0) {
+        ImGui_SetItemTooltip("Only for game light: how many pixels further it sticks out");
     }
     ImGui_PopID();
     return moved && graph_set(graph, index, setting, value);
