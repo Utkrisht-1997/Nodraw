@@ -35,6 +35,16 @@ int main(void)
     check(is_view(view_fit(400, 400, 200, 1000), 166, 33, 1.0 / 3), "or a third");
     check(view_fit(10, 10, 64, 64).zoom > 0, "a window without any room is harmless");
 
+    // The mouse is over the pixel at 10 before and after: 100 + 10 * 8 = 180, and 80 + 10 * 10 = 180.
+    const View view = {100, 50, 8};
+    check(is_view(view_zoom(view, 180, 130, 1), 80, 30, 10), "the pixel under the mouse stays when zooming in");
+    check(is_view(view_zoom(view, 180, 130, -1), 120, 70, 6), "and when zooming out");
+    check(view_zoom((View){0, 0, 1}, 0, 0, -1).zoom == 0.5 && view_zoom((View){0, 0, 0.5}, 0, 0, 1).zoom == 1
+            && view_zoom((View){0, 0, 1}, 0, 0, 1).zoom == 2, "around the real size, the zoom has whole steps");
+    check(view_zoom((View){0, 0, 128}, 0, 0, 1).zoom == 128, "this zoom has a limit too");
+    check(is_view(view_keep_inside((View){-900, 700, 8}, 400, 400, 32, 32), -224, 368, 8),
+        "a picture can't be moved out of the window");
+
     check(is_camera(camera_fit(0, 0, 400, 100, 800, 600), -200, -250, 1), "a small area is not enlarged");
     check(is_camera(camera_fit(0, 0, 1600, 100, 800, 600), 0, -550, 0.5), "a wide area is made smaller");
     check(is_camera(camera_fit(50, 20, 100, 1200, 800, 600), -700, 20, 0.5), "so is a tall one, anywhere");
