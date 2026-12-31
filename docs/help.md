@@ -16,7 +16,7 @@ Nodraw makes a picture out of nodes. Each node does one small thing: it makes a 
 
 You can't break anything. Ctrl+Z takes back whatever you did. If something isn't connected, a line of text below the nodes says so.
 
-The easiest way to learn is to open one of the files in the folder examples, and to change it.
+The easiest way to learn is to choose something under File > New from an example, and to change it.
 
 ## Mouse and keys
 

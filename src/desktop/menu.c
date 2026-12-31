@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "menu.h"
 
+#include "examples.h"
 #include "windows.h"
 
 #include <dcimgui.h>
@@ -55,7 +56,25 @@ static void show_view(bool *small_pictures, int *brightness)
     ImGui_SliderIntEx("Background", brightness, 0, 239, "%d", ImGuiSliderFlags_AlwaysClamp);
 }
 
-Command menu_show(MenuState state, bool *small_pictures, int *brightness)
+static void show_examples(const char **file)
+{
+    static char path[64];
+    if (!ImGui_BeginMenu("New from an example")) {
+        return;
+    }
+    for (int i = 0; examples[i].name != NULL; i++) {
+        if (ImGui_MenuItem(examples[i].name)) {
+            SDL_snprintf(path, sizeof(path), "%s%s", EXAMPLE_PATH, examples[i].name);
+            *file = path;
+        }
+        if (examples[i].line_after) {
+            ImGui_Separator();
+        }
+    }
+    ImGui_EndMenu();
+}
+
+Command menu_show(MenuState state, bool *small_pictures, int *brightness, const char **file)
 {
     static const char *const menus[] = {"File", "Edit", "View", "Help"};
     Command chosen = COMMAND_NONE;
@@ -73,6 +92,9 @@ Command menu_show(MenuState state, bool *small_pictures, int *brightness)
             }
             if (ImGui_MenuItemEx(entry->name, entry->shortcut, false, is_possible((Command)j, state))) {
                 chosen = (Command)j;
+            }
+            if (j == COMMAND_NEW) {
+                show_examples(file);
             }
             if (entry->line_after) {
                 ImGui_Separator();

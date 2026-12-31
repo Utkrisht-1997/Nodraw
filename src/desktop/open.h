@@ -44,7 +44,7 @@ char *save_graph(const char *path, const Graph *graph, const Graph *originals);
 // The same for a PNG, but it adds .png if the name has any other ending, so that it can't replace a graph.
 char *save_picture(const char *path, const Image *image);
 
-// Returns false if the file has no usable graph. SDL_GetError then says why.
+// Path can also be that of an example. Returns false if the file has no usable graph. SDL_GetError then says why.
 // Ours is false for a file that a person wrote. It can have notes, which would be gone after saving.
 bool open_graph(const char *path, Graph *graph, Graph *originals, bool *ours);
 
