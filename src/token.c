@@ -68,6 +68,8 @@ Token token_read(Reader *reader)
         reader->line++;
     } else if (*start == '=') {
         token.kind = TOKEN_EQUALS;
+    } else if (*start == '?') {
+        token.kind = TOKEN_FREE;
     } else if (is_letter(*start)) {
         token.kind = TOKEN_WORD;
         while (is_letter(*end) || is_digit(*end)) {

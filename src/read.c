@@ -217,7 +217,14 @@ static bool read_node(Graph *graph, int group, const Token *name, Reader *reader
 
     int inputs = 0;
     Token token = token_read(reader);
-    while (token.kind == TOKEN_WORD) {
+    while (token.kind == TOKEN_WORD || token.kind == TOKEN_FREE) {
+        if (token.kind == TOKEN_FREE) {
+            if (inputs++ >= node_info((NodeKind)kind)->input_count) {
+                return fail(error, name->line, "there is one ? too many for %s", node_info((NodeKind)kind)->name);
+            }
+            token = token_read(reader);
+            continue;
+        }
         // A word is a setting if a number or one of its choices follows it. Otherwise it is a node.
         const Token next = token_read(reader);
         const int choice = next.kind == TOKEN_WORD ? find_choice(node_info((NodeKind)kind), &token, &next) : -1;
@@ -268,6 +275,11 @@ static bool read_node(Graph *graph, int group, const Token *name, Reader *reader
             info->input_count == 1 ? "" : "s", inputs);
 }
 
+static bool is_line_end(const Token *token)
+{
+    return token->kind == TOKEN_LINE_END || token->kind == TOKEN_TEXT_END;
+}
+
 // Tells whether a line starts with this word, and doesn't make a node with that name.
 static bool is_command(const Token *token, const char *word, Reader ahead)
 {
@@ -295,8 +307,56 @@ static bool read_show(Graph *graph, int group, Reader *reader, ReadError *error)
         }
         graph->nodes[index].shown[setting] = true;
     }
-    return word.kind == TOKEN_LINE_END || word.kind == TOKEN_TEXT_END
+    return is_line_end(&word)
         || fail(error, name.line, "after \"show\" there can only be a node and its settings");
+}
+
+// Returns the input of a Combine that has this number in a file, where they start with 1.
+// Returns -1 if nothing is connected there.
+static int find_row(const Graph *graph, int index, const Token *number)
+{
+    const bool usable = index != NO_NODE && graph->nodes[index].kind == NODE_COMBINE && number->kind == TOKEN_NUMBER
+        && number->number >= 1 && number->number <= NODE_MAX_INPUTS;
+    const int row = usable ? (int)number->number - 1 : -1;
+    return usable && graph->nodes[index].inputs[row] != NO_NODE ? row : -1;
+}
+
+// Reads the rest of a line such as "hide blade" or "hide sword 2".
+static bool read_hide(Graph *graph, int group, Reader *reader, ReadError *error)
+{
+    const Token name = token_read(reader);
+    Token next = token_read(reader);
+    const int index = name.kind == TOKEN_WORD ? find_inside(graph, group, &name) : NO_NODE;
+    const bool whole = is_line_end(&next);
+    const int row = find_row(graph, index, &next);
+    next = whole ? next : token_read(reader);
+    if (index == NO_NODE || (!whole && row < 0) || !is_line_end(&next)) {
+        return fail(error, name.line,
+            "\"hide\" needs a node above this line, or a Combine and the number of an object");
+    }
+    *(whole ? &graph->nodes[index].hidden : &graph->nodes[index].hidden_inputs[row]) = true;
+    return true;
+}
+
+// Reads the rest of a line such as "attach sword 2 above 1 distance 3".
+static bool read_attach(Graph *graph, int group, Reader *reader, ReadError *error)
+{
+    const Token name = token_read(reader), number = token_read(reader), side = token_read(reader);
+    const Token other = token_read(reader);
+    Token next = token_read(reader);
+    const int index = name.kind == TOKEN_WORD ? find_inside(graph, group, &name) : NO_NODE;
+    const int row = find_row(graph, index, &number);
+    Attachment attachment = {side.kind == TOKEN_WORD ? find_side(&side) : SIDE_NONE, find_row(graph, index, &other), 0};
+    bool complete = true;
+    if (next.kind == TOKEN_WORD && is_word(&next, "distance")) {
+        next = token_read(reader);
+        complete = next.kind == TOKEN_NUMBER;
+        attachment.distance = next.number;
+        next = token_read(reader);
+    }
+    complete = complete && is_line_end(&next) && attachment.side != SIDE_NONE;
+    return (complete && graph_attach(graph, index, row, attachment))
+        || fail(error, name.line, "\"attach\" needs a Combine and two of its objects, such as: attach sword 2 above 1");
 }
 
 bool graph_read(Graph *graph, const char *text, uint32_t seed, ReadError *error)
@@ -312,6 +372,14 @@ bool graph_read(Graph *graph, const char *text, uint32_t seed, ReadError *error)
         }
         if (is_command(&token, "show", reader)) {
             if (!read_show(graph, group, &reader, error)) {
+                return false;
+            }
+        } else if (is_command(&token, "hide", reader)) {
+            if (!read_hide(graph, group, &reader, error)) {
+                return false;
+            }
+        } else if (is_command(&token, "attach", reader)) {
+            if (!read_attach(graph, group, &reader, error)) {
                 return false;
             }
         } else if (is_command(&token, "end", reader)) {

@@ -112,42 +112,57 @@ static void check_order(void)
     check(write_and_read(&graph, &again) && same_picture(&graph, &again, true), "what is in front stays there");
 }
 
-static void check_refused(const char *text, int hidden, const char *expected)
+// Four balls, with gaps between them. The third is attached to the fourth, which comes later.
+static void check_combine(void)
 {
-    static Graph graph;
-    ReadError error;
-    const char *reason = NULL;
-    bool right = graph_read(&graph, text, 0, &error);
-    if (hidden != NO_NODE) {
-        graph.nodes[hidden].hidden = true;
+    static Graph graph, again;
+    graph = (Graph){0};
+    const int combine = graph_add(&graph, NODE_COMBINE), rows[] = {1, 2, 4, 6};
+    for (int i = 0; i < 4; i++) {
+        const int ball = graph_add(&graph, NODE_ELLIPSE);
+        graph_set(&graph, ball, 0, 5 + i);
+        graph_connect(&graph, ball, combine, rows[i]);
     }
-    char *written = graph_write(&graph, &reason);
-    right = right && written == NULL && strcmp(reason, expected) == 0;
-    free(written);
-    check(right, expected);
+    graph_attach(&graph, combine, 4, (Attachment){SIDE_LEFT, 6, 2.5});
+    graph_attach(&graph, combine, 6, (Attachment){SIDE_BELOW, 1, 0});
+    graph_attach(&graph, combine, 1, (Attachment){SIDE_MIDDLE, 2, -1});
+    graph.nodes[combine].hidden_inputs[2] = true;
+    graph.nodes[1].hidden = true;
+    const int cut = graph_add(&graph, NODE_CUT);
+    graph_connect(&graph, combine, cut, 1);
+    graph_add(&graph, NODE_OUTPUT);
+
+    bool same = write_and_read(&graph, &again);
+    const Node *a = &graph.nodes[combine], *b = &again.nodes[4];
+    for (int i = 0; same && i < NODE_MAX_INPUTS; i++) {
+        const Attachment *left = &a->attached[i], *right = &b->attached[i];
+        same = (a->inputs[i] == NO_NODE) == (b->inputs[i] == NO_NODE) && a->hidden_inputs[i] == b->hidden_inputs[i]
+            && left->side == right->side && left->to == right->to && left->distance == right->distance;
+    }
+    check(same, "free dots, eyes and attached objects of Combine are the same");
+    check(same && again.nodes[0].hidden && !again.nodes[1].hidden && !b->hidden, "so are the eyes of nodes");
+    check(same && again.nodes[5].inputs[0] == NO_NODE && again.nodes[5].inputs[1] == 4
+            && again.nodes[6].inputs[0] == NO_NODE,
+        "and the free dots of others");
+
+    // The first ball is gone, so what was attached to it is free.
+    graph.nodes[combine].inputs[1] = NO_NODE;
+    check(write_and_read(&graph, &again) && same_picture(&graph, &again, true), "without one of them too");
 }
 
 int main(void)
 {
     check_example("axe");
     check_example("flower");
+    check_example("hammer");
+    check_example("snowman");
     check_everything();
     check_order();
-    check_refused("a = Ellipse\nb = Combine a a above a", NO_NODE, "Attached objects can't be saved yet.");
-    check_refused("a = Group\nb = Ellipse\nend", NO_NODE, "Boxes made of other nodes can't be saved yet.");
-    check_refused("a = Ellipse", 0, "Closed eyes can't be saved yet.");
+    check_combine();
 
-    Graph graph = {0};
+    static Graph graph;
+    graph_group(&graph, (bool[GRAPH_MAX_NODES]){[0] = graph_add(&graph, NODE_ELLIPSE) == 0}, (char[160]){0}, 160);
     const char *reason;
-    const int combine = graph_add(&graph, NODE_COMBINE), ball = graph_add(&graph, NODE_ELLIPSE);
-    graph_connect(&graph, ball, combine, 1);
-    check(graph_write(&graph, &reason) == NULL, "nor a free dot between two objects");
-    graph_move_input(&graph, combine, 1, 0);
-    graph_connect(&graph, ball, combine, 1);
-    graph.nodes[combine].hidden_inputs[1] = true;
-    check(graph_write(&graph, &reason) == NULL, "nor an object of Combine with a closed eye");
-    graph_add(&graph, NODE_MOVE);
-    graph.nodes[combine].hidden_inputs[1] = false;
-    check(graph_write(&graph, &reason) == NULL, "nor a node that needs an object");
+    check(graph_write(&graph, &reason) == NULL && reason != NULL, "a box is refused");
     return failures == 0 ? 0 : 1;
 }

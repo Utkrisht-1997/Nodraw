@@ -9,6 +9,7 @@ typedef enum {
     TOKEN_LINE_END,
     TOKEN_TEXT_END,
     TOKEN_WRONG, // Something that can't be in a graph file.
+    TOKEN_FREE,  // A ?, for a dot without a line.
 } TokenKind;
 
 // Start points into the text that was read, so that text must be kept.

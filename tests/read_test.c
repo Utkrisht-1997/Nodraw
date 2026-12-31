@@ -334,6 +334,33 @@ static void check_groups(void)
         "Output can't be inside of a Group, because it shows the picture");
 }
 
+// Ball 0 is at the first and third dot of Combine 1.
+static void check_free(void)
+{
+    Graph graph;
+    ReadError error;
+    const Node *combine = &graph.nodes[1];
+    check(graph_read(&graph, "a = Ellipse\nb = Combine a ? a\nhide a\nhide b 3\nattach b 1 left_of 3 distance -2\n"
+                              "attach = Cut ? b\nhide = Rotate ? degrees 5\nhide hide", 0, &error)
+            && combine->inputs[1] == NO_NODE && combine->inputs[2] == 0 && combine->hidden_inputs[2]
+            && combine->attached[0].side == SIDE_LEFT && combine->attached[0].to == 2
+            && combine->attached[0].distance == -2 && graph.nodes[2].inputs[0] == NO_NODE && graph.nodes[0].hidden
+            && graph.nodes[3].hidden && !combine->hidden,
+        "free dots, closed eyes and any order of attached objects can be read");
+    check_error("a = Rotate ? ?", 1, "there is one ? too many for Rotate");
+    static const char *const hides[] = {"hide", "hide c", "hide a 1", "hide b 2", "hide b 4", "hide b 0", "hide b 1 1"};
+    static const char *const attaches[] = {"attach b 1 above 1", "attach b 1 above 2", "attach a 1 above 1",
+        "attach b 1 over 3", "attach b 1 above 3 distance", "attach b 1 above 3 5"};
+    char text[128];
+    for (int i = 0; i < 13; i++) {
+        snprintf(text, sizeof(text), "a = Ellipse\nb = Combine a ? a\n%s", i < 7 ? hides[i] : attaches[i - 7]);
+        printf("%s ", i < 7 ? hides[i] : attaches[i - 7]);
+        check_error(text, 3,
+            i < 7 ? "\"hide\" needs a node above this line, or a Combine and the number of an object"
+                  : "\"attach\" needs a Combine and two of its objects, such as: attach sword 2 above 1");
+    }
+}
+
 int main(void)
 {
     check_sword();
@@ -399,6 +426,7 @@ int main(void)
     memset(long_name, 'x', sizeof(long_name) - 1);
     check(!graph_read(&graph, long_name, 0, &error) && strlen(error.message) == sizeof(error.message) - 1,
         "a message that is too long is cut off");
+    check_free();
     check_groups();
     check_combine();
     check_attached();
