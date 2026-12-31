@@ -404,15 +404,12 @@ static void show_rename(Editor *editor, Graph *graph, ImVec2 corner, float u)
     editor->renamed = NO_NODE;
 }
 
-// Shows the eye and the settings of a node in its box. Returns true if one changed.
-static bool show_box_settings(Editor *editor, Graph *graph, int index, ImVec2 corner, float u, bool usable)
+// Shows the eye of a node and what is in a Combine box. Returns true if anything changed.
+static bool show_box_controls(Editor *editor, Graph *graph, int index, ImVec2 corner, float u, bool usable)
 {
     const NodeKind kind = graph->nodes[index].kind;
     ImGui_PushStyleVarImVec2(ImGuiStyleVar_FramePadding, (ImVec2){4 * u, 2 * u});
     ImGui_PushStyleVar(ImGuiStyleVar_FrameRounding, 4 * u);
-    ImGui_PushStyleVar(ImGuiStyleVar_GrabMinSize, 8 * u);
-    // Dark enough to read the text on it.
-    ImGui_PushStyleColor(ImGuiCol_SliderGrab, RGB(48, 88, 150));
     // Dear ImGui doesn't know that a box can cover another one. So the covered one
     // is told that the mouse is somewhere else.
     ImGuiIO *io = ImGui_GetIO();
@@ -434,32 +431,8 @@ static bool show_box_settings(Editor *editor, Graph *graph, int index, ImVec2 co
         changed = show_objects(editor, graph, index, corner, u) || changed;
     }
     ImGui_PopID();
-    for (int i = 0; i < setting_count(&graph->nodes[index]); i++) {
-        const int row = dot_count(&graph->nodes[index]) + i;
-        ImGui_SetCursorScreenPos((ImVec2){corner.x + 9 * u, corner.y + (TITLE_HEIGHT + 7 + row * ROW_HEIGHT) * u});
-        if (kind == NODE_MATERIAL && i == FIRST_HEIGHT) {
-            // The curve takes the place of all the heights.
-            changed = show_curve(graph, index, (BOX_WIDTH - 18) * u, (SURFACE_POINTS * ROW_HEIGHT - 4) * u) || changed;
-            break;
-        }
-        ImGui_SetNextItemWidth((BOX_WIDTH - 18) * u);
-        changed = show_setting(graph, index, i, false) || changed;
-    }
-    const int first = SDL_max(count_dots(graph, index), 1);
-    int inner, setting;
-    for (int i = 0; kind == NODE_GROUP && find_shown(graph, index, i, &inner, &setting); i++) {
-        const Node before = graph->nodes[inner];
-        ImGui_SetCursorScreenPos(
-            (ImVec2){corner.x + 9 * u, corner.y + (TITLE_HEIGHT + 7 + (first + i) * ROW_HEIGHT) * u});
-        ImGui_SetNextItemWidth((BOX_WIDTH - 18) * u);
-        if (show_setting(graph, inner, setting, true)) {
-            graph_changed(graph, &originals.graph, editor->inside, inner, &before, editor->modifies);
-            changed = true;
-        }
-    }
     io->MousePos = mouse;
-    ImGui_PopStyleColor();
-    ImGui_PopStyleVarEx(3);
+    ImGui_PopStyleVarEx(2);
     return changed;
 }
 
@@ -1445,7 +1418,7 @@ bool show_nodes(Editor *editor, Graph *graph)
             // Of a group, this is about the eye of its result.
             const int shown = graph_result(graph, index);
             const Node before = graph->nodes[shown == NO_NODE ? index : shown];
-            if (show_box_settings(editor, graph, index, box_corner(editor, index, u), u, usable)) {
+            if (show_box_controls(editor, graph, index, box_corner(editor, index, u), u, usable)) {
                 changed = true;
                 if (shown != NO_NODE) {
                     editor_changed(editor, graph, shown, &before);
@@ -1475,8 +1448,7 @@ bool show_nodes(Editor *editor, Graph *graph)
     }
     show_message(list, editor, graph, (ImVec2){corner.x + 12 * normal, corner.y + height - 54 * normal}, u);
     ImDrawList_AddText(list, (ImVec2){corner.x + 12 * normal, corner.y + height - 28 * normal}, RGB(120, 120, 135),
-        "Right-click: add, rename or delete    Drag: select    Wheel: zoom    Hold the wheel and drag: move    "
-        "Double-click: show all");
+        "Right-click: add    Wheel: zoom    Hold the wheel: move    Double-click: show all");
     // Escape closes a menu before the next frame, so by then it can't be asked whether there was one.
     editor->had_menu = ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup);
     return changed;

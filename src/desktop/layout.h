@@ -10,18 +10,18 @@
 #define TITLE_HEIGHT 28
 #define ROW_HEIGHT 24
 
-// Below its title, a box has one row for every input dot and then one for every setting.
+// Below its title, a box has one row for every input dot. The settings are in the Inspector.
 // Combine always shows a free dot after its last connection, unless it is full.
 // Settings that do nothing right now are left out. They are always the last ones.
 int dot_count(const Node *node);
 int setting_count(const Node *node);
 double box_height(const Node *node);
 
-// A group has the dots of what is inside. Below them are the settings that it shows.
+// A group has the dots of what is inside.
 int count_dots(const Graph *graph, int box);
 double find_height(const Graph *graph, int box);
 
-// How many settings of a node can be shown on the box around it. The curve can't.
+// How many settings of a node the box around it can have too. The curve can't.
 int count_showable(const Node *node);
 
 // Finds a setting that a group shows. Returns false if it shows fewer.

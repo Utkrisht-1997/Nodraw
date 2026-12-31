@@ -51,6 +51,8 @@ bool interface_start(SDL_Window *window, SDL_Renderer *renderer)
     style->Colors[ImGuiCol_TabSelected] = style->Colors[ImGuiCol_TabDimmedSelected] = tab;
     style->Colors[ImGuiCol_TabDimmedSelectedOverline] = style->Colors[ImGuiCol_TabSelectedOverline];
     style->DockingNodeHasCloseButton = false;
+    // Dark enough to read a number on it.
+    style->Colors[ImGuiCol_SliderGrab] = (ImVec4){0.19f, 0.35f, 0.59f, 1};
     // Follows the text size chosen in Windows, for example 150%.
     const float scale = SDL_GetWindowDisplayScale(window) / SDL_GetWindowPixelDensity(window);
     ImGuiStyle_ScaleAllSizes(style, scale);

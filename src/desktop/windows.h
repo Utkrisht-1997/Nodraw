@@ -11,6 +11,7 @@ typedef enum {
     WINDOW_ANIMATION,
     WINDOW_PALETTE,
     WINDOW_VARIATIONS,
+    WINDOW_INSPECTOR,
     WINDOW_COUNT,
 } WindowKind;
 

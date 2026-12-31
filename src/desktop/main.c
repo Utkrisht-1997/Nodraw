@@ -5,6 +5,7 @@
 #include "export.h"
 #include "eyedropper.h"
 #include "history.h"
+#include "inspector.h"
 #include "interface.h"
 #include "menu.h"
 #include "open.h"
@@ -938,9 +939,6 @@ static void show_time(App *app)
 {
     static const char *const states[MAX_STATES] = {"Normal", "Mouse over it", "Pressed", "Disabled"};
     const Timing timing = animation_timing(&app->graph);
-    if (timing.states) {
-        show_stretched(app);
-    }
     if (ImGui_Button(app->playing ? "Stop" : "Play")) {
         app->playing = !app->playing;
         app->play_start = SDL_GetTicks();
@@ -973,8 +971,12 @@ static void show_picture_window(App *app)
     // Leaves room for what is below.
     const bool paints = find_canvas_node(app) != NO_NODE;
     const float line = ImGui_GetFrameHeightWithSpacing();
-    const float rest = (paints ? 6.5f * line : 0) + (app->note[0] != '\0' ? line : 0);
+    const bool stretches = animation_timing(&app->graph).states;
+    const float rest = (paints ? 6.5f * line : 0) + (stretches ? 3 * line : 0) + (app->note[0] != '\0' ? line : 0);
     show_picture(app, SDL_max(ImGui_GetContentRegionAvail().y - rest, line));
+    if (stretches) {
+        show_stretched(app);
+    }
     if (paints) {
         if (paint_show_tools(&app->graph)) {
             painting_ask(app->window);
@@ -1012,6 +1014,11 @@ static void show_window(App *app, WindowKind window)
     case WINDOW_ANIMATION: show_time(app); break;
     case WINDOW_PALETTE: show_palette(app); break;
     case WINDOW_VARIATIONS: show_variations(app); break;
+    case WINDOW_INSPECTOR:
+        if (inspector_show(&app->editor, &app->graph)) {
+            show_change(app);
+        }
+        break;
     case WINDOW_COUNT: break;
     }
 }

@@ -81,7 +81,7 @@ int dot_count(const Node *node)
 
 double box_height(const Node *node)
 {
-    return TITLE_HEIGHT + (dot_count(node) + setting_count(node)) * ROW_HEIGHT + 10;
+    return TITLE_HEIGHT + dot_count(node) * ROW_HEIGHT + 10;
 }
 
 static int larger(int a, int b)
@@ -121,10 +121,7 @@ double find_height(const Graph *graph, int box)
 {
     const Node *node = &graph->nodes[box];
     // A group without dots still needs a body to double-click on.
-    int rows = larger(count_dots(graph, box), node->kind == NODE_GROUP ? 1 : 0), inner, setting;
-    for (int i = 0; find_shown(graph, box, i, &inner, &setting); i++) {
-        rows++;
-    }
+    const int rows = larger(count_dots(graph, box), node->kind == NODE_GROUP ? 1 : 0);
     return box_height(node) + (rows - dot_count(node)) * ROW_HEIGHT;
 }
 
