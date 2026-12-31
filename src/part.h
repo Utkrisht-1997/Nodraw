@@ -46,6 +46,8 @@ typedef struct {
     int crown;
     double together, raised;
     Noise patches; // Where it is one shade darker or brighter.
+    Noise spots; // Where it has these colors instead.
+    Color spot_colors[PALETTE_SHADES];
     int shadow; // How many pixels far it throws a shadow on what is behind it.
     const Palette *palette; // Used instead of the one in Colorize, unless it is NULL. Never freed.
     // If it isn't 0, this is not a shape, but a line around that many layers before it.

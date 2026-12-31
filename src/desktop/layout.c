@@ -24,6 +24,10 @@ int setting_count(const Node *node)
     if (kind == NODE_MATERIAL && node->settings[1] <= SURFACE_BEVEL + 1) {
         return 3;
     }
+    // Only spots have a color.
+    if (kind == NODE_NOISE && node->settings[0] != 2) {
+        return 5;
+    }
     // The axis says where to mirror, instead of the direction.
     if (kind == NODE_MIRROR && node->inputs[1] != NO_NODE) {
         return 0;

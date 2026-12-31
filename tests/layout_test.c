@@ -45,6 +45,9 @@ static void check_settings(void)
             && box_height(colors) == height + 5 * ROW_HEIGHT && graph_set(&graph, colorize, 0, 3)
             && setting_count(colors) == 2,
         "Colorize has four colors and a shine with Custom, and one color with Plain");
+    const int noise = graph_add(&graph, NODE_NOISE);
+    check(setting_count(&graph.nodes[noise]) == 5 && graph_set(&graph, noise, 0, 2)
+            && setting_count(&graph.nodes[noise]) == 6, "Noise only has a color for spots");
     static const int counts[] = {2, 2, 2, 3, 3, 7};
     for (int surface = 0; surface < 6; surface++) {
         right = right && graph_set(&graph, material, 1, surface) && setting_count(look) == counts[surface];

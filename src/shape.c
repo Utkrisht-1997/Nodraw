@@ -61,8 +61,13 @@ static bool is_inside_outline(const Shape *shape, Point point)
 
 bool shape_contains(const Shape *shape, Point point)
 {
-    return is_inside_outline(shape, point)
-        && (shape->thickness == 0 || distance_to_outline(shape, point, true) <= shape->thickness);
+    if (!is_inside_outline(shape, point)
+        || (shape->thickness > 0 && distance_to_outline(shape, point, true) > shape->thickness)) {
+        return false;
+    }
+    const Noise *rough = &shape->rough;
+    return rough->amount == 0 || distance_to_outline(shape, point, false)
+        >= rough->amount * fmin(rough->width, rough->height) * noise_at(rough, shape_grain(shape, point));
 }
 
 double shape_distance(const Shape *shape, Point point, bool all)

@@ -80,5 +80,15 @@ int main(void)
     check(count_different(bumps, "b = Noise a changes Bumps amount 80\n"
               "z = Material b material Keep_material surface Flat\n", DRAW_FINISHED, 0) == 0,
         "another surface keeps the bumps");
+
+    const char *spots = "z = Noise a changes Color amount 30 color 16711680\n";
+    const int red = count_different(plain, spots, DRAW_COLORS, 0);
+    check(red > 60 && red < 180 && count_different(plain, spots, DRAW_NORMALS, 0) == 0,
+        "spots only have another color");
+    const char *rough = "z = Noise a changes Edges amount 100\n";
+    const int gone = count_different(plain, rough, DRAW_FINISHED, 0);
+    check(gone > 20 && gone < 200 && count_different(plain, rough, DRAW_HEIGHTS, 0) == gone, "rough edges miss pixels");
+    check(count_different(plain, "b = Edges a top Top_flat right Right_flat left Left_flat\n"
+              "z = Noise b changes Edges amount 100\n", DRAW_FINISHED, 0) == 0, "a flat edge stays straight");
     return failures;
 }
