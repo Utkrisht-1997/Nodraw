@@ -35,4 +35,8 @@ bool tileset_draw(const Object *fill, const Object *const borders[4], int corner
 // in the same folder. Returns the length, which is size or more if there was not enough room.
 int tileset_write(const char *name, int width, int height, char *text, size_t size);
 
+// Writes a scene for Godot 4 with an empty map to paint on, in the light of the game. It uses the TileSet and the
+// height map with this name, and SHEET_SHADER. Returns the same.
+int tileset_write_map(const char *name, char *text, size_t size);
+
 #endif

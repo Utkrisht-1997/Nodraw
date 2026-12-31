@@ -90,6 +90,11 @@ int main(void)
             && strstr(text, "\n7:5") == NULL,
         "and knows the neighbors of every tile");
     char small[100];
+    char map[2048];
+    const int written = tileset_write_map("island", map, sizeof(map));
+    check(written == (int)strlen(map)
+            && strstr(map, "path=\"island_tileset.tres\"") != NULL && strstr(map, "Vector2i(8, 6)") != NULL,
+        "there is a map to paint on");
     check(tileset_write("island", 16, 24, small, sizeof(small)) == length && strlen(small) == sizeof(small) - 1,
         "a text that is too long is cut off");
     return failures == 0 ? 0 : 1;

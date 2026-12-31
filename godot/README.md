@@ -73,14 +73,16 @@ Choose **Font** as the kind of the Output. The drawing needs a **Text** node, an
 ## Paint with a tileset
 
 If your drawing ends with a **Tileset** node, **Save for game light...** also saves a file that ends with
-`_tileset.tres`.
+`_tileset.tres`, and a map that ends with `_map.tscn`.
 
-1. Add a **TileMapLayer**. Drag that file to its **Tile Set**, and set **Texture > Filter** to **Nearest**.
+1. Drag the map into your scene, and select it. It is a **TileMapLayer** with the right settings, and with the light.
 2. Open **TileMap** at the bottom, and there the tab **Terrains**. Choose the terrain with the name of your drawing.
 3. Paint. Godot chooses the tile with the right borders on its own.
 
-You can add collisions to the tileset in Godot. Saving again from Nodraw only replaces the pictures, so they stay.
-If you change the size of the tiles, delete the `.tres` file first.
+You can add collisions to the tileset in Godot. Saving again from Nodraw only replaces the pictures, so they stay, and so
+does the map. If you change the size of the tiles, delete the `.tres` file first.
+
+A border throws its shadow only inside of its own tile. If the light is very low, the shadow ends there.
 
 The shader and the example have no conditions ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)), so you can
 use them in any game. The rest of Nodraw is under the GPL.
