@@ -912,7 +912,9 @@ static void move_view(App *app, ImVec2 corner, float scale)
     static bool held;
     held = ImGui_IsMouseDown(ImGuiMouseButton_Middle)
         && (held || (ImGui_IsItemHovered(0) && ImGui_IsMouseClicked(ImGuiMouseButton_Middle)));
-    if (ImGui_IsItemHovered(0) && io->MouseWheel != 0) {
+    if (ImGui_IsItemHovered(0) && io->MouseWheel != 0 && io->KeyCtrl && find_canvas_node(app) != NO_NODE) {
+        paint_resize(io->MouseWheel > 0 ? 1 : -1);
+    } else if (ImGui_IsItemHovered(0) && io->MouseWheel != 0) {
         app->view = view_zoom(app->view, (io->MousePos.x - corner.x) * scale, (io->MousePos.y - corner.y) * scale,
             io->MouseWheel > 0 ? 1 : -1);
         app->fits = false;
