@@ -31,7 +31,7 @@ static bool is_possible(Command command, MenuState state)
     return (command != COMMAND_UNDO || state.can_undo) && (command != COMMAND_REDO || state.can_redo);
 }
 
-static void show_view(int *brightness)
+static void show_view(bool *small_pictures, int *brightness)
 {
     for (int i = 0; i < WINDOW_COUNT; i++) {
         const bool open = windows_is_open((WindowKind)i);
@@ -44,11 +44,14 @@ static void show_view(int *brightness)
         windows_reset();
     }
     ImGui_Separator();
+    if (ImGui_MenuItemEx("Small pictures in nodes", NULL, *small_pictures, true)) {
+        *small_pictures = !*small_pictures;
+    }
     ImGui_SetNextItemWidth(ImGui_GetFontSize() * 7);
     ImGui_SliderIntEx("Background", brightness, 0, 239, "%d", ImGuiSliderFlags_AlwaysClamp);
 }
 
-Command menu_show(MenuState state, int *brightness)
+Command menu_show(MenuState state, bool *small_pictures, int *brightness)
 {
     static const char *const menus[] = {"File", "Edit", "View"};
     Command chosen = COMMAND_NONE;
@@ -72,7 +75,7 @@ Command menu_show(MenuState state, int *brightness)
             }
         }
         if (i == 2) {
-            show_view(brightness);
+            show_view(small_pictures, brightness);
         }
         if (ImGui_IsKeyPressed(ImGuiKey_Escape)) {
             ImGui_CloseCurrentPopup();

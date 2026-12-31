@@ -79,14 +79,37 @@ int dot_count(const Node *node)
     return used == 0 ? 2 : used < most ? used + 1 : most;
 }
 
-double box_height(const Node *node)
-{
-    return TITLE_HEIGHT + dot_count(node) * ROW_HEIGHT + 10;
-}
-
 static int larger(int a, int b)
 {
     return a > b ? a : b;
+}
+
+static bool has_pictures = true;
+
+void layout_set_pictures(bool shown)
+{
+    has_pictures = shown;
+}
+
+// The names in a Combine box and its eyes need the whole width.
+static bool is_below(const Node *node, int dots)
+{
+    return node->kind == NODE_COMBINE || dots > 3;
+}
+
+static double find_box_height(const Node *node, int dots)
+{
+    const int rows = dots * ROW_HEIGHT + 10, picture = PICTURE_SIZE + 8;
+    // An axis is never drawn.
+    if (!has_pictures || node->kind == NODE_AXIS) {
+        return TITLE_HEIGHT + rows;
+    }
+    return TITLE_HEIGHT + (is_below(node, dots) ? rows + picture - 4 : larger(rows, picture));
+}
+
+double box_height(const Node *node)
+{
+    return find_box_height(node, dot_count(node));
 }
 
 int count_dots(const Graph *graph, int box)
@@ -121,8 +144,17 @@ double find_height(const Graph *graph, int box)
 {
     const Node *node = &graph->nodes[box];
     // A group without dots still needs a body to double-click on.
-    const int rows = larger(count_dots(graph, box), node->kind == NODE_GROUP ? 1 : 0);
-    return box_height(node) + (rows - dot_count(node)) * ROW_HEIGHT;
+    return find_box_height(node, larger(count_dots(graph, box), node->kind == NODE_GROUP ? 1 : 0));
+}
+
+bool find_picture_place(const Graph *graph, int box, Point *place)
+{
+    const Node *node = &graph->nodes[box];
+    const int dots = count_dots(graph, box);
+    const bool middle = dots == 0 || is_below(node, dots);
+    *place = (Point){middle ? (BOX_WIDTH - PICTURE_SIZE) / 2 : BOX_WIDTH - PICTURE_SIZE - 6,
+        find_height(graph, box) - PICTURE_SIZE - 4};
+    return has_pictures && node->kind != NODE_AXIS;
 }
 
 // Finds the columns inside of a group. Another group in it is a single box, whose contents need and
