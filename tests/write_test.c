@@ -407,6 +407,7 @@ int main(void)
     check_example("hammer");
     check_example("snowman");
     check_example("tree");
+    check_example("walk");
     check_example("sword");
     check_axis();
     check_everything();

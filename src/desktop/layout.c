@@ -48,6 +48,9 @@ int setting_count(const Node *node)
     if (kind == NODE_ROTATE && node->inputs[1] != NO_NODE) {
         return 1;
     }
+    if (kind == NODE_BEND && node->inputs[1] != NO_NODE) {
+        return 2;
+    }
     int count = 0;
     while (count < NODE_MAX_SETTINGS && node_info(kind)->settings[count].name != NULL) {
         count++;
