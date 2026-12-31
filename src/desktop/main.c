@@ -62,6 +62,7 @@ typedef struct {
     // Where the selected Rotate node turns, in pixels of the picture, and for which node this was found.
     Line marks[MAX_MARKS];
     int mark_count, marked;
+    bool large;          // The picture is shown instead of the nodes.
     SDL_Texture *before; // The picture without that turn. NULL if no Rotate node is selected.
     bool running;
     char name[128];   // Of the open file, for the title.
@@ -474,7 +475,8 @@ static void handle_event(App *app, const SDL_Event *event)
 static void draw_picture(SDL_Texture *picture, SDL_Texture *before, float left, float top, float zoom, int brightness)
 {
     ImDrawList *list = ImGui_GetWindowDrawList();
-    const int size = 4;
+    // Larger squares for a large picture, or there would be too many.
+    const int size = SDL_max(4, SDL_max(picture->w, picture->h) / 32);
     for (int y = 0; y < picture->h; y += size) {
         for (int x = 0; x < picture->w; x += size) {
             const ImU32 grey = (ImU32)(brightness + ((x + y) / size % 2 == 0 ? 0 : 16));
@@ -486,7 +488,9 @@ static void draw_picture(SDL_Texture *picture, SDL_Texture *before, float left, 
     const ImVec2 end = {left + picture->w * zoom, top + picture->h * zoom};
     // Dear ImGui smooths all pictures, unless we switch that off around ours.
     const ImGuiPlatformIO *platform = ImGui_GetPlatformIO();
-    ImDrawList_AddCallback(list, platform->DrawCallback_SetSamplerNearest);
+    if (zoom * ImGui_GetIO()->DisplayFramebufferScale.x >= 1) {
+        ImDrawList_AddCallback(list, platform->DrawCallback_SetSamplerNearest);
+    }
     if (before != NULL) {
         const ImTextureRef pale = {._TexID = (ImTextureID)(uintptr_t)before};
         ImDrawList_AddImageEx(list, pale, (ImVec2){left, top}, end, (ImVec2){0, 0}, (ImVec2){1, 1}, 0x60FFFFFFu);
@@ -523,16 +527,16 @@ static void draw_line(ImVec2 from, ImVec2 to)
     }
 }
 
-static void show_picture(const App *app)
+// Returns true when the user clicks on it.
+static bool show_picture(const App *app, float height)
 {
     // Whole pixels of the screen, or the picture's pixels would get different sizes.
     const float scale = ImGui_GetIO()->DisplayFramebufferScale.x;
     const ImVec2 corner = ImGui_GetCursorScreenPos();
     const float width = ImGui_GetContentRegionAvail().x;
-    const float height = SDL_min(width, ImGui_GetIO()->DisplaySize.y / 2);
     const View view = view_fit((int)(width * scale), (int)(height * scale), app->picture->w, app->picture->h);
     const float left = SDL_floorf(corner.x) + view.left / scale, top = SDL_floorf(corner.y) + view.top / scale;
-    const float zoom = view.zoom / scale;
+    const float zoom = (float)view.zoom / scale;
     // While a slider in a box moves, it explains why the object goes where it goes. The panel has a slider too.
     const bool moving = ImGui_IsAnyItemActive() && ImGui_GetIO()->MouseClickedPos[0].x < ImGui_GetWindowPos().x;
     draw_picture(app->picture, moving ? app->before : NULL, left, top, zoom, app->brightness);
@@ -545,8 +549,10 @@ static void show_picture(const App *app)
         draw_point(from.x, from.y);
     }
     ImGui_PopClipRect();
-    // Moves on to the space below the picture.
-    ImGui_Dummy((ImVec2){width, height});
+    // Also moves on to the space below the picture.
+    const bool clicked = ImGui_InvisibleButton("picture", (ImVec2){width, height}, 0);
+    ImGui_SetItemTooltip(app->large ? "Click to go back to the nodes" : "Click for a large view");
+    return clicked;
 }
 
 // Two next to each other, or one if they are too large for that.
@@ -559,7 +565,8 @@ static void show_layers(const App *app)
     const float width = ImGui_GetContentRegionAvail().x, gap = ImGui_GetFontSize() / 2;
     const float size = (float)app->picture->w / scale, down = (float)app->picture->h / scale;
     const int columns = size + gap <= width / 2 ? 2 : 1;
-    const float zoom = SDL_max(1, SDL_floorf((width / (float)columns - gap) / size));
+    const float fit = (width / (float)columns - gap) / size;
+    const float zoom = fit >= 1 ? SDL_floorf(fit) : 1 / SDL_ceilf(1 / SDL_max(fit, 0.01f));
     const ImVec2 start = ImGui_GetCursorScreenPos();
     for (int i = 0; i < app->layer_count; i++) {
         const float left = SDL_floorf(start.x + (float)(i % columns) * (size * zoom + gap));
@@ -600,7 +607,8 @@ static void show_panel(App *app, float width)
     if (app->shown == SHOW_SEPARATE) {
         show_layers(app);
     } else {
-        show_picture(app);
+        const float height = SDL_min(ImGui_GetContentRegionAvail().x, window.y / 2);
+        app->large = show_picture(app, height) ? !app->large : app->large;
     }
     if (ImGui_Button("New")) {
         ask_and_leave(app, "");
@@ -646,13 +654,26 @@ static void show_panel(App *app, float width)
     ImGui_End();
 }
 
+// Takes the place of the nodes.
+static void show_large(App *app, float width)
+{
+    ImGui_SetNextWindowPos((ImVec2){0, 0}, ImGuiCond_Always);
+    ImGui_SetNextWindowSize((ImVec2){width, ImGui_GetIO()->DisplaySize.y}, ImGuiCond_Always);
+    ImGui_Begin("Large", NULL, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
+    const bool clicked = show_picture(app, ImGui_GetContentRegionAvail().y);
+    app->large = !clicked && !ImGui_IsKeyPressed(ImGuiKey_Escape);
+    ImGui_End();
+}
+
 static void draw(App *app)
 {
     interface_begin();
     undo_or_redo(app);
     const float width = ImGui_GetIO()->DisplaySize.x;
     const float panel = SDL_min(ImGui_GetFontSize() * 16, width / 2);
-    if (show_nodes(&app->editor, &app->graph, width - panel) && !update_picture(app)) {
+    if (app->large && app->shown != SHOW_SEPARATE) {
+        show_large(app, width - panel);
+    } else if (show_nodes(&app->editor, &app->graph, width - panel) && !update_picture(app)) {
         app->editor.message = "The picture can't be made.";
     }
     update_marks(app);

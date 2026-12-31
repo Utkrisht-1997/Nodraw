@@ -7,15 +7,17 @@
 View view_fit(int window_width, int window_height, int picture_width, int picture_height)
 {
     const int margin = 24;
-    const int across = (window_width - 2 * margin) / picture_width;
-    const int down = (window_height - 2 * margin) / picture_height;
-    int zoom = across < down ? across : down;
+    const int width = window_width - 2 * margin > 1 ? window_width - 2 * margin : 1;
+    const int height = window_height - 2 * margin > 1 ? window_height - 2 * margin : 1;
+    const int across = width / picture_width, down = height / picture_height;
+    double zoom = across < down ? across : down;
     if (zoom < 1) {
-        zoom = 1;
+        const int wider = (picture_width + width - 1) / width, higher = (picture_height + height - 1) / height;
+        zoom = 1.0 / (wider > higher ? wider : higher);
     }
     return (View){
-        .left = (window_width - picture_width * zoom) / 2,
-        .top = (window_height - picture_height * zoom) / 2,
+        .left = (int)(window_width - picture_width * zoom) / 2,
+        .top = (int)(window_height - picture_height * zoom) / 2,
         .zoom = zoom,
     };
 }
