@@ -1,0 +1,18 @@
+# A large tree for a game, next to a person who is 40 pixels high. The leaves throw a shadow on the trunk.
+trunk  = Rectangle width 11 height 34
+bark   = Material trunk material Wood
+rough  = Noise bark changes Bumps amount 60 width 2 height 6 seed 3
+foot   = Edges rough bottom 0
+ball   = Ellipse width 30 height 26
+green  = Colorize ball palette Custom color 4030776
+leafy  = Noise green changes Bumps amount 70 width 4 height 3 seed 6
+edge   = Noise leafy changes Edges amount 100 width 4 height 4 seed 2
+left   = Move edge right -15 down 5
+right  = Move edge right 15 down 6
+top    = Move edge right 1 down -9
+leaves = Combine left right top edge
+crown  = Shade leaves together 60 shadows 4
+tree   = Combine foot crown above foot distance -12
+middle = Center tree
+lines  = Outline middle
+o      = Output lines width 64 height 80

@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="oak_color.png" id="color"]
+[ext_resource type="Texture2D" path="oak_normal.png" id="normal"]
+[ext_resource type="Texture2D" path="oak_specular.png" id="specular"]
+[ext_resource type="Texture2D" path="oak_height.png" id="height"]
+[ext_resource type="Shader" path="nodraw_light.gdshader" id="shader"]
+[ext_resource type="Script" path="nodraw_picture.gd" id="script"]
+
+[sub_resource type="CanvasTexture" id="light"]
+diffuse_texture = ExtResource("color")
+normal_texture = ExtResource("normal")
+specular_texture = ExtResource("specular")
+
+[sub_resource type="ShaderMaterial" id="material"]
+shader = ExtResource("shader")
+shader_parameter/height_map = ExtResource("height")
+shader_parameter/frames = Vector2i(1, 1)
+shader_parameter/shadows = true
+shader_parameter/shades = 4
+
+[node name="Picture" type="Sprite2D"]
+texture_filter = 1
+material = SubResource("material")
+texture = SubResource("light")
+hframes = 1
+vframes = 1
+script = ExtResource("script")
+foot = 68

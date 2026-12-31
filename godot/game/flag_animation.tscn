@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="flag_color.png" id="color"]
+[ext_resource type="Texture2D" path="flag_normal.png" id="normal"]
+[ext_resource type="Texture2D" path="flag_specular.png" id="specular"]
+[ext_resource type="Texture2D" path="flag_height.png" id="height"]
+[ext_resource type="Shader" path="nodraw_light.gdshader" id="shader"]
+[ext_resource type="Script" path="nodraw_picture.gd" id="script"]
+
+[sub_resource type="CanvasTexture" id="light"]
+diffuse_texture = ExtResource("color")
+normal_texture = ExtResource("normal")
+specular_texture = ExtResource("specular")
+
+[sub_resource type="ShaderMaterial" id="material"]
+shader = ExtResource("shader")
+shader_parameter/height_map = ExtResource("height")
+shader_parameter/frames = Vector2i(8, 1)
+shader_parameter/shadows = true
+shader_parameter/shades = 4
+
+[sub_resource type="Animation" id="animation"]
+resource_name = "play"
+length = 1.000
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0.000, 0.125, 0.250, 0.375, 0.500, 0.625, 0.750, 0.875),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [0, 1, 2, 3, 4, 5, 6, 7]
+}
+
+[sub_resource type="AnimationLibrary" id="library"]
+_data = {
+&"play": SubResource("animation")
+}
+
+[node name="Animation" type="Sprite2D"]
+texture_filter = 1
+material = SubResource("material")
+texture = SubResource("light")
+hframes = 8
+vframes = 1
+script = ExtResource("script")
+foot = 31
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("library")
+}
+autoplay = "play"
