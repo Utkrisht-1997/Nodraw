@@ -14,7 +14,7 @@ static void check(bool passed, const char *description)
 }
 
 // Writes one sign for each token: w for a word, n for a number, / for a line
-// end, . for the end of the text, and ? for something wrong.
+// end, . for the end of the text, f for a free dot, and ? for something wrong.
 static void check_kinds(const char *text, const char *expected, const char *description)
 {
     char kinds[32] = {0};
@@ -22,7 +22,7 @@ static void check_kinds(const char *text, const char *expected, const char *desc
     Token token = {0};
     for (int i = 0; i < 31 && token.kind != TOKEN_TEXT_END; i++) {
         token = token_read(&reader);
-        kinds[i] = "wn=/.?"[token.kind];
+        kinds[i] = "wn=/.?f"[token.kind];
     }
     printf("%-8s ", kinds);
     check(strcmp(kinds, expected) == 0, description);
@@ -67,6 +67,7 @@ int main(void)
     check_kinds("a\r\nb\n\n", "w/w//.", "Windows line ends work too");
     check_kinds("", ".", "an empty text is allowed");
     check_kinds("a ! b", "w?w.", "an unknown sign is reported");
+    check_kinds("a = B ? c", "w=wfw.", "a ? is a free dot");
     check_kinds("\xC3\xA9", "??.", "letters with accents are not supported");
     check_kinds("a = B c 1 d 2.5#e", "w=wwnwn.", "numbers stand between words");
 

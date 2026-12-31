@@ -15,6 +15,8 @@ typedef struct {
 // "turned = Rotate sword degrees 45". A node can only use nodes above it.
 // The nodes between "blade = Group" and a line with only "end" are inside of that group. They can
 // also use nodes outside of it. In there, "show bar width" puts that setting on the box of the group.
+// A ? is a free dot, as in "fire = Cut ? ball". "hide blade" closes an eye, and "hide sword 2" that of the
+// second object of a Combine. "attach sword 2 above 1 distance 3" attaches it to the first one.
 // The seed picks a value for every range, such as "degrees 30 to 60".
 // Returns false and fills in the error if something in the text is wrong.
 bool graph_read(Graph *graph, const char *text, uint32_t seed, ReadError *error);

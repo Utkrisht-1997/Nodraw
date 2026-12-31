@@ -53,6 +53,40 @@ static void add_number(Text *text, double value)
     add(text, " %.*s", length, number);
 }
 
+static void add_eyes(Text *text, const Node *node)
+{
+    if (node->hidden) {
+        add(text, "hide");
+        add_word(text, node->name);
+        add(text, "\n");
+    }
+    for (int i = 0; i < NODE_MAX_INPUTS; i++) {
+        if (node->hidden_inputs[i] && node->inputs[i] != NO_NODE) {
+            add(text, "hide");
+            add_word(text, node->name);
+            add(text, " %d\n", i + 1);
+        }
+    }
+}
+
+static void add_attachment(Text *text, const Node *node, int input)
+{
+    static const char *const sides[] = {"", "above", "below", "left_of", "right_of", "on"};
+    const Attachment *attached = &node->attached[input];
+    // If the other object is gone, this one isn't attached to anything right now.
+    if (attached->side == SIDE_NONE || node->inputs[input] == NO_NODE || node->inputs[attached->to] == NO_NODE) {
+        return;
+    }
+    add(text, "attach");
+    add_word(text, node->name);
+    add(text, " %d %s %d", input + 1, sides[attached->side], attached->to + 1);
+    if (attached->distance != 0) {
+        add(text, " distance");
+        add_number(text, attached->distance);
+    }
+    add(text, "\n");
+}
+
 // Adds one line for this node, and before it one for every node it needs.
 static void add_node(Text *text, const Graph *graph, int index, bool written[GRAPH_MAX_NODES])
 {
@@ -71,10 +105,13 @@ static void add_node(Text *text, const Graph *graph, int index, bool written[GRA
     add_word(text, node->name);
     add(text, " =");
     add_word(text, info->name);
-    for (int i = 0; i < info->input_count; i++) {
-        if (node->inputs[i] != NO_NODE) {
-            add_word(text, graph->nodes[node->inputs[i]].name);
-        }
+    int count = info->input_count;
+    // Combine has as many dots as it needs.
+    while (node->kind == NODE_COMBINE && count > 0 && node->inputs[count - 1] == NO_NODE) {
+        count--;
+    }
+    for (int i = 0; i < count; i++) {
+        add_word(text, node->inputs[i] != NO_NODE ? graph->nodes[node->inputs[i]].name : "?");
     }
     // All of them, so that the picture stays the same if a start value changes one day.
     for (int i = 0; i < NODE_MAX_SETTINGS && info->settings[i].name != NULL; i++) {
@@ -86,42 +123,19 @@ static void add_node(Text *text, const Graph *graph, int index, bool written[GRA
         }
     }
     add(text, "\n");
-}
-
-// Returns what a file can't hold yet, or NULL if there is nothing like that.
-static const char *find_problem(const Graph *graph)
-{
-    for (int i = 0; i < graph->count; i++) {
-        const Node *node = &graph->nodes[i];
-        bool free_before = false;
-        if (node->kind == NODE_GROUP) {
-            return "Boxes made of other nodes can't be saved yet.";
-        }
-        if (node->hidden) {
-            return "Closed eyes can't be saved yet.";
-        }
-        for (int j = 0; j < node_info(node->kind)->input_count; j++) {
-            const bool connected = node->inputs[j] != NO_NODE;
-            if (connected && node->attached[j].side != SIDE_NONE) {
-                return "Attached objects can't be saved yet.";
-            }
-            if (connected && node->hidden_inputs[j]) {
-                return "Closed eyes can't be saved yet.";
-            }
-            if (node->kind == NODE_COMBINE ? connected && free_before : !connected) {
-                return "Nodes with a free dot can't be saved yet.";
-            }
-            free_before = free_before || !connected;
-        }
+    add_eyes(text, node);
+    for (int i = 0; i < count; i++) {
+        add_attachment(text, node, i);
     }
-    return NULL;
 }
 
 char *graph_write(const Graph *graph, const char **reason)
 {
-    *reason = find_problem(graph);
-    if (*reason != NULL) {
-        return NULL;
+    for (int i = 0; i < graph->count; i++) {
+        if (graph->nodes[i].kind == NODE_GROUP) {
+            *reason = "Boxes made of other nodes can't be saved yet.";
+            return NULL;
+        }
     }
     Text text = {malloc(1000), 0, 1000};
     bool written[GRAPH_MAX_NODES] = {false};
