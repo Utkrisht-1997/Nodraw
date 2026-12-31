@@ -54,6 +54,8 @@ typedef struct {
     Graph graph, start, start_originals;
     Editor editor;
     SDL_Texture *picture;
+    bool only; // The user wants to see only the selected node.
+    int seen;  // The node that is in the picture because of that, or NO_NODE for the output.
     Panel panel; // How the picture can be stretched. Only used if it is a panel.
     int brightness;
     Shown shown;
@@ -129,11 +131,22 @@ static bool update_layers(App *app)
     return true;
 }
 
+// The node whose result is in the picture: the selected one if the user wants that, or else the output.
+static int find_seen(const App *app)
+{
+    const int selected = app->editor.selected;
+    const bool usable = app->only && app->shown == SHOW_OUTPUT && selected != NO_NODE && selected < app->graph.count;
+    return usable && app->graph.nodes[selected].kind != NODE_OUTPUT ? selected : NO_NODE;
+}
+
 // Makes what the view shows of this graph. The caller must free the image, but only if this returns true.
 static bool run_shown(const App *app, Graph *graph, Image *image)
 {
-    const int output = graph_output(graph);
+    const int output = graph_output(graph), seen = find_seen(app);
     int node, input;
+    if (seen != NO_NODE) {
+        return graph_run_node(graph, seen, image);
+    }
     // If nothing reaches the output, the picture is empty but has its size.
     const double *size = graph->nodes[output].settings;
     const bool empty = graph_find_empty(graph, output, &node, &input);
@@ -169,6 +182,7 @@ static bool update_picture(App *app)
     free_frames(app);
     app->note[0] = '\0';
     app->marked = NO_NODE;
+    app->seen = find_seen(app);
     return app->shown != SHOW_SEPARATE || update_layers(app);
 }
 
@@ -239,7 +253,8 @@ static void update_marks(App *app)
     const bool marked = kind == NODE_AXIS || kind == NODE_CURVE || kind == NODE_PAINT
         || node_info(kind)->inputs[1] == VALUE_AXIS;
     app->mark_count = !marked ? 0
-        : graph_find_marks(&app->graph, node, app->shown != SHOW_OUTPUT ? NO_NODE : graph_output(&app->graph),
+        : graph_find_marks(&app->graph, node, app->shown != SHOW_OUTPUT ? NO_NODE
+            : app->seen != NO_NODE ? graph_result(&app->graph, app->seen) : graph_output(&app->graph),
             app->marks, MAX_MARKS);
     SDL_DestroyTexture(app->before);
     app->before = NULL;
@@ -886,6 +901,14 @@ static void show_view_switch(App *app)
         }
     }
     ImGui_PopStyleVar();
+    if (app->shown == SHOW_OUTPUT) {
+        ImGui_Checkbox("Only the selected node", &app->only);
+        ImGui_SetItemTooltip("Click on one node after the other to see what each of them does");
+        // Another one may be selected now.
+        if (app->seen != find_seen(app)) {
+            app->editor.message = update_picture(app) ? "" : "The picture can't be made.";
+        }
+    }
 }
 
 // Shows a panel as wide as it fits, in the way that Godot will stretch it.
@@ -966,7 +989,8 @@ static void show_panel(App *app, float width)
             if (paint_show_tools(&app->graph, &app->large)) {
                 painting_ask(app->window);
             }
-            if (app->shown == SHOW_OUTPUT && !is_connected(&app->graph, app->editor.selected)) {
+            if (app->shown == SHOW_OUTPUT && app->seen == NO_NODE
+                && !is_connected(&app->graph, app->editor.selected)) {
                 ImGui_TextColored((ImVec4){1, 0.55f, 0.45f, 1}, "Not connected to Output yet");
             }
         }

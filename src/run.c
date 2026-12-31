@@ -433,6 +433,18 @@ bool graph_run_all(const Graph *graph, Image *image)
     return made;
 }
 
+bool graph_run_node(const Graph *graph, int index, Image *image)
+{
+    int node, input;
+    const int result = graph_result(graph, index);
+    if (result == NO_NODE || node_info(graph->nodes[result].kind)->output == VALUE_AXIS
+        || graph_find_empty(graph, result, &node, &input)) {
+        const Canvas canvas = find_canvas(graph);
+        return image_create(image, canvas.width, canvas.height);
+    }
+    return run_result(graph, result, (Look){NO_NODE, false, DRAW_FINISHED}, image, NULL);
+}
+
 int graph_find_marks(const Graph *graph, int index, int result, Line *marks, int max)
 {
     Search search = {index, marks, 0, max};
