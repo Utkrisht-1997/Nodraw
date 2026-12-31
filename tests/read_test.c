@@ -270,6 +270,30 @@ static bool draw(const char *end, Image *image)
     return graph_read(&graph, text, 0, &error) && graph_run(&graph, graph.count - 1, image);
 }
 
+// Every surface, its size and its curve must also change the common light of both balls.
+static void check_crown_surface(void)
+{
+    static const char *const looks[] = {"surface Round size 4", "surface Round size 2", "surface Flat", "surface Ridge",
+        "surface Bevel size 2", "surface Custom size 4", "surface Custom size 4 near_edge 20", "surface Round size 32"};
+    enum { COUNT = sizeof(looks) / sizeof(looks[0]) };
+    Image images[COUNT] = {0};
+    bool ran = true, different = true;
+    for (int i = 0; i < COUNT; i++) {
+        char end[256];
+        snprintf(end, sizeof(end), "both = Combine l r\nm = Material both material Keep_material %s\n"
+            "s = Shade m together 100\no = Output s", looks[i]);
+        ran = ran && draw(end, &images[i]);
+        for (int j = 0; ran && j < i; j++) {
+            different = different
+                && count_changes(&images[i], &images[j], false) + count_changes(&images[i], &images[j], true) > 0;
+        }
+    }
+    check(ran && different, "the common light follows the surface, its size and its curve");
+    for (int i = 0; i < COUNT; i++) {
+        image_free(&images[i]);
+    }
+}
+
 // Changes that only concern Together of the Shade node, with one ball on each side.
 static void check_together(void)
 {
@@ -539,6 +563,7 @@ int main(void)
     check_steady();
     check_attached_order();
     check_together();
+    check_crown_surface();
     check_one_layer("Shade", "light From_right", "light From_bottom");
     check_one_layer("Colorize", "palette Fire", "palette Classic");
     check_one_layer("Colorize", "palette Fire", "palette Custom");

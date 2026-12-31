@@ -611,7 +611,9 @@ static void place_domes(Object *object)
         for (int j = i; j < object->count && all.right > all.left && all.bottom > all.top; j++) {
             Part *part = &object->layers[j];
             if (part->crown == crown) {
-                part->surface.dome = (Dome){middle, all.right - all.left, all.bottom - all.top, part->together};
+                // A surface that reaches the middle of its shape also reaches the middle of the dome.
+                const double size = fmin(1, part->surface.size / find_depth(part));
+                part->surface.dome = (Dome){middle, all.right - all.left, all.bottom - all.top, part->together, size};
             }
         }
     }

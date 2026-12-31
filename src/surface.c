@@ -43,16 +43,8 @@ static double curve_height(const double heights[SURFACE_POINTS], double along)
     return heights[i] + (heights[i + 1] - heights[i]) * (place - i);
 }
 
-double surface_height(Surface surface, const Shape *shape, Point point)
+double surface_rise(Surface surface, double depth)
 {
-    if (!shape_contains(shape, point)) {
-        return 0;
-    }
-
-    double depth = distance_to_edge(shape, point, false);
-    for (const Hole *hole = surface.holes; hole != NULL; hole = hole->next) {
-        depth = fmin(depth, distance_to_edge(hole->shape, point, true));
-    }
     const double limited = fmin(depth, surface.size);
     switch (surface.kind) {
     case SURFACE_FLAT: return 0;
@@ -64,4 +56,17 @@ double surface_height(Surface surface, const Shape *shape, Point point)
         return surface.size > 0 ? surface.size * curve_height(surface.heights, limited / surface.size) : 0;
     }
     return 0;
+}
+
+double surface_height(Surface surface, const Shape *shape, Point point)
+{
+    if (!shape_contains(shape, point)) {
+        return 0;
+    }
+
+    double depth = distance_to_edge(shape, point, false);
+    for (const Hole *hole = surface.holes; hole != NULL; hole = hole->next) {
+        depth = fmin(depth, distance_to_edge(hole->shape, point, true));
+    }
+    return surface_rise(surface, depth);
 }
