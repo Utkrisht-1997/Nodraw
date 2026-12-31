@@ -65,7 +65,9 @@ static bool show_color(const SettingInfo *info, Color color, double *value)
     const float height = ImGui_GetFrameHeight();
     ImGui_PushStyleColorImVec4(ImGuiCol_Button, *ImGui_GetStyleColorVec4(ImGuiCol_FrameBg));
     ImGui_PushStyleColor(ImGuiCol_Text, ImGui_GetColorU32(*value < 0 ? ImGuiCol_TextDisabled : ImGuiCol_Text));
-    if (ImGui_ButtonEx(info->name, (ImVec2){ImGui_CalcItemWidth(), height})) {
+    char text[16];
+    SDL_snprintf(text, sizeof(text), *value < 0 ? "automatic" : "#%02X%02X%02X", color.r, color.g, color.b);
+    if (ImGui_ButtonEx(text, (ImVec2){ImGui_CalcItemWidth(), height})) {
         ImGui_OpenPopup("Pick a color", 0);
     }
     ImGui_PopStyleColorEx(2);
@@ -109,11 +111,9 @@ static bool show_slider(const SettingInfo *info, double end, double *value)
     const double high = end > 0 ? end : info->max;
     const double low = SDL_max(info->min, -high);
     // Settings from 0 to 1 need decimals. The others are pixels or degrees.
-    char format[96];
-    const char *number_format = info->percent ? "%.0f%%" : info->max <= 1 ? "%.2f" : "%.0f";
-    SDL_snprintf(format, sizeof(format), "%s  %s", info->name, number_format);
+    const char *format = info->percent ? "%.0f%%" : info->max <= 1 ? "%.2f" : "%.0f";
     if (*value == 0 && info->zero != NULL) {
-        SDL_snprintf(format, sizeof(format), "%s  %s", info->name, info->zero);
+        format = info->zero;
     }
     float number = (float)*value;
     const bool changed = ImGui_SliderFloatEx("##slider", &number, (float)low, (float)high, format, 0);
@@ -122,16 +122,29 @@ static bool show_slider(const SettingInfo *info, double end, double *value)
     return changed;
 }
 
+// The name is in a column at the left. A long one is cut off, but the mouse shows all of it.
+static void show_label(const char *name)
+{
+    const ImVec2 corner = ImGui_GetCursorScreenPos();
+    const float width = 0.42f * ImGui_GetContentRegionAvail().x;
+    ImGui_AlignTextToFramePadding();
+    ImGui_PushClipRect(corner, (ImVec2){corner.x + width, corner.y + 2 * ImGui_GetFrameHeight()}, true);
+    ImGui_TextUnformatted(name);
+    ImGui_PopClipRect();
+    if (ImGui_CalcTextSize(name).x > width) {
+        ImGui_SetItemTooltip("%s", name);
+    }
+    ImGui_SameLineEx(ImGui_GetCursorPosX() + width + 0.4f * ImGui_GetFontSize(), 0);
+    ImGui_SetNextItemWidth(-1);
+}
+
 bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
 {
     const NodeKind kind = graph->nodes[index].kind;
-    SettingInfo named = node_info(kind)->settings[setting];
-    const SettingInfo *info = &named;
+    const SettingInfo *info = &node_info(kind)->settings[setting];
     char name[2 * NODE_NAME_SIZE];
-    if (elsewhere) {
-        SDL_snprintf(name, sizeof(name), "%s %s", graph->nodes[index].name, info->name);
-        named.name = name;
-    }
+    SDL_snprintf(name, sizeof(name), "%s %s", graph->nodes[index].name, info->name);
+    show_label(elsewhere ? name : info->name);
     const double *settings = graph->nodes[index].settings;
     double value = settings[setting];
     // Where its colors begin.

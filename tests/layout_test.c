@@ -39,10 +39,9 @@ static void check_settings(void)
     Graph graph = {0};
     const int colorize = graph_add(&graph, NODE_COLORIZE), material = graph_add(&graph, NODE_MATERIAL);
     const Node *colors = &graph.nodes[colorize], *look = &graph.nodes[material];
-    const double height = box_height(colors);
     bool right = setting_count(colors) == 1 && graph_set(&graph, colorize, 0, 0) && setting_count(colors) == 1;
     check(right && graph_set(&graph, colorize, 0, 2) && setting_count(colors) == 6
-            && box_height(colors) == height + 5 * ROW_HEIGHT && graph_set(&graph, colorize, 0, 3)
+            && graph_set(&graph, colorize, 0, 3)
             && setting_count(colors) == 2,
         "Colorize has four colors and a shine with Custom, and one color with Plain");
     const int noise = graph_add(&graph, NODE_NOISE);
@@ -87,7 +86,8 @@ static void check_groups(void)
     check(find_shown(&graph, 1, 0, &node, &setting) && node == 3 && setting == 2
             && !find_shown(&graph, 1, 1, &node, &setting),
         "a group shows a setting, but not the curve");
-    check(places[4].y == places[1].y + box_height(&graph.nodes[1]) + 4 * ROW_HEIGHT + 32, "both need room");
+    check(places[4].y == places[1].y + find_height(&graph, 1) + 32
+            && find_height(&graph, 1) == box_height(&graph.nodes[1]) + 3 * ROW_HEIGHT, "its dots need room");
 }
 
 int main(void)

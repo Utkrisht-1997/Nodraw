@@ -4,8 +4,9 @@
 #include <SDL3/SDL.h>
 #include <dcimgui.h>
 
-static const char *const names[WINDOW_COUNT] = {"Nodes", "Picture", "Animation", "Palette", "Variations"};
-static const bool at_first[WINDOW_COUNT] = {true, true, true, false, false};
+static const char *const names[WINDOW_COUNT] = {"Nodes", "Picture", "Animation", "Palette", "Variations",
+    "Inspector"};
+static const bool at_first[WINDOW_COUNT] = {true, true, true, false, false, true};
 
 static bool open[WINDOW_COUNT];
 static bool resets;
@@ -15,15 +16,18 @@ static const char *const first_layout =
     "[Window][Nodes]\nDockId=0x00000004,0\n"
     "[Window][Variations]\nDockId=0x00000004,1\n"
     "[Window][Picture]\nDockId=0x00000006,0\n"
-    "[Window][Palette]\nDockId=0x00000007,0\n"
+    "[Window][Inspector]\nDockId=0x00000007,0\n"
+    "[Window][Palette]\nDockId=0x00000008,0\n"
     "[Window][Animation]\nDockId=0x00000003,0\n"
     "[Docking][Data]\n"
     "DockSpace ID=0x00000001 Window=0x1BBC0F80 Pos=0,30 Size=1600,870 Split=Y\n"
     "  DockNode ID=0x00000002 Parent=0x00000001 SizeRef=1600,740 Split=X\n"
-    "    DockNode ID=0x00000004 Parent=0x00000002 SizeRef=1000,740 CentralNode=1\n"
-    "    DockNode ID=0x00000005 Parent=0x00000002 SizeRef=600,740 Split=Y\n"
-    "      DockNode ID=0x00000006 Parent=0x00000005 SizeRef=600,540\n"
-    "      DockNode ID=0x00000007 Parent=0x00000005 SizeRef=600,200\n"
+    "    DockNode ID=0x00000005 Parent=0x00000002 SizeRef=1290,740 Split=X\n"
+    "      DockNode ID=0x00000004 Parent=0x00000005 SizeRef=780,740 CentralNode=1\n"
+    "      DockNode ID=0x00000006 Parent=0x00000005 SizeRef=510,740\n"
+    "    DockNode ID=0x00000009 Parent=0x00000002 SizeRef=310,740 Split=Y\n"
+    "      DockNode ID=0x00000007 Parent=0x00000009 SizeRef=310,440\n"
+    "      DockNode ID=0x00000008 Parent=0x00000009 SizeRef=310,300\n"
     "  DockNode ID=0x00000003 Parent=0x00000001 SizeRef=1600,130\n";
 
 // The caller must free it with SDL_free.
@@ -47,8 +51,8 @@ void windows_start(void)
 {
     char *path = find_file(), *text = path != NULL ? SDL_LoadFile(path, NULL) : NULL;
     use_first_layout();
-    // The library skips the first line, because it begins like a note.
-    if (text != NULL && SDL_strncmp(text, ";open ", 6) == 0 && SDL_strlen(text) > 6 + WINDOW_COUNT) {
+    // The library skips the first line, because it begins like a note. An older one with fewer windows is shorter.
+    if (text != NULL && SDL_strncmp(text, ";open ", 6) == 0 && SDL_strchr(text, '\n') == text + 6 + WINDOW_COUNT) {
         for (int i = 0; i < WINDOW_COUNT; i++) {
             open[i] = text[6 + i] == '1';
         }

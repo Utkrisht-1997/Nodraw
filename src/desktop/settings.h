@@ -7,7 +7,7 @@
 // The first of the four heights of Material, which are its last settings.
 #define FIRST_HEIGHT 3
 
-// Shows one setting of a node, with its name inside the slider, and the name of the node too if it is
+// Shows one setting of a node, with its name at the left, and the name of the node too if it is
 // shown somewhere else. Returns true if it changed.
 bool show_setting(Graph *graph, int index, int setting, bool elsewhere);
 
