@@ -34,6 +34,18 @@ names start with that of your file, so rename them.
 The specular map lets steel, gold and glass glint. Without this shader, Godot only uses it if **Specular > Shininess**
 is less than 1, such as 0.99.
 
+## Play an animation
+
+If your drawing has several **Frames**, **Save for game light...** saves them next to each other in each picture. It
+also saves a scene that ends with `_animation.tscn`.
+
+1. Drag that scene into your own one. It plays on its own. To change the speed in a script, set `speed_scale` of its
+   **AnimationPlayer**.
+2. Set its **Position** and **Scale** as you like.
+
+Don't change the scene itself, because saving again from Nodraw replaces it. For collisions, put it into a scene of your
+own, such as a **CharacterBody2D**.
+
 ## Paint with a tileset
 
 If your drawing ends with a **Tileset** node, **Save for game light...** also saves a file that ends with

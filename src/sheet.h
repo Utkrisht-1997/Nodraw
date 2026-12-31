@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#ifndef NODRAW_SHEET_H
+#define NODRAW_SHEET_H
+
+#include "graph.h"
+#include "image.h"
+#include "part.h"
+
+#include <stddef.h>
+
+// How many frames are next to each other in a sheet, and how many rows there are.
+typedef struct {
+    int columns, rows;
+} Sheet;
+
+// Makes one picture with every frame of the animation. The rows are full from left to right. Returns false if a frame
+// can't be made or memory runs out. The caller must free the image with image_free.
+bool sheet_draw(const Graph *graph, int result, Drawing drawing, Image *image, Sheet *sheet);
+
+// Writes a scene for Godot 4 that plays the animation. It uses the pictures for game light with this name, in the same
+// folder. Returns the length, which is size or more if there was not enough room.
+int sheet_write(const Graph *graph, Sheet sheet, const char *name, char *text, size_t size);
+
+#endif
