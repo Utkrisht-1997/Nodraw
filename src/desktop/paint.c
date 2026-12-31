@@ -60,7 +60,7 @@ static void show_swatches(const Graph *graph)
     }
 }
 
-void paint_show_tools(const Graph *graph, bool *large)
+bool paint_show_tools(const Graph *graph, bool *large)
 {
     static const char *const names[] = {"Pencil", "Eraser", "Fill"};
     static const char *const help[] = {"Drag in the picture to paint", "Drag in the picture to take pixels away",
@@ -92,6 +92,10 @@ void paint_show_tools(const Graph *graph, bool *large)
     if (ImGui_Button(*large ? "Back to the nodes" : "Large view")) {
         *large = !*large;
     }
+    ImGui_SameLine();
+    const bool opens = ImGui_Button("Open PNG...");
+    ImGui_SetItemTooltip("Makes a painting of a picture that you have already. It replaces this one");
+    return opens;
 }
 
 // The pixel below the mouse, seen from the middle of the painting. Returns false if there is none.
@@ -222,6 +226,11 @@ bool paint_show(Node *node, Line frame, Screen screen, int width, int height)
         return dab(copy, x, y);
     }
     return brush.busy && (x != brush.x || y != brush.y) && draw_line_to((int)node->settings[PAINTING], x, y);
+}
+
+void paint_set(Node *node, int painting)
+{
+    node->settings[PAINTING] = painting;
 }
 
 void paint_take(int color)
