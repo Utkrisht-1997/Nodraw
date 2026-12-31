@@ -1,0 +1,23 @@
+# A background for a side view, 320 pixels wide. Each hill is lit a little less than the one in front of it.
+sky    = Rectangle width 320 height 180
+dusk   = Colorize sky palette Plain color 8172226
+sun    = Ellipse width 34 height 34
+glow   = Colorize sun palette Plain color 16769702
+high   = Move glow right 70 down -45
+back   = Ellipse width 300 height 150
+stone  = Material back material Stone surface Flat
+mist   = Colorize stone palette Custom color 6192546
+peak   = Noise mist changes Edges amount 100 width 24 height 8 seed 3
+far    = Move peak right -70 down 70
+middle = Ellipse width 380 height 120
+green  = Colorize middle palette Custom color 4748132
+soft   = Material green material Keep_material surface Flat
+hill   = Noise soft changes Edges amount 60 width 16 height 6 seed 5
+near   = Move hill right 90 down 80
+front  = Rectangle width 340 height 40
+grass  = Material front material Leaf surface Flat
+blades = Noise grass amount 60 width 1 height 3 seed 7
+tufts  = Noise blades changes Edges amount 100 width 2 height 5 seed 8
+ground = Move tufts right 0 down 74
+all    = Combine dusk high far near ground
+o      = Output all width 320 height 180

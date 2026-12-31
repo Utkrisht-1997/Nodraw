@@ -145,10 +145,10 @@ static void check_settings(void)
     check(graph_set(&graph, second, 1, 3) && settings[1] == 3, "a setting can be changed");
     check(settings[0] == 16 && graph.nodes[first].settings[1] == 10, "nothing else changes");
 
-    check(graph_set(&graph, second, 1, 1) && graph_set(&graph, second, 1, 64), "both limits are allowed");
-    check(!graph_set(&graph, second, 1, 0.9) && !graph_set(&graph, second, 1, 64.1), "values past them are not");
+    check(graph_set(&graph, second, 1, 1) && graph_set(&graph, second, 1, 1024), "both limits are allowed");
+    check(!graph_set(&graph, second, 1, 0.9) && !graph_set(&graph, second, 1, 1024.1), "values past them are not");
     check(!graph_set(&graph, second, 1, NAN), "a value that isn't a number is refused");
-    check(settings[1] == 64, "a refused value changes nothing");
+    check(settings[1] == 1024, "a refused value changes nothing");
     check(!graph_set(&graph, second, 3, 0), "a setting without a name is refused");
     check(!graph_set(&graph, second, -1, 0) && !graph_set(&graph, second, NODE_MAX_SETTINGS, 0),
         "a setting that doesn't exist is refused");
