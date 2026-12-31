@@ -84,7 +84,8 @@ typedef struct {
     bool records; // Changes belong to this frame only.
     Uint64 play_start;               // In milliseconds.
     SDL_Texture *frames[MAX_FRAMES]; // Those that were made since the last change. The others are NULL.
-    bool needs_frames; // More of them may be missing.
+    bool old_frames[MAX_FRAMES]; // They stay until there is a new one, or the timeline would blink.
+    bool needs_frames; // More of them may be missing or old.
     bool grows;        // The window of the picture is about to change its size.
     Previews previews;
     bool small_pictures; // Whether the nodes show them.
@@ -117,7 +118,6 @@ static void free_frames(App *app)
         drop_texture(app->frames[i]);
         app->frames[i] = NULL;
     }
-    variations_clear(&app->variations);
 }
 
 // Two boxes can contain nodes with the same name.
@@ -228,7 +228,8 @@ static bool update_picture(App *app)
         || app->picture->h != texture->h;
     drop_texture(app->picture);
     app->picture = texture;
-    free_frames(app);
+    SDL_memset(app->old_frames, true, sizeof(app->old_frames));
+    variations_clear(&app->variations);
     app->previews.old = true;
     app->note[0] = '\0';
     app->marked = NO_NODE;
@@ -265,7 +266,7 @@ static int find_frame(const App *app)
 // Makes the picture of a frame, unless it exists already.
 static void make_frame(App *app, int frame)
 {
-    if (app->frames[frame] != NULL) {
+    if (app->frames[frame] != NULL && !app->old_frames[frame]) {
         return;
     }
     // Too big for the stack on Windows.
@@ -274,7 +275,9 @@ static void make_frame(App *app, int frame)
     moment = app->graph;
     animation_show(&moment, animation_timing(&app->graph), frame);
     if (run_shown(app, &moment, &image)) {
+        drop_texture(app->frames[frame]);
         app->frames[frame] = make_texture(app->renderer, &image);
+        app->old_frames[frame] = false;
         image_free(&image);
     }
 }
@@ -294,14 +297,14 @@ static SDL_Texture *find_picture(App *app)
 static void make_next_frame(App *app, int count)
 {
     int frame = 0;
-    while (frame < count && app->frames[frame] != NULL) {
+    while (frame < count && app->frames[frame] != NULL && !app->old_frames[frame]) {
         frame++;
     }
     app->needs_frames = false;
     // A drag would change them again at once.
     if (frame < count && !ImGui_IsAnyMouseDown()) {
         make_frame(app, frame);
-        app->needs_frames = app->frames[frame] != NULL;
+        app->needs_frames = app->frames[frame] != NULL && !app->old_frames[frame];
     }
 }
 
@@ -1329,6 +1332,7 @@ int main(int argc, char **argv)
     drop_texture(app.picture);
     drop_texture(app.before);
     free_frames(&app);
+    variations_clear(&app.variations);
     previews_clear(&app.previews);
     help_example_clear();
     free_layers(&app);
