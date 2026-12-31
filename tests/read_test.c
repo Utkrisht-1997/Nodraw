@@ -625,12 +625,37 @@ static void check_heights(void)
     check(hole > 2 && hole < 3, "what is cut out lifts nothing");
 }
 
+// Gives the glint in the middle of a square that went through these nodes.
+static Color find_glint(const char *nodes)
+{
+    static Graph graph;
+    char text[256];
+    ReadError error;
+    Image glints = {0};
+    snprintf(text, sizeof(text), "a = Rectangle width 10 height 10\n%so = Output z\n", nodes);
+    const bool ran = graph_read(&graph, text, 0, &error)
+        && graph_run_as(&graph, graph_output(&graph), DRAW_GLINTS, &glints);
+    const Color color = ran ? image_get(&glints, 16, 16) : (Color){0};
+    image_free(&glints);
+    return color;
+}
+
+static void check_glints(void)
+{
+    check(is_near(find_glint("z = Material a material Leather\n"), 0, 0, 0), "leather doesn't glint");
+    check(is_near(find_glint("z = Colorize a palette Custom\n"), 0, 0, 0), "a new color doesn't glint");
+    const Color steel = find_glint("m = Colorize a palette Custom\nz = Material m material Steel\n");
+    const Color fire = find_glint("m = Colorize a palette Custom\nz = Colorize m palette Fire\n");
+    check(steel.r == 232 && fire.r == 255 && fire.b == 120, "the last node counts, and a palette changes the glint");
+}
+
 static void check_light(void)
 {
     // A slanted edge goes up by 45 degrees, so it is halfway between its side and the viewer: 127.5 + 127.5 * 0.707.
     static const char *const text = "b = Rectangle width 20 height 20\nm = Material b surface Bevel size 4\n"
-        "c = Colorize m palette Custom color 8405024\na = Rectangle width 4 height 4\nf = Material a surface Flat\n"
-        "s = Shade f shadows 3\nk = Combine c s\nl = Outline k color 1056816\no = Output l\n";
+        "c = Colorize m palette Custom color 8405024 shine 50\na = Rectangle width 4 height 4\n"
+        "f = Material a surface Flat\ns = Shade f shadows 3\nk = Combine c s\n"
+        "l = Outline k color 1056816\no = Output l\n";
     static Graph graph;
     ReadError error;
     Image images[DRAWING_COUNT] = {0};
@@ -655,7 +680,7 @@ static void check_light(void)
         const bool inside = x >= 6 && x < 26 && y >= 6 && y < 26, front = x >= 14 && x < 18 && y >= 14 && y < 18;
         plain = plain && (!inside || front || is_near(images[DRAW_COLORS].pixels[i], 128, 64, 32));
         for (int j = 1; j < DRAWING_COUNT; j++) {
-            same = same && images[0].pixels[i].a == images[j].pixels[i].a;
+            same = same && (images[0].pixels[i].a > 0) == (images[j].pixels[i].a > 0);
         }
     }
     // White is 32 pixels high. The first row is half a pixel deep, so it is 1 + 0.5 high. The middle is 1 + 4 high,
@@ -664,6 +689,11 @@ static void check_light(void)
     check(ran && is_near(image_get(heights, 6, 16), 12, 12, 12) && is_near(image_get(heights, 11, 16), 40, 40, 40)
         && is_near(image_get(heights, 16, 16), 48, 48, 48) && is_near(image_get(heights, 5, 16), 0, 0, 0),
         "what is in front starts at the height of what it covers");
+    // The square is made of gold, so its glint has the brightest color of gold. A color of your own glints white.
+    const Color own = image_get(&images[DRAW_GLINTS], 11, 16), gold = image_get(&images[DRAW_GLINTS], 16, 16);
+    check(ran && own.r == 128 && own.b == 128 && own.a > 0 && own.a < 255 && gold.r == 255 && gold.b == 140
+        && gold.a < 255 && is_near(image_get(&images[DRAW_GLINTS], 5, 16), 0, 0, 0),
+        "every material has its own glint");
     check(plain, "the colors have neither light nor shadow");
     check(same, "all of them fill the same pixels");
     for (int i = 0; i < DRAWING_COUNT; i++) {
@@ -1157,6 +1187,7 @@ int main(void)
     check_stacks();
     check_light();
     check_heights();
+    check_glints();
     check_points();
     check_lines();
     check_smooth();

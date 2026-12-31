@@ -11,8 +11,8 @@
 // went wrong. SDL_GetError then says what.
 int save_layers(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name);
 
-// Saves "sword_color.png", "sword_normal.png" and "sword_height.png", for a game that has its own light. The rest is
-// as in save_layers.
+// Saves "sword_color.png", "sword_normal.png", "sword_height.png" and "sword_specular.png", for a game that has its
+// own light. The rest is as in save_layers.
 int save_light(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name);
 
 #endif

@@ -5,7 +5,7 @@
 #include "run.h"
 
 #define MAX_LAYERS 64
-#define LIGHT_PICTURES 3
+#define LIGHT_PICTURES 4
 
 // Letters outside of ASCII stay. Everything else could mean something in a path.
 static void make_plain(char *name)
@@ -104,8 +104,9 @@ int save_layers(SDL_Window *window, const Graph *graph, int result, const char *
 
 int save_light(SDL_Window *window, const Graph *graph, int result, const char *folder, const char *name)
 {
-    static const char *const names[LIGHT_PICTURES] = {"color", "normal", "height"};
-    static const Drawing drawings[LIGHT_PICTURES] = {DRAW_COLORS, DRAW_NORMALS, DRAW_HEIGHTS};
+    static const char *const names[LIGHT_PICTURES] = {"color", "normal", "height", "specular"};
+    static const Drawing drawings[LIGHT_PICTURES] = {DRAW_COLORS, DRAW_NORMALS, DRAW_HEIGHTS,
+        DRAW_GLINTS};
     Image images[LIGHT_PICTURES] = {0};
     char *paths[LIGHT_PICTURES] = {0};
     bool made = true;

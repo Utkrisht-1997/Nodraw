@@ -60,7 +60,7 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_COLORIZE] = {"Colorize", VALUE_OBJECT, 1, {VALUE_OBJECT},
         {{"Palette", 1, 0, 3, palettes}, {"Color", 0x9646BE, 0, 0xFFFFFF, NULL, true},
             {"Darkest", -1, -1, 0xFFFFFF, NULL, true}, {"Dark", -1, -1, 0xFFFFFF, NULL, true},
-            {"Brightest", -1, -1, 0xFFFFFF, NULL, true}}},
+            {"Brightest", -1, -1, 0xFFFFFF, NULL, true}, {"Shine", 0, 0, 100, NULL, false, true}}},
     [NODE_SHADE] = {"Shade", VALUE_OBJECT, 1, {VALUE_OBJECT}, 
         {{"Light", 0, 0, 8, lights}, {"Together", 0, 0, 100, NULL, false, true},
             {"Shadows", 0, 0, 16}, {"Raised", 0, 0, 32}}},

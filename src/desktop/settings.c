@@ -129,6 +129,9 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
     if (kind == NODE_SHADE && SDL_strcmp(node_info(kind)->settings[setting].name, "Raised") == 0) {
         ImGui_SetItemTooltip("Only for game light: how many pixels further it sticks out");
     }
+    if (kind == NODE_COLORIZE && SDL_strcmp(node_info(kind)->settings[setting].name, "Shine") == 0) {
+        ImGui_SetItemTooltip("Only for game light: how strongly it glints");
+    }
     ImGui_PopID();
     return moved && graph_set(graph, index, setting, value);
 }
