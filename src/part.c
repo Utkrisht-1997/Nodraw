@@ -216,7 +216,7 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
                 const int step = shade_step(part->surface, &part->shape, middle, light, PALETTE_SHADES);
                 ShadedPixel *pixel = &shaded->pixels[y * shaded->width + x];
                 *pixel = (ShadedPixel){true, part->material, step, .shadow = part->shadow, .crown = part->crown,
-                    .raised = part->raised};
+                    .raised = part->raised, .custom = part->custom, .shine = part->shine};
                 pixel->shadow_x = (light.x < 0) - (light.x > 0);
                 pixel->shadow_y = (light.y < 0) - (light.y > 0);
                 pixel->facing = shade_facing(part->surface, &part->shape, middle);
@@ -360,17 +360,46 @@ static Color to_height(double height, int width)
     return (Color){gray, gray, gray, 255};
 }
 
+// How strong and how small the glint of each material is. Only a metal gives it its own color.
+static const struct {
+    double strength, focus;
+    bool metal;
+} glints[MATERIAL_COUNT] = {
+    [MATERIAL_STEEL] = {1, 0.35, true},
+    [MATERIAL_GOLD] = {1, 0.35, true},
+    [MATERIAL_GLASS] = {1, 0.45, false},
+    [MATERIAL_LEAF] = {0.15, 0.25, false},
+};
+
+static Color to_glint(const ShadedPixel *pixel, Color brightest)
+{
+    double strength = glints[pixel->material].strength, focus = glints[pixel->material].focus;
+    bool metal = glints[pixel->material].metal;
+    if (pixel->custom) {
+        strength = pixel->shine;
+        focus = 0.25 + 0.2 * pixel->shine;
+        metal = false;
+    }
+    if (pixel->line || strength == 0) {
+        return (Color){0, 0, 0, 255};
+    }
+    const Color color = metal ? brightest : (Color){255, 255, 255, 255};
+    return (Color){to_channel(strength * color.r), to_channel(strength * color.g), to_channel(strength * color.b),
+        to_channel(255 * focus)};
+}
+
 void shaded_draw(const ShadedImage *shaded, const Palette *palette, Drawing drawing, Image *image)
 {
     for (int i = 0; i < shaded->width * shaded->height; i++) {
         const ShadedPixel *pixel = &shaded->pixels[i];
         // Shade 2 is the color itself.
-        const int step = drawing == DRAW_COLORS ? 2 : pixel->step;
+        const int step = drawing == DRAW_COLORS ? 2 : drawing == DRAW_GLINTS ? PALETTE_SHADES - 1 : pixel->step;
         const Color color = pixel->own[step].a > 0 ? pixel->own[step] : palette->colors[pixel->material][step];
         if (pixel->filled) {
             image_set(image, i % shaded->width, i / shaded->width,
                 drawing == DRAW_NORMALS       ? to_normal(pixel->facing)
                     : drawing == DRAW_HEIGHTS ? to_height(pixel->height, shaded->width)
+                    : drawing == DRAW_GLINTS  ? to_glint(pixel, color)
                                               : color);
         }
     }

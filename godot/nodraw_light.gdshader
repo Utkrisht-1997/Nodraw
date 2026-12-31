@@ -50,6 +50,17 @@ bool is_in_shadow(vec2 uv, vec3 light) {
 	return false;
 }
 
+float to_steps(float brightness) {
+	return shades > 1 ? min(1.0, floor(brightness * float(shades)) / float(shades - 1)) : brightness;
+}
+
+// How bright the glint is. Focus makes it smaller. Godot's own glint is weaker on slanted sides.
+float find_glint(vec3 normal, vec3 light, float focus) {
+	float power = exp2(15.0 * focus + 1.0) * 0.25;
+	float match = max(0.0, dot(normal, normalize(light + vec3(0.0, 0.0, 1.0))));
+	return pow(match, power) * (power + 8.0) / (6.0 * PI);
+}
+
 void light() {
 	vec3 direction = LIGHT_DIRECTION;
 	if (!LIGHT_IS_DIRECTIONAL) {
@@ -58,12 +69,15 @@ void light() {
 		vec2 to_middle = inverse(to_sprite) * (flip * (floor(pixel) + 0.5 - pixel));
 		direction = normalize(LIGHT_POSITION - LIGHT_VERTEX - vec3(to_middle, 0.0));
 	}
-	float brightness = max(0.0, dot(NORMAL, direction));
-	if (shades > 1) {
-		brightness = min(1.0, floor(brightness * float(shades)) / float(shades - 1));
+	vec3 lit = COLOR.rgb * to_steps(max(0.0, dot(NORMAL, direction)));
+	// Without a specular map, this is 1, or almost. What glints has less than half of that.
+	if (SPECULAR_SHININESS.a < 0.9) {
+		float glint = find_glint(NORMAL, direction, SPECULAR_SHININESS.a);
+		// Rounded, because a weak glint would disappear otherwise.
+		lit += SPECULAR_SHININESS.rgb * (shades > 1 ? round(min(1.0, glint) * float(shades - 1)) / float(shades - 1) : glint);
 	}
 	if (shadows && is_in_shadow(UV, direction)) {
-		brightness = 0.0;
+		lit = vec3(0.0);
 	}
-	LIGHT = vec4(COLOR.rgb * LIGHT_COLOR.rgb * LIGHT_ENERGY * brightness, LIGHT_COLOR.a);
+	LIGHT = vec4(lit * LIGHT_COLOR.rgb * LIGHT_ENERGY, LIGHT_COLOR.a);
 }

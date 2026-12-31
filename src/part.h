@@ -33,6 +33,8 @@ typedef struct {
     Material material;
     // Used instead of the material's colours, unless they are transparent.
     Color own[PALETTE_SHADES];
+    bool custom; // The colors were chosen by the user, so the material doesn't say how much it glints. Shine does.
+    double shine; // From 0 to 1.
     bool hidden; // Takes up its space, but is not drawn.
     int group;   // Layers with the same number line up with the pixels together.
     double turned; // By how many degrees. Mirroring changes the sign.
@@ -78,6 +80,8 @@ typedef struct {
     Material material;
     int step;
     Color own[PALETTE_SHADES]; // The same as in Part.
+    bool custom;               // The same as in Part, and so is shine.
+    double shine;
     bool line;                 // Part of an outline.
     bool shadowed;             // Already darker, because something is in the way of the light.
     int shadow;                // The same as in Part, and which way it falls: -1, 0 or 1.
@@ -119,6 +123,7 @@ typedef enum {
     DRAW_COLORS,  // Without any light or shadow.
     DRAW_NORMALS, // Which way the surface faces: red is right, green is up and blue is towards the viewer.
     DRAW_HEIGHTS, // How far it sticks out. White is as high as the image is wide.
+    DRAW_GLINTS,  // The color of a glint. The less transparent it is, the smaller is the glint.
     DRAWING_COUNT,
 } Drawing;
 

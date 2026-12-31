@@ -624,7 +624,7 @@ static void show_panel(App *app, float width)
     if (ImGui_Button("Save for game light...")) {
         ask_to_save_picture(app, ANSWER_LIGHT);
     }
-    ImGui_SetItemTooltip("The colors without light, a normal map and a height map");
+    ImGui_SetItemTooltip("The colors without light, a normal map, a height map and a specular map");
     static const char *const names[] = {"Undo", "Redo"};
     for (int i = 0; i < 2; i++) {
         ImGui_BeginDisabled(!history_can_go(&app->history, 2 * i - 1));

@@ -651,6 +651,7 @@ static bool run_material(const double *settings, const Value *const *inputs, Val
         if (material >= 0) {
             object->layers[i].material = (Material)material;
             memset(object->layers[i].own, 0, sizeof(object->layers[i].own));
+            object->layers[i].custom = false;
         }
         if (surface >= 0) {
             Surface *own = &object->layers[i].surface;
@@ -698,7 +699,8 @@ static Color to_color(double value)
     return (Color){(uint8_t)(number >> 16), (uint8_t)(number >> 8), (uint8_t)number, 255};
 }
 
-// The settings are the color itself and then its darkest, dark and brightest shade. A plain color has no shades.
+// The settings are the color itself, then its darkest, dark and brightest shade, and its shine. A plain color only
+// has the first one.
 static void set_color(const double *settings, bool plain, Object *object)
 {
     Color shades[PALETTE_SHADES];
@@ -712,6 +714,8 @@ static void set_color(const double *settings, bool plain, Object *object)
     }
     for (int i = 0; i < object->count; i++) {
         memcpy(object->layers[i].own, shades, sizeof(shades));
+        object->layers[i].custom = true;
+        object->layers[i].shine = plain ? 0 : settings[PALETTE_SHADES] / 100;
     }
 }
 
@@ -914,6 +918,7 @@ static bool run_colorize(const double *settings, const Value *const *inputs, Val
         part->palette = to_palette(settings[0]);
         // The last node counts, so a color from an earlier one must go.
         memset(part->own, 0, sizeof(part->own));
+        part->custom = false;
     }
     return true;
 }
