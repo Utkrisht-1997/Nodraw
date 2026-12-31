@@ -61,7 +61,7 @@ static void check_example(const char *name)
 // Every kind of node, with names that also mean something else in a file.
 static void check_everything(void)
 {
-    static const char *const names[] = {"Width", "Above", "Distance", "To", "Fire", "Palette", "Degrees", "Show",
+    static const char *const names[] = {"Width", "Above", "Place", "To", "Fire", "Palette", "Degrees", "Show",
         "End", "Flat", "Large hat 2", "Left of", "On", "Size", "Material", "Custom"};
     static Graph graph, again;
     graph = (Graph){0};
@@ -70,6 +70,10 @@ static void check_everything(void)
         const int index = graph_add(&graph, (NodeKind)kind);
         const NodeInfo *info = node_info((NodeKind)kind);
         graph_rename(&graph, index, names[kind]);
+        // Every third node has no place.
+        graph.nodes[index].placed = kind % 3 > 0;
+        graph.nodes[index].x = kind % 3 > 0 ? kind * 100 - 500 : 0;
+        graph.nodes[index].y = kind % 3 > 0 ? kind * -7 : 0;
         for (int i = 0; i < NODE_MAX_SETTINGS && info->settings[i].name != NULL; i++) {
             const double low = info->settings[i].min, high = info->settings[i].max;
             graph_set(&graph, index, i, info->settings[i].choices != NULL ? high : low + (high - low) / 3);
@@ -87,7 +91,8 @@ static void check_everything(void)
             other++;
         }
         const Node *a = &graph.nodes[i], *b = &again.nodes[other];
-        same = strcmp(a->name, b->name) == 0 && a->kind == b->kind;
+        same = strcmp(a->name, b->name) == 0 && a->kind == b->kind && a->placed == b->placed && a->x == b->x
+            && a->y == b->y;
         for (int j = 0; same && j < NODE_MAX_SETTINGS; j++) {
             const double change = a->settings[j] - b->settings[j];
             same = change < 1e-9 && change > -1e-9;
@@ -98,7 +103,7 @@ static void check_everything(void)
                     && strcmp(graph.nodes[a->inputs[j]].name, again.nodes[b->inputs[j]].name) == 0;
         }
     }
-    check(same, "every name, setting and line is the same");
+    check(same, "every name, place, setting and line is the same");
 }
 
 // The first result needs a later node. It must still be behind the second one.

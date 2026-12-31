@@ -338,6 +338,21 @@ static bool read_hide(Graph *graph, int group, Reader *reader, ReadError *error)
     return true;
 }
 
+// Reads the rest of a line such as "place blade 120 -40".
+static bool read_place(Graph *graph, int group, Reader *reader, ReadError *error)
+{
+    const Token name = token_read(reader), x = token_read(reader), y = token_read(reader), end = token_read(reader);
+    const int index = name.kind == TOKEN_WORD ? find_inside(graph, group, &name) : NO_NODE;
+    if (index == NO_NODE || x.kind != TOKEN_NUMBER || y.kind != TOKEN_NUMBER || !is_line_end(&end)) {
+        return fail(error, name.line, "\"place\" needs a node above this line and two numbers after it");
+    }
+    Node *node = &graph->nodes[index];
+    node->placed = true;
+    node->x = x.number;
+    node->y = y.number;
+    return true;
+}
+
 // Reads the rest of a line such as "attach sword 2 above 1 distance 3".
 static bool read_attach(Graph *graph, int group, Reader *reader, ReadError *error)
 {
@@ -376,6 +391,10 @@ bool graph_read(Graph *graph, const char *text, uint32_t seed, ReadError *error)
             }
         } else if (is_command(&token, "hide", reader)) {
             if (!read_hide(graph, group, &reader, error)) {
+                return false;
+            }
+        } else if (is_command(&token, "place", reader)) {
+            if (!read_place(graph, group, &reader, error)) {
                 return false;
             }
         } else if (is_command(&token, "attach", reader)) {

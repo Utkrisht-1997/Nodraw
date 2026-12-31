@@ -90,6 +90,9 @@ typedef struct {
     bool shown[NODE_MAX_SETTINGS];        // The Group around it shows this setting too.
     bool open[NODE_MAX_INPUTS];           // For Combine: stays a dot of its Group without a line too.
     char name[NODE_NAME_SIZE];            // No other node in the graph has the same.
+    // Where its box is in a file. The editor has its own places, and only uses these to open and save.
+    bool placed;
+    double x, y;
 } Node;
 
 typedef struct {

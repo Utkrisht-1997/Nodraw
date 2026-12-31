@@ -796,6 +796,10 @@ static void add_originals(Editor *editor, Graph *graph, int group)
 void editor_arrange(Editor *editor, Graph *graph)
 {
     layout_nodes(graph, editor->places);
+    for (int i = 0; i < graph->count; i++) {
+        const Node *node = &graph->nodes[i];
+        editor->places[i] = node->placed ? (Point){node->x, node->y} : editor->places[i];
+    }
     editor->inside = NO_NODE;
     originals.graph.count = 0;
     editor->fitted = true;
@@ -810,6 +814,15 @@ void editor_arrange(Editor *editor, Graph *graph)
     editor->message = "";
     editor->reason[0] = '\0';
     add_originals(editor, graph, NO_NODE);
+}
+
+void editor_store_places(const Editor *editor, Graph *graph)
+{
+    for (int i = 0; i < graph->count; i++) {
+        graph->nodes[i].placed = true;
+        graph->nodes[i].x = editor->places[i].x;
+        graph->nodes[i].y = editor->places[i].y;
+    }
 }
 
 static bool begin_menu(const char *name)
