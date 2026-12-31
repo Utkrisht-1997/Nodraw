@@ -108,26 +108,30 @@ file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/start_sword.c CONTENT
 
 # WIN32 means that no console window opens next to ours.
 add_executable(nodraw-desktop WIN32
-  src/desktop/editor.c src/desktop/export.c src/desktop/eyedropper.c src/desktop/inspector.c src/desktop/interface.c
+  src/desktop/editor.c src/desktop/export.c src/desktop/eyedropper.c src/desktop/help.c src/desktop/inspector.c src/desktop/interface.c
   src/desktop/layout.c src/desktop/main.c src/desktop/menu.c src/desktop/open.c src/desktop/paint.c
   src/desktop/palette.c src/desktop/picture.c src/desktop/pictures.c src/desktop/points.c src/desktop/previews.c
   src/desktop/settings.c src/desktop/timeline.c src/desktop/variations.c src/desktop/view.c src/desktop/windows.c
   ${CMAKE_BINARY_DIR}/font.c ${CMAKE_BINARY_DIR}/start_sword.c)
 target_link_libraries(nodraw-desktop PRIVATE engine imgui)
 
-# The files for Godot become texts in the program. A change to one of them runs CMake again.
+# The files for Godot and the help become texts in the program. A change to one of them runs CMake again.
 function(read_as_text name file)
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/godot/${file})
-  file(READ ${CMAKE_SOURCE_DIR}/godot/${file} text)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/${file})
+  file(READ ${CMAKE_SOURCE_DIR}/${file} text)
   string(REPLACE "\r" "" text "${text}")
   string(REPLACE "\\" "\\\\" text "${text}")
   string(REPLACE "\"" "\\\"" text "${text}")
   string(REPLACE "\n" "\\n\" \\\n    \"" text "${text}")
   set(${name} "${text}" PARENT_SCOPE)
 endfunction()
-read_as_text(NODRAW_GODOT_SHADER nodraw_light.gdshader)
-read_as_text(NODRAW_GODOT_SHADOW nodraw_shadow.gdshader)
-read_as_text(NODRAW_GODOT_SCRIPT nodraw_picture.gd)
+read_as_text(NODRAW_GODOT_SHADER godot/nodraw_light.gdshader)
+read_as_text(NODRAW_GODOT_SHADOW godot/nodraw_shadow.gdshader)
+read_as_text(NODRAW_GODOT_SCRIPT godot/nodraw_picture.gd)
+read_as_text(NODRAW_HELP docs/help.md)
+# One text for each line, because a compiler only takes short ones.
+string(REPLACE "\\n\" \\\n    \"" "\",\n    \"" NODRAW_HELP "${NODRAW_HELP}")
+configure_file(src/desktop/help_text.h.in ${CMAKE_BINARY_DIR}/generated/help_text.h @ONLY)
 configure_file(src/desktop/godot.h.in ${CMAKE_BINARY_DIR}/generated/godot.h @ONLY)
 target_include_directories(nodraw-desktop PRIVATE ${CMAKE_BINARY_DIR}/generated)
 target_compile_definitions(nodraw-desktop PRIVATE NODRAW_VERSION="${NODRAW_VERSION}")
@@ -293,6 +297,11 @@ add_executable(view_test tests/view_test.c src/desktop/view.c)
 target_include_directories(view_test PRIVATE src/desktop)
 target_link_libraries(view_test PRIVATE options)
 add_test(NAME view COMMAND view_test)
+
+add_executable(help_test tests/help_test.c src/desktop/help.c)
+target_include_directories(help_test PRIVATE src/desktop ${CMAKE_BINARY_DIR}/generated)
+target_link_libraries(help_test PRIVATE engine)
+add_test(NAME help COMMAND help_test)
 
 add_executable(layout_test tests/layout_test.c src/desktop/layout.c)
 target_include_directories(layout_test PRIVATE src/desktop)
