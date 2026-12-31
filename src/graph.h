@@ -96,6 +96,9 @@ typedef struct {
     bool corner; // The curve has a sharp corner here.
 } CurvePoint;
 
+// What a copy can have on its own. All before these are settings.
+enum { OWN_EYE = NODE_MAX_SETTINGS, OWN_POINTS, OWN_COUNT };
+
 // Each input holds the index of the node connected to it, or NO_NODE.
 typedef struct {
     NodeKind kind;
@@ -109,7 +112,7 @@ typedef struct {
     int group;                            // The Group node that it is inside of, or NO_NODE.
     int result;                           // For a Group: the node inside that gives its result, or NO_NODE.
     int original;                         // What it was copied from, in the graph of originals, or NO_NODE.
-    bool own[NODE_MAX_SETTINGS + 1];      // This setting differs from the original. The last one is the eye.
+    bool own[OWN_COUNT];                  // This differs from the original: a setting, the eye or the points.
     bool shown[NODE_MAX_SETTINGS];        // The Group around it shows this setting too.
     bool open[NODE_MAX_INPUTS];           // For Combine and an axis: stays a dot of its Group without a line.
     char name[NODE_NAME_SIZE];            // No other node in the graph has the same.

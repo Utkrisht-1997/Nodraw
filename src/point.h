@@ -10,6 +10,7 @@ typedef struct {
 // Goes through both points, without an end. If they are the same, it is only a point.
 typedef struct {
     Point from, to;
+    Point down; // Only for a curve. Then these are its middle, and one pixel to the right and down from there.
 } Line;
 
 Point point_move(Point point, double right, double down);

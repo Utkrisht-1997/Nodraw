@@ -119,27 +119,39 @@ static void find_marks(const Graph *graph, const Object *object, Search *search)
 static Line axis_mark(const Node *axis)
 {
     const Point point = {axis->settings[0], axis->settings[1]};
-    return (Line){point, point_rotate(point_move(point, 0, -1), point, axis->settings[2])};
+    return (Line){point, point_rotate(point_move(point, 0, -1), point, axis->settings[2]), point};
+}
+
+static Line find_mark(const Graph *graph, int index, int axis)
+{
+    const Node *node = &graph->nodes[index];
+    if (axis != NO_NODE) {
+        return axis_mark(&graph->nodes[axis]);
+    }
+    if (node->kind == NODE_CURVE) {
+        return (Line){{0, 0}, {1, 0}, {0, 1}};
+    }
+    const Point point = {node->settings[1], node->settings[2]};
+    return node->kind == NODE_ROTATE_3D ? axis_mark(&(Node){.settings = {0}}) : (Line){point, point, point};
 }
 
 // Gives the object the mark of the node that is searched, if this node is it or uses it.
 static void add_marks(const Graph *graph, int index, int searched, Object *object)
 {
     const Node *node = &graph->nodes[index];
-    const bool turns = node->kind == NODE_ROTATE, solid = node->kind == NODE_ROTATE_3D;
+    const bool turns = node->kind == NODE_ROTATE;
+    const bool has_mark = turns || node->kind == NODE_ROTATE_3D || node->kind == NODE_CURVE;
     const int axis = node_info(node->kind)->inputs[1] == VALUE_AXIS ? node->inputs[1] : NO_NODE;
-    if (index == searched ? !turns && !solid && axis == NO_NODE : axis == NO_NODE || axis != searched) {
+    if (index == searched ? !has_mark && axis == NO_NODE : axis == NO_NODE || axis != searched) {
         return;
     }
-    const Point point = {node->settings[1], node->settings[2]};
-    Line mark = axis != NO_NODE ? axis_mark(&graph->nodes[axis])
-        : solid                 ? axis_mark(&(Node){.settings = {0}})
-                                : (Line){point, point};
+    Line mark = find_mark(graph, index, axis);
     // Rotate only uses the point of its axis.
     mark.to = index == searched && turns ? mark.from : mark.to;
     for (int i = 0; i < object->count; i++) {
         object->layers[i].shape.guides[MARK_FROM] = mark.from;
         object->layers[i].shape.guides[MARK_TO] = mark.to;
+        object->layers[i].shape.guides[MARK_DOWN] = mark.down;
         object->layers[i].shape.marked = true;
     }
 }
@@ -417,6 +429,7 @@ bool graph_run_all(const Graph *graph, Image *image)
 int graph_find_marks(const Graph *graph, int index, int result, Line *marks, int max)
 {
     Search search = {index, marks, 0, max};
+    const NodeKind kind = graph->nodes[index].kind;
     int node, input;
     for (int i = 0; i < graph->count; i++) {
         const bool shown = i == result && !graph_find_empty(graph, i, &node, &input);
@@ -426,11 +439,12 @@ int graph_find_marks(const Graph *graph, int index, int result, Line *marks, int
         }
         image_free(&unused);
     }
-    if (search.count == 0 && max > 0 && graph->nodes[index].kind == NODE_AXIS) {
-        const Line mark = axis_mark(&graph->nodes[index]);
+    if (search.count == 0 && max > 0 && (kind == NODE_AXIS || kind == NODE_CURVE)) {
+        const Line mark = find_mark(graph, index, kind == NODE_AXIS ? index : NO_NODE);
         const Canvas canvas = find_canvas(graph);
         const double right = canvas.width / 2.0, down = canvas.height / 2.0;
-        marks[search.count++] = (Line){point_move(mark.from, right, down), point_move(mark.to, right, down)};
+        marks[search.count++] = (Line){point_move(mark.from, right, down), point_move(mark.to, right, down),
+            point_move(mark.down, right, down)};
     }
     return search.count;
 }

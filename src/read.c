@@ -506,7 +506,8 @@ static bool read_own(Graph *graph, int group, Reader *reader, ReadError *error)
     const int index = read_path(graph, group, reader, &word);
     bool known = index != NO_NODE && word.kind == TOKEN_WORD;
     while (known && word.kind == TOKEN_WORD) {
-        const int setting = is_word(&word, "eye") ? NODE_MAX_SETTINGS
+        const int setting = is_word(&word, "eye") ? OWN_EYE
+            : is_word(&word, "points")            ? OWN_POINTS
                                                   : find_setting(node_info(graph->nodes[index].kind), &word);
         known = setting >= 0;
         graph->nodes[index].own[known ? setting : 0] |= known;
