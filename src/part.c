@@ -311,6 +311,14 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
                 if (part->gradient.steps > 0 && !spot) {
                     color_shades(part->gradient.colors[find_gradient_step(part, x, y)], pixel->own);
                 }
+                if (part->painted > 0 && !spot) {
+                    const Point place = shape_grain(&part->shape, middle);
+                    const Color color = painting_color(part->shape.painting, (int)floor(place.x), (int)floor(place.y));
+                    color_shades(color, pixel->own);
+                    for (int i = 0; part->painted == 1 && i < PALETTE_SHADES; i++) {
+                        pixel->own[i] = color;
+                    }
+                }
                 if (spot) {
                     pixel->custom = true;
                     pixel->shine = 0;

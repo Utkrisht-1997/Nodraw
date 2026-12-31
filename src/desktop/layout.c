@@ -17,6 +17,10 @@ int setting_count(const Node *node)
     if (kind == NODE_COLORIZE && node->settings[0] != 2) {
         return node->settings[0] < 2 ? 1 : 2;
     }
+    // The number of a painting says nothing.
+    if (kind == NODE_PAINT) {
+        return 1;
+    }
     // Flat and ridge have no size, and only a custom surface has heights. Choice 0 has nothing.
     if (kind == NODE_MATERIAL && node->settings[1] <= SURFACE_RIDGE + 1) {
         return 2;

@@ -44,6 +44,7 @@ typedef struct {
     Material material;
     // Used instead of the material's colours, unless they are transparent.
     Color own[PALETTE_SHADES];
+    int painted; // Which colors the painting of the shape has: 0 is none, 1 is exact, and 2 is with light.
     bool custom; // The colors were chosen by the user, so the material doesn't say how much it glints. Shine does.
     double shine; // From 0 to 1.
     bool hidden; // Takes up its space, but is not drawn.

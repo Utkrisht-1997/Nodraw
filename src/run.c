@@ -129,7 +129,7 @@ static Line find_mark(const Graph *graph, int index, int axis)
     if (axis != NO_NODE) {
         return axis_mark(&graph->nodes[axis]);
     }
-    if (node->kind == NODE_CURVE) {
+    if (node->kind == NODE_CURVE || node->kind == NODE_PAINT) {
         return (Line){{0, 0}, {1, 0}, {0, 1}};
     }
     const int first = node->kind == NODE_BEND ? 2 : 1;
@@ -142,7 +142,8 @@ static void add_marks(const Graph *graph, int index, int searched, Object *objec
 {
     const Node *node = &graph->nodes[index];
     const bool turns = node->kind == NODE_ROTATE || node->kind == NODE_BEND;
-    const bool has_mark = turns || node->kind == NODE_ROTATE_3D || node->kind == NODE_CURVE;
+    const bool has_mark = turns || node->kind == NODE_ROTATE_3D || node->kind == NODE_CURVE
+        || node->kind == NODE_PAINT;
     const int axis = node_info(node->kind)->inputs[1] == VALUE_AXIS ? node->inputs[1] : NO_NODE;
     if (index == searched ? !has_mark && axis == NO_NODE : axis == NO_NODE || axis != searched) {
         return;
@@ -445,7 +446,7 @@ int graph_find_marks(const Graph *graph, int index, int result, Line *marks, int
         }
         image_free(&unused);
     }
-    if (search.count == 0 && max > 0 && (kind == NODE_AXIS || kind == NODE_CURVE)) {
+    if (search.count == 0 && max > 0 && (kind == NODE_AXIS || kind == NODE_CURVE || kind == NODE_PAINT)) {
         const Line mark = find_mark(graph, index, kind == NODE_AXIS ? index : NO_NODE);
         const Canvas canvas = find_canvas(graph);
         const double right = canvas.width / 2.0, down = canvas.height / 2.0;

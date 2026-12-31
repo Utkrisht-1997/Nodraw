@@ -2,6 +2,7 @@
 #include "read.h"
 
 #include "animation.h"
+#include "painting.h"
 #include "seed.h"
 #include "variation.h"
 #include "token.h"
@@ -77,6 +78,19 @@ static int find_setting(const NodeInfo *info, const Token *word)
     return -1;
 }
 
+// The numbers in the program of all paintings in this file, which always come before what uses them.
+static struct {
+    int *numbers;
+    int count;
+} paintings;
+
+// Returns -1 if there is no such painting. 0 is an empty one.
+static int find_painting(double number)
+{
+    const bool found = number >= 1 && number <= paintings.count;
+    return number == 0 ? 0 : found ? paintings.numbers[(int)number - 1] : -1;
+}
+
 // Returns the number of the choice with this name, or -1 if the setting has none.
 static int find_choice(const NodeInfo *info, const Token *setting, const Token *word)
 {
@@ -108,6 +122,9 @@ static bool read_setting(Graph *graph, int index, const Token *name, const Token
         return fail(error, word->line, "%s has no setting called \"%.*s\"", info->name, word->length, word->start);
     }
     const SettingInfo *limits = &info->settings[setting];
+    if (limits->painting) {
+        from = to = find_painting(from);
+    }
     const bool from_fits = graph_set(graph, index, setting, from);
     if (!from_fits || !graph_set(graph, index, setting, to)) {
         return fail(error, word->line, "%s of %s must be from %g to %g, not %g", limits->name, info->name,
@@ -456,6 +473,49 @@ static bool read_text(Graph *graph, int group, Reader *reader, ReadError *error)
     return is_line_end(&token) || fail(error, line, "Nothing can come after the text");
 }
 
+// Reads the rest of a line such as "painting 1 -2 -2 4 3 16711680 1 -1".
+static bool read_painting(Graph *graph, int group, Reader *reader, ReadError *error)
+{
+    (void)graph;
+    (void)group;
+    const int line = reader->line;
+    double places[4]; // Its number, left, top and the width.
+    for (int i = 0; i < 4; i++) {
+        const Token token = token_read(reader);
+        places[i] = token.kind == TOKEN_NUMBER ? token.number : NAN;
+    }
+    if (places[0] != paintings.count + 1) {
+        return fail(error, line, "the number of this painting must be %d", paintings.count + 1);
+    }
+    Color *pixels = calloc(PAINTING_MAX_SIZE * PAINTING_MAX_SIZE, sizeof(Color));
+    int *larger = realloc(paintings.numbers, (size_t)(paintings.count + 1) * sizeof(int));
+    paintings.numbers = larger != NULL ? larger : paintings.numbers;
+    bool fits = pixels != NULL && larger != NULL && fabs(places[1]) <= PAINTING_MAX_SIZE
+        && fabs(places[2]) <= PAINTING_MAX_SIZE && places[3] >= 1 && places[3] <= PAINTING_MAX_SIZE;
+    const int width = fits ? (int)places[3] : 1;
+    int count = 0;
+    Token token = token_read(reader);
+    while (fits && token.kind == TOKEN_NUMBER) {
+        const Token color = token_read(reader);
+        fits = token.number >= 1 && token.number <= width * PAINTING_MAX_SIZE - count && color.kind == TOKEN_NUMBER
+            && color.number >= -1 && color.number <= 0xFFFFFF;
+        for (int i = fits ? (int)token.number : 0; i > 0; i--) {
+            const int number = (int)color.number;
+            pixels[count++] = number < 0 ? (Color){0}
+                : (Color){(uint8_t)(number / 65536), (uint8_t)(number / 256 % 256), (uint8_t)(number % 256), 255};
+        }
+        token = token_read(reader);
+    }
+    fits = fits && is_line_end(&token) && count > 0 && count % width == 0;
+    const int number = fits ? painting_add((int)places[1], (int)places[2], width, count / width, pixels) : -1;
+    free(pixels);
+    if (number < 0) {
+        return fail(error, line, "a painting needs left, top, width, and then a number of pixels and their color");
+    }
+    paintings.numbers[paintings.count++] = number;
+    return true;
+}
+
 // Reads the rest of a line such as "palette 1710124 6110045".
 static bool read_palette(Graph *graph, int group, Reader *reader, ReadError *error)
 {
@@ -531,6 +591,9 @@ static bool read_keys(Graph *graph, int group, Reader *reader, ReadError *error)
         if (token.kind == TOKEN_WORD && (is_word(&token, "even") || is_word(&token, "jump"))) {
             key.way = is_word(&token, "even") ? KEY_EVEN : KEY_JUMP;
             token = token_read(reader);
+        }
+        if (simple && info->painting) {
+            key.value = (float)find_painting(numbers[1]);
         }
         if (!(numbers[0] >= 1 && numbers[0] <= 64) || (simple && (key.value < info->min || key.value > info->max))) {
             return fail(error, line, "a frame must be from 1 to 64, and a value must fit to its setting");
@@ -678,15 +741,16 @@ bool graph_read_all(Graph *graph, Graph *originals, const char *text, uint32_t s
     memset(originals, 0, sizeof(*originals));
     Graph *const picture = graph;
     int originals_line = 0;
+    paintings.count = 0;
     *error = (ReadError){0};
-    enum { COMMAND_COUNT = 13 };
+    enum { COMMAND_COUNT = 14 };
     static const struct {
         const char *word;
         bool (*read)(Graph *graph, int group, Reader *reader, ReadError *error);
     } commands[COMMAND_COUNT] = {{"show", read_show}, {"hide", read_hide}, {"place", read_place},
         {"attach", read_attach}, {"connect", read_connect}, {"open", read_open}, {"result", read_result},
         {"own", read_own}, {"points", read_points}, {"write", read_text}, {"vary", read_range},
-        {"palette", read_palette}, {"keys", read_keys}};
+        {"palette", read_palette}, {"painting", read_painting}, {"keys", read_keys}};
     // The innermost group that hasn't ended yet.
     int group = NO_NODE, first_line[GRAPH_MAX_NODES];
     Reader reader = {text, 1};

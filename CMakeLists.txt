@@ -19,7 +19,7 @@ endif()
 add_library(options INTERFACE)
 
 add_library(engine STATIC
-  src/animation.c src/bend.c src/colors.c src/curve.c src/draw.c src/font.c src/graph.c src/image.c src/letters.c src/nodes.c src/noise.c src/panel.c src/part.c src/png.c
+  src/animation.c src/bend.c src/colors.c src/curve.c src/painting.c src/draw.c src/font.c src/graph.c src/image.c src/letters.c src/nodes.c src/noise.c src/panel.c src/part.c src/png.c
   src/point.c src/read.c src/run.c src/seed.c src/sheet.c src/shade.c src/shape.c src/surface.c src/tileset.c src/token.c
   src/variation.c src/write.c
   src/history.c)
@@ -130,7 +130,7 @@ add_test(NAME refuses_wrong_seed COMMAND nodraw missing.txt sword.png 1.5)
 set_tests_properties(refuses_wrong_seed PROPERTIES PASS_REGULAR_EXPRESSION "The seed must be a whole number")
 add_test(NAME makes_random_sword COMMAND nodraw
   ${CMAKE_SOURCE_DIR}/examples/random_sword.txt ${CMAKE_BINARY_DIR}/random_sword.png 7)
-foreach(example axe bricks button flower hammer dragon flag font hills island meadow snowman sunflower sunset title tree walk)
+foreach(example axe bricks button flower hammer dragon flag font ghost hills island meadow snowman sunflower sunset title tree walk)
   add_test(NAME makes_${example} COMMAND nodraw ${CMAKE_SOURCE_DIR}/examples/${example}.txt
     ${CMAKE_BINARY_DIR}/${example}.png)
 endforeach()
@@ -197,6 +197,10 @@ add_test(NAME variation COMMAND variation_test)
 add_executable(colors_test tests/colors_test.c)
 target_link_libraries(colors_test PRIVATE engine)
 add_test(NAME colors COMMAND colors_test)
+
+add_executable(painting_test tests/painting_test.c)
+target_link_libraries(painting_test PRIVATE engine)
+add_test(NAME painting COMMAND painting_test)
 
 add_executable(sheet_test tests/sheet_test.c)
 target_link_libraries(sheet_test PRIVATE engine)
