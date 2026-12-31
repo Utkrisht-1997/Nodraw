@@ -35,6 +35,7 @@ typedef enum {
     NODE_MIRROR,
     NODE_TAPER,
     NODE_REPEAT,
+    NODE_RING,
     NODE_AXIS,
     NODE_MATERIAL,
     NODE_EDGES,

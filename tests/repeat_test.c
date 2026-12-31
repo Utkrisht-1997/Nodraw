@@ -67,8 +67,21 @@ static void check_repeat(void)
               "c = Repeat b columns 1 rows 64 down 1\nz = Move c down 24\n") == 512, "too many copies are left out");
 }
 
+static void check_ring(void)
+{
+    check(is_same("r = Rectangle width 2 height 4\nz = Ring r copies 4 distance 8\n",
+              "r = Rectangle width 2 height 4\ns = Rectangle width 4 height 2\na = Move r down -8\nb = Move s right 8\n"
+              "c = Move r down 8\nd = Move s right -8\nz = Combine a b c d\n") , "copies turn around the middle");
+    check(is_same("r = Rectangle width 2 height 4\nx = Axis Point_right 3\n"
+              "z = Ring r x copies 4 distance 8 turning Copies_stay_upright\n",
+              "r = Rectangle width 2 height 4\na = Move r right 3 down -8\nb = Move r right 11\n"
+              "c = Move r right 3 down 8\nd = Move r right -5\nz = Combine a b c d\n"),
+        "or stay upright, and go around the point of an axis");
+}
+
 int main(void)
 {
     check_repeat();
+    check_ring();
     return failures == 0 ? 0 : 1;
 }

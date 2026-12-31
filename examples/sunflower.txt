@@ -1,0 +1,11 @@
+# Two rings of leaves around a dark middle, made from a single leaf.
+leaf   = Ellipse width 5 height 11
+yellow = Colorize leaf palette Custom color 15247382
+back   = Ring yellow copies 10 distance 9 degrees 18
+front  = Ring yellow copies 10 distance 8
+seeds  = Ellipse width 12 height 12
+brown  = Material seeds material Wood
+rough  = Noise brown changes Bumps amount 90 width 2 height 2
+flower = Combine back front rough
+lines  = Outline flower
+o      = Output lines width 32 height 32
