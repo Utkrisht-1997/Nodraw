@@ -687,6 +687,28 @@ static void look_into(Editor *editor, int group)
     select_only(editor, NO_NODE);
 }
 
+static void find_places(const Graph *graph, Point places[GRAPH_MAX_NODES])
+{
+    layout_nodes(graph, places);
+    for (int i = 0; i < graph->count; i++) {
+        const Node *node = &graph->nodes[i];
+        places[i] = node->placed ? (Point){node->x, node->y} : places[i];
+    }
+}
+
+void editor_restore(Editor *editor, const Graph *graph, const Graph *saved, int inside)
+{
+    const bool fitted = editor->fitted, modifies = editor->modifies, same = editor->inside == inside;
+    find_places(graph, editor->places);
+    originals.graph = *saved;
+    find_places(saved, originals.places);
+    look_into(editor, inside);
+    editor->fitted = !same || fitted;
+    editor->modifies = same && modifies;
+    editor->message = "";
+    editor->reason[0] = '\0';
+}
+
 // Selects every box that the frame touches.
 static void select_framed(Editor *editor, const Graph *graph, Point end)
 {
@@ -794,15 +816,6 @@ static void add_originals(Editor *editor, Graph *graph, int group)
                 editor->message = "The menu has no room for all boxes, so you can't add some of them again.";
             }
         }
-    }
-}
-
-static void find_places(const Graph *graph, Point places[GRAPH_MAX_NODES])
-{
-    layout_nodes(graph, places);
-    for (int i = 0; i < graph->count; i++) {
-        const Node *node = &graph->nodes[i];
-        places[i] = node->placed ? (Point){node->x, node->y} : places[i];
     }
 }
 
