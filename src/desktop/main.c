@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "animation.h"
 #include "editor.h"
 #include "eyedropper.h"
 #include "history.h"
@@ -40,6 +41,7 @@ static SDL_Texture *make_texture(SDL_Renderer *renderer, const Image *image)
 
 #define MAX_LAYERS 64
 #define MAX_MARKS 32
+#define MAX_FRAMES 64
 
 typedef enum {
     SHOW_OUTPUT,
@@ -64,6 +66,10 @@ typedef struct {
     // node this was found.
     Line marks[MAX_MARKS];
     int mark_count, marked;
+    int frame; // The one that the settings and the picture show. It counts from 0.
+    bool playing;
+    Uint64 play_start;               // In milliseconds.
+    SDL_Texture *frames[MAX_FRAMES]; // Those that were played since the last change. The others are NULL.
     bool large;          // The picture is shown instead of the nodes.
     SDL_Texture *before; // The picture without that turn. NULL if no Rotate node is selected.
     bool running;
@@ -85,6 +91,14 @@ static void free_layers(App *app)
     while (app->layer_count > 0) {
         app->layer_count--;
         SDL_DestroyTexture(app->layers[app->layer_count]);
+    }
+}
+
+static void free_frames(App *app)
+{
+    for (int i = 0; i < MAX_FRAMES; i++) {
+        SDL_DestroyTexture(app->frames[i]);
+        app->frames[i] = NULL;
     }
 }
 
@@ -125,6 +139,14 @@ static bool run_shown(const App *app, Graph *graph, Image *image)
                                      : graph_run(graph, output, image);
 }
 
+// Shows another frame, or the same one after the graph was replaced. The picture has to be updated after that.
+static void go_to_frame(App *app, int frame)
+{
+    const Timing timing = animation_timing(&app->graph);
+    app->frame = SDL_clamp(frame, 0, timing.frames - 1);
+    animation_show(&app->graph, timing, app->frame);
+}
+
 // Returns false, keeping the old picture, if the graph can't make one.
 static bool update_picture(App *app)
 {
@@ -140,9 +162,43 @@ static bool update_picture(App *app)
     }
     SDL_DestroyTexture(app->picture);
     app->picture = texture;
+    free_frames(app);
     app->note[0] = '\0';
     app->marked = NO_NODE;
     return app->shown != SHOW_SEPARATE || update_layers(app);
+}
+
+// What to show now: the picture, or a frame while it plays.
+static SDL_Texture *find_picture(App *app)
+{
+    const Timing timing = animation_timing(&app->graph);
+    if (!app->playing || timing.frames == 1) {
+        app->playing = false;
+        return app->picture;
+    }
+    const Uint64 passed = (Uint64)((double)(SDL_GetTicks() - app->play_start) * timing.speed / 1000);
+    // After the last frame, it waits a second, or you could not see how it ends.
+    const int pause = timing.repeats ? 0 : (int)SDL_ceil(timing.speed);
+    const int frame = SDL_min((int)(passed % (Uint64)(timing.frames + pause)), timing.frames - 1);
+    if (app->frames[frame] == NULL) {
+        // Too big for the stack on Windows.
+        static Graph moment;
+        Image image;
+        moment = app->graph;
+        animation_show(&moment, timing, frame);
+        if (run_shown(app, &moment, &image)) {
+            app->frames[frame] = make_texture(app->renderer, &image);
+            image_free(&image);
+        }
+    }
+    return app->frames[frame] != NULL ? app->frames[frame] : app->picture;
+}
+
+// How many milliseconds nothing changes while it plays. Drawing more often would only cost power.
+static int find_pause(const App *app)
+{
+    const double length = 1000 / animation_timing(&app->graph).speed;
+    return (int)(length - SDL_fmod((double)(SDL_GetTicks() - app->play_start), length)) + 1;
 }
 
 // Only if something has changed, because it runs the whole graph.
@@ -183,6 +239,8 @@ static bool reset(App *app)
     app->brightness = START_BRIGHTNESS;
     app->shown = SHOW_OUTPUT;
     app->graph = app->start;
+    app->playing = false;
+    go_to_frame(app, 0);
     editor_arrange(&app->editor, &app->graph, &app->start_originals);
     return update_picture(app);
 }
@@ -233,6 +291,7 @@ static void undo_or_redo(App *app)
     // The last change may be so new that it isn't in there yet.
     remember(app);
     if (history_go(&app->history, direction, &app->graph, &originals, &inside)) {
+        go_to_frame(app, app->frame);
         editor_restore(&app->editor, &app->graph, &originals, inside);
         update_picture(app);
     }
@@ -355,12 +414,14 @@ static void open_file(App *app, const char *path)
     static Graph previous, originals;
     bool ours;
     previous = app->graph;
+    app->playing = false;
     if (!open_graph(path, &app->graph, &originals, &ours) || !update_picture(app)) {
         app->graph = previous;
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "This file can't be opened", SDL_GetError(), app->window);
         return;
     }
     app->start = app->graph;
+    app->frame = 0;
     app->start_originals = originals;
     editor_arrange(&app->editor, &app->graph, &app->start_originals);
     set_file(app, open_file_name(path), ours ? path : NULL);
@@ -561,7 +622,7 @@ static bool show_points(App *app, Screen screen, bool clicked)
 {
     const int index = app->editor.selected;
     // The marks belong to the node that was selected in the last frame.
-    const bool found = index != NO_NODE && index == app->marked && app->mark_count > 0;
+    const bool found = !app->playing && index != NO_NODE && index == app->marked && app->mark_count > 0;
     if (!found || app->graph.nodes[index].kind != NODE_CURVE) {
         return clicked;
     }
@@ -580,6 +641,7 @@ static bool show_picture(App *app, float height)
     const float scale = ImGui_GetIO()->DisplayFramebufferScale.x;
     const ImVec2 corner = ImGui_GetCursorScreenPos();
     const float width = ImGui_GetContentRegionAvail().x;
+    SDL_Texture *picture = find_picture(app);
     // A tile is shown with others around it, so that you see how they fit.
     const Tile tile = find_tile(app);
     const View view = view_fit((int)(width * scale), (int)(height * scale), app->picture->w * tile.across,
@@ -594,12 +656,12 @@ static bool show_picture(App *app, float height)
     for (int i = 0; i < tile.across * tile.down; i++) {
         const float x = left + right * (float)(i % tile.across - tile.across / 2);
         const float y = top + down * (float)(i / tile.across - tile.down / 2);
-        draw_picture(app->picture, moving ? app->before : NULL, x, y, zoom, app->brightness);
+        draw_picture(picture, moving ? app->before : NULL, x, y, zoom, app->brightness);
     }
     // A point outside of the picture must not cover the buttons.
     ImGui_PushClipRect(corner, (ImVec2){corner.x + width, corner.y + height}, true);
     const bool curve = app->marked != NO_NODE && app->graph.nodes[app->marked].kind == NODE_CURVE;
-    for (int i = 0; i < app->mark_count && !curve; i++) {
+    for (int i = 0; i < app->mark_count && !curve && !app->playing; i++) {
         const Line mark = app->marks[i];
         const ImVec2 from = {left + (float)mark.from.x * zoom, top + (float)mark.from.y * zoom};
         draw_line(from, (ImVec2){left + (float)mark.to.x * zoom, top + (float)mark.to.y * zoom});
@@ -656,6 +718,26 @@ static void show_view_switch(App *app)
     ImGui_PopStyleVar();
 }
 
+static void show_time(App *app)
+{
+    const Timing timing = animation_timing(&app->graph);
+    if (timing.frames == 1) {
+        return;
+    }
+    if (ImGui_Button(app->playing ? "Stop" : "Play")) {
+        app->playing = !app->playing;
+        app->play_start = SDL_GetTicks();
+    }
+    ImGui_SameLine();
+    int number = app->frame + 1;
+    ImGui_SetNextItemWidth(-1);
+    if (ImGui_SliderIntEx("##frame", &number, 1, timing.frames, "Frame %d", ImGuiSliderFlags_AlwaysClamp)) {
+        app->playing = false;
+        go_to_frame(app, number - 1);
+        app->editor.message = update_picture(app) ? "" : "The picture can't be made.";
+    }
+}
+
 static void show_panel(App *app, float width)
 {
     const ImVec2 window = ImGui_GetIO()->DisplaySize;
@@ -668,6 +750,7 @@ static void show_panel(App *app, float width)
     } else {
         const float height = SDL_min(ImGui_GetContentRegionAvail().x, window.y / 2);
         app->large = show_picture(app, height) ? !app->large : app->large;
+        show_time(app);
     }
     if (ImGui_Button("New")) {
         ask_and_leave(app, "");
@@ -804,7 +887,9 @@ int main(int argc, char **argv)
         }
         // With nothing left to draw, sleep until something happens.
         SDL_Event event;
-        bool happened = frames > 0 ? SDL_PollEvent(&event) : SDL_WaitEvent(&event);
+        bool happened = frames > 0 ? SDL_PollEvent(&event)
+            : app.playing                ? SDL_WaitEventTimeout(&event, find_pause(&app))
+                                         : SDL_WaitEvent(&event);
         while (happened) {
             handle_event(&app, &event);
             frames = frames_after_event;
@@ -823,6 +908,7 @@ int main(int argc, char **argv)
     SDL_free(app.next);
     SDL_DestroyTexture(app.picture);
     SDL_DestroyTexture(app.before);
+    free_frames(&app);
     free_layers(&app);
     SDL_DestroyRenderer(app.renderer);
     SDL_DestroyWindow(app.window);
