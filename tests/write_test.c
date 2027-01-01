@@ -394,6 +394,20 @@ static void check_originals(void)
     free(text);
 }
 
+// A group remembers the name of the file that it came from.
+static void check_file(void)
+{
+    static Graph graph, again;
+    ReadError error;
+    check(graph_read(&graph, "g = Group\n  a = Rectangle\nend\n"
+                             "write g \"my \\\"old\\\" tree.txt\"\no = Output g\n", 0, &error)
+            && write_and_read(&graph, &again) && again.nodes[0].kind == NODE_GROUP
+            && strcmp(again.nodes[0].text, "my \"old\" tree.txt") == 0,
+        "a group keeps its file");
+    check(!graph_read(&graph, "a = Rectangle\nwrite a \"tree.txt\"\n", 0, &error) && error.line == 2,
+        "a shape has no file");
+}
+
 int main(void)
 {
     check_example("axe");
@@ -424,5 +438,6 @@ int main(void)
 
     check_random();
     check_originals();
+    check_file();
     return failures == 0 ? 0 : 1;
 }

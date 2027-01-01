@@ -451,14 +451,15 @@ static bool read_points(Graph *graph, int group, Reader *reader, ReadError *erro
             NODE_MAX_POINTS);
 }
 
-// Reads the rest of a line such as "write title "Game over"". A \ makes a " or another \ part of the text.
+// Reads a line such as "write title "Game over"". After a group, it is the file that it came from. A \ makes a " or
+// another \ part of the text.
 static bool read_text(Graph *graph, int group, Reader *reader, ReadError *error)
 {
     const int line = reader->line;
     Token token;
     const int index = read_path(graph, group, reader, &token);
-    if (index == NO_NODE || graph->nodes[index].kind != NODE_TEXT) {
-        return fail(error, line, "\"write\" needs a Text above this line");
+    if (index == NO_NODE || (graph->nodes[index].kind != NODE_TEXT && graph->nodes[index].kind != NODE_GROUP)) {
+        return fail(error, line, "\"write\" needs a Text or a Group above this line");
     }
     char *text = graph->nodes[index].text;
     const char *next = token.start;

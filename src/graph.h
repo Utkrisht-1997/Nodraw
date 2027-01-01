@@ -147,7 +147,7 @@ typedef struct {
     Range ranges[NODE_MAX_SETTINGS];
     CurvePoint points[NODE_MAX_POINTS]; // Only used by Curve, which always has at least two.
     int point_count;
-    char text[NODE_TEXT_SIZE]; // Only used by Text.
+    char text[NODE_TEXT_SIZE]; // For a Text what it shows, and for a Group the file that it came from, or empty.
     Key keys[NODE_MAX_KEYS]; // The settings above are always their values at the frame that is shown.
     int key_count;
     bool hidden; // Its eye is closed, so it is not drawn but keeps its place.
