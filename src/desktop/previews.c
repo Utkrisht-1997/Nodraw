@@ -3,12 +3,14 @@
 
 #include "picture.h"
 #include "run.h"
+#include "sign.h"
 
 void previews_clear(Previews *previews)
 {
     for (int i = 0; i < GRAPH_MAX_NODES; i++) {
         drop_texture(previews->pictures[i]);
         previews->pictures[i] = NULL;
+        previews->signs[i] = 0;
     }
 }
 
@@ -39,6 +41,30 @@ static bool cut_out(const Image *image, Image *square)
     return true;
 }
 
+// Keeps every picture that is still right, maybe for a node that has another number now. Tells which ones are missing.
+static void keep_known(Previews *previews, const Graph *graph, bool *missing)
+{
+    Previews before = *previews;
+    SDL_zeroa(previews->pictures);
+    SDL_zeroa(previews->signs);
+    const bool signs = graph_sign(graph, previews->signs);
+    for (int i = 0; i < graph->count; i++) {
+        const uint64_t sign = signs ? previews->signs[i] : 1;
+        // Most nodes keep their number.
+        int from = before.signs[i] == sign ? i : 0;
+        while (from < GRAPH_MAX_NODES && before.signs[from] != sign) {
+            from++;
+        }
+        missing[i] = from == GRAPH_MAX_NODES;
+        if (!missing[i]) {
+            previews->pictures[i] = before.pictures[from];
+            before.pictures[from] = NULL;
+            before.signs[from] = 0;
+        }
+    }
+    previews_clear(&before);
+}
+
 void previews_update(Previews *previews, SDL_Renderer *renderer, const Graph *graph)
 {
     const bool drags = SDL_GetMouseState(NULL, NULL) != 0;
@@ -47,8 +73,9 @@ void previews_update(Previews *previews, SDL_Renderer *renderer, const Graph *gr
     }
     const Uint64 start = SDL_GetTicks();
     Image images[GRAPH_MAX_NODES];
-    const bool ran = graph_run_every(graph, images);
-    previews_clear(previews);
+    bool missing[GRAPH_MAX_NODES];
+    keep_known(previews, graph, missing);
+    const bool ran = graph_run_every(graph, missing, images);
     for (int i = 0; i < graph->count; i++) {
         Image square;
         if (ran && images[i].pixels != NULL && cut_out(&images[i], &square)) {
@@ -56,6 +83,9 @@ void previews_update(Previews *previews, SDL_Renderer *renderer, const Graph *gr
             image_free(&square);
         }
         image_free(&images[i]);
+    }
+    if (!ran) {
+        previews_clear(previews);
     }
     previews->old = false;
     previews->needed = SDL_GetTicks() - start;

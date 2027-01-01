@@ -2,6 +2,7 @@
 #include "png.h"
 #include "read.h"
 #include "run.h"
+#include "sign.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -207,7 +208,7 @@ static void check_every_node(void)
     bool same = graph_read(&graph, text, 0, &error);
     // The first one has an empty input, so the second one has nothing to move.
     const int empty = graph_add(&graph, NODE_ROTATE), after = graph_add(&graph, NODE_MOVE);
-    same = same && graph_connect(&graph, empty, after, 0) && graph_run_every(&graph, every);
+    same = same && graph_connect(&graph, empty, after, 0) && graph_run_every(&graph, NULL, every);
     int drawn = 0;
     for (int i = 0; i < graph.count; i++) {
         Image one = {0};
@@ -219,6 +220,38 @@ static void check_every_node(void)
         image_free(&every[i]);
     }
     check(same && drawn == 7, "all nodes at once give the same as each one alone");
+}
+
+// Only the nodes after a change get another number, and only those that are wanted are drawn.
+static void check_signs(void)
+{
+    static Graph graph;
+    static Image every[GRAPH_MAX_NODES];
+    uint64_t before[GRAPH_MAX_NODES], after[GRAPH_MAX_NODES];
+    ReadError error;
+    bool right = graph_read(&graph, "a = Ellipse\nb = Rectangle\nm = Move a\nc = Combine m b\n"
+                                    "o = Output c\n", 0, &error)
+        && graph_sign(&graph, before) && graph_sign(&graph, after) && memcmp(before, after, 5 * sizeof(before[0])) == 0;
+    check(right && before[0] != before[1], "the same graph has the same signs");
+    graph_set(&graph, 2, 0, 3);
+    right = graph_sign(&graph, after);
+    for (int i = 0; i < 5; i++) {
+        right = right && (before[i] == after[i]) == (i < 2);
+    }
+    check(right, "a change is seen in everything after it");
+    graph.nodes[3].hidden_inputs[1] = true;
+    graph_sign(&graph, before);
+    check(before[2] == after[2] && before[3] != after[3], "a closed eye is a change");
+    graph_set(&graph, 4, 0, 48);
+    graph_sign(&graph, after);
+    check(before[0] != after[0], "another size changes all of them");
+
+    bool wanted[GRAPH_MAX_NODES] = {[3] = true};
+    Image one = {0};
+    right = graph_run_every(&graph, wanted, every) && graph_run_node(&graph, 3, &one) && same_image(&one, &every[3]);
+    check(right && every[0].pixels == NULL && every[4].pixels == NULL, "only the wanted node is drawn");
+    image_free(&one);
+    image_free(&every[3]);
 }
 
 static void check_all_layers(void)
@@ -1187,6 +1220,7 @@ int main(void)
     check_single_parts();
     check_one_node();
     check_every_node();
+    check_signs();
     check_all_layers();
     check_hidden_parts();
     check_combine();

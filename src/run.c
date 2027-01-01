@@ -463,22 +463,31 @@ static bool draw_value(const Graph *graph, ValueType type, const Value *value, I
     return true;
 }
 
-bool graph_run_every(const Graph *graph, Image *images)
+bool graph_run_every(const Graph *graph, const bool *wanted, Image *images)
 {
     int order[GRAPH_MAX_NODES];
-    bool runs[GRAPH_MAX_NODES] = {false};
+    bool runs[GRAPH_MAX_NODES] = {false}, needed[GRAPH_MAX_NODES] = {false};
     memset(images, 0, (size_t)graph->count * sizeof(Image));
     // Too big for the stack. Starting at zero makes every value safe to free.
     Value *values = calloc((size_t)graph->count + 1, sizeof(Value));
     bool ran = values != NULL && graph_order(graph, order);
+    // Backwards, so that a node is reached after the nodes that use it.
+    for (int i = graph->count - 1; ran && i >= 0; i--) {
+        needed[order[i]] = needed[order[i]] || wanted == NULL || wanted[order[i]];
+        for (int j = 0; needed[order[i]] && j < NODE_MAX_INPUTS; j++) {
+            if (graph->nodes[order[i]].inputs[j] != NO_NODE) {
+                needed[graph->nodes[order[i]].inputs[j]] = true;
+            }
+        }
+    }
     for (int i = 0; ran && i < graph->count; i++) {
         const int index = order[i];
         const Node *node = &graph->nodes[index];
         const NodeInfo *info = node_info(node->kind);
-        runs[index] = node->kind != NODE_GROUP;
+        runs[index] = node->kind != NODE_GROUP && needed[index];
         for (int j = 0; j < info->input_count; j++) {
-            const bool needed = info->inputs[j] != VALUE_PART && info->inputs[j] != VALUE_AXIS;
-            runs[index] = runs[index] && (node->inputs[j] == NO_NODE ? !needed : runs[node->inputs[j]]);
+            const bool must = info->inputs[j] != VALUE_PART && info->inputs[j] != VALUE_AXIS;
+            runs[index] = runs[index] && (node->inputs[j] == NO_NODE ? !must : runs[node->inputs[j]]);
         }
         if (!runs[index]) {
             continue;
@@ -487,7 +496,9 @@ bool graph_run_every(const Graph *graph, Image *images)
         if (ran && node->hidden) {
             hide_value(node->kind, &values[index]);
         }
-        ran = ran && draw_value(graph, info->output, &values[index], &images[index]);
+        if (wanted == NULL || wanted[index]) {
+            ran = ran && draw_value(graph, info->output, &values[index], &images[index]);
+        }
     }
     for (int i = 0; values != NULL && i < graph->count; i++) {
         value_free(graph->nodes[i].kind, &values[i]);
