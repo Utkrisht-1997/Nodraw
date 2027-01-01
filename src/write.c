@@ -302,7 +302,8 @@ static void add_node(Writer *writer, int index)
         }
         // So an older Nodraw can still open what doesn't use these.
         const bool newer = i == graph_shape_surface(node->kind)
-            || (node->kind == NODE_MATERIAL && i >= MATERIAL_COLORS);
+            || (node->kind == NODE_MATERIAL && i >= MATERIAL_COLORS)
+            || (node->kind == NODE_COLORIZE && i >= COLORIZE_COLORS + RAMP_DARKS);
         if (newer && node->settings[i] == info->settings[i].start) {
             continue;
         }

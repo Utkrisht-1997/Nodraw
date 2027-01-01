@@ -1257,6 +1257,13 @@ static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
                 if (surface >= 0) {
                     graph->nodes[added].settings[surface] = SHAPE_FLAT;
                 }
+                const int color = graph_first_shade((NodeKind)kind);
+                // A single color, and the user adds the shades.
+                if (color >= 0) {
+                    double *settings = graph->nodes[added].settings;
+                    settings[0] = kind == NODE_COLORIZE ? COLORIZE_CUSTOM : settings[0];
+                    settings[color + RAMP_DARKS] = settings[color + RAMP_LIGHTS] = 0;
+                }
             }
         }
         if (open) {

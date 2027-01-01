@@ -43,8 +43,15 @@ static bool show_choice(const SettingInfo *info, double *value)
 }
 
 // The first color is the one that was picked. Others may be made from it.
-static Color find_color(const double *settings, int setting)
+static Color find_color(const double *settings, int setting, bool ramp)
 {
+    // With shades, those next to it say where it belongs.
+    const Ramp all = ramp && settings[setting] < 0 ? ramp_make(settings) : (Ramp){0};
+    for (int i = -all.darks; all.used && i <= all.lights; i++) {
+        if (ramp_setting(i) == setting) {
+            return all.colors[all.darks + i];
+        }
+    }
     const int number = (int)settings[settings[setting] < 0 ? 0 : setting];
     Color shades[PALETTE_SHADES];
     color_shades((Color){(Uint8)(number >> 16), (Uint8)(number >> 8), (Uint8)number, 255}, shades);
@@ -180,11 +187,11 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
     const double *settings = graph->nodes[index].settings;
     double value = settings[setting];
     // Where its colors begin.
-    const int first = kind == NODE_COLORIZE ? 1 : kind == NODE_NOISE ? 5 : kind == NODE_MATERIAL ? MATERIAL_COLORS : 0;
+    const int first = kind == NODE_NOISE ? 5 : SDL_max(graph_first_shade(kind), 0);
     const bool mixed = kind == NODE_GRADIENT && value < 0;
     const Color color = !info->color ? (Color){0}
         : mixed                      ? find_middle(settings)
-                                     : find_color(settings + first, setting - first);
+                                     : find_color(settings + first, setting - first, graph_first_shade(kind) >= 0);
     ImGui_PushIDInt(index * NODE_MAX_SETTINGS + setting);
     // What moves in an animation is red, and what is different in every variation is green.
     const bool keys = key_find(&graph->nodes[index], setting, 0) != NULL;
@@ -217,7 +224,7 @@ bool show_setting(Graph *graph, int index, int setting, bool elsewhere)
     if (kind == NODE_SHADE && SDL_strcmp(node_info(kind)->settings[setting].name, "Raised") == 0) {
         ImGui_SetItemTooltip("Only for game light: how many pixels further it sticks out");
     }
-    if (SDL_strcmp(node_info(kind)->settings[setting].name, "Shine") == 0) {
+    if (graph_first_shade(kind) >= 0 && setting == first + RAMP_SHINE) {
         ImGui_SetItemTooltip("Only for game light: how strongly it glints");
     }
     ImGui_PopStyleColor();

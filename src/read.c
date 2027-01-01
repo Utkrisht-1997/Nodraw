@@ -75,7 +75,13 @@ static int find_setting(const NodeInfo *info, const Token *word)
             return i;
         }
     }
-    return -1;
+    // When there were only four shades, these were their names.
+    const int first = graph_first_shade((NodeKind)(info - node_info((NodeKind)0)));
+    return first < 0               ? -1
+        : is_word(word, "Darkest")   ? first + RAMP_DARK_2
+        : is_word(word, "Dark")      ? first + RAMP_DARK_1
+        : is_word(word, "Brightest") ? first + RAMP_LIGHT_1
+                                     : -1;
 }
 
 // The numbers in the program of all paintings in this file, which always come before what uses them.

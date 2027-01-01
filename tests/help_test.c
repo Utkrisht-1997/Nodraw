@@ -45,7 +45,12 @@ static void check_page(NodeKind kind)
         return;
     }
     for (int i = 0; i < NODE_MAX_SETTINGS && info->settings[i].name != NULL; i++) {
-        if (!info->settings[i].painting && !has_setting(&pages[page], info->settings[i].name)) {
+        // All shades have one row together.
+        const char *const name = info->settings[i].name;
+        const char *const row = strncmp(name, "Dark ", 5) == 0 && name[6] == '\0' ? "Dark 1 to Dark 8"
+            : strncmp(name, "Light ", 6) == 0 && name[7] == '\0'                  ? "Light 1 to Light 8"
+                                                                                  : name;
+        if (!info->settings[i].painting && !has_setting(&pages[page], row)) {
             printf("%s: ", info->settings[i].name);
             check(false, "this setting is explained");
         }

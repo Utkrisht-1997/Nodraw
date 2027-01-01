@@ -10,13 +10,15 @@
 #define COLUMN_GAP 38
 #define ROW_GAP 32
 
+bool has_own_shades(const Node *node)
+{
+    return (node->kind == NODE_COLORIZE && node->settings[0] == COLORIZE_CUSTOM)
+        || (node->kind == NODE_MATERIAL && node->settings[0] == MATERIAL_CUSTOM);
+}
+
 int setting_count(const Node *node)
 {
     const NodeKind kind = node->kind;
-    // Classic and Fire have no colors to choose, and Plain has only one.
-    if (kind == NODE_COLORIZE && node->settings[0] != 2) {
-        return node->settings[0] < 2 ? 1 : 2;
-    }
     // The number of a painting says nothing.
     if (kind == NODE_PAINT) {
         return 1;
@@ -51,24 +53,41 @@ int setting_count(const Node *node)
     while (count < NODE_MAX_SETTINGS && node_info(kind)->settings[count].name != NULL) {
         count++;
     }
-    while (kind == NODE_MATERIAL && !setting_is_used(node, count - 1)) {
+    while (graph_first_shade(kind) >= 0 && !setting_is_used(node, count - 1)) {
         count--;
     }
     return count;
 }
 
+// Setting is seen from the first color. The two numbers of shades have buttons instead.
+static bool is_shade_used(const Node *node, int setting)
+{
+    const double *colors = node->settings + graph_first_shade(node->kind);
+    for (int i = -(int)colors[RAMP_DARKS]; i <= (int)colors[RAMP_LIGHTS]; i++) {
+        if (setting == ramp_setting(i)) {
+            return true;
+        }
+    }
+    return setting == RAMP_SHINE;
+}
+
 bool setting_is_used(const Node *node, int setting)
 {
+    const int first = graph_first_shade(node->kind);
+    if (first >= 0 && setting >= first) {
+        // Plain has a color, but no shades.
+        const bool plain = node->kind == NODE_COLORIZE && node->settings[0] > COLORIZE_CUSTOM;
+        return has_own_shades(node) ? is_shade_used(node, setting - first) : plain && setting == first;
+    }
     // A filled one has no width of its own.
     if (node->kind == NODE_CURVE && node->settings[0] == 2 && (setting == 3 || setting == 4)) {
         return false;
     }
     if (node->kind != NODE_MATERIAL) {
-        return setting < setting_count(node);
+        return setting == 0 && first >= 0 ? true : setting < setting_count(node);
     }
     // Flat and ridge have no size, and only a custom surface has heights. Choice 0 has nothing.
     return setting < 2                ? true
-        : setting >= MATERIAL_COLORS  ? node->settings[0] == MATERIAL_CUSTOM
         : setting >= FIRST_HEIGHT     ? node->settings[1] > SURFACE_BEVEL + 1
                                       : node->settings[1] > SURFACE_RIDGE + 1;
 }
