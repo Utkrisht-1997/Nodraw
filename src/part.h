@@ -162,8 +162,10 @@ typedef enum {
     DRAWING_COUNT,
     // For objects with their own number of shades: DRAW_STEPS + 1 has the second darkest shade of every pixel.
     DRAW_STEPS = DRAW_SHADES + FINE_SHADES,
-    // How many there are. The alpha is 255 - 9 * dark shades - light shades, and 174 for eight even ones.
+    // How many there are. The alpha is 255 - 9 * dark shades - light shades, and 174 for eight even ones. If they are
+    // checkered, it is 82 less.
     DRAW_STEP_COUNTS = DRAW_STEPS + 2 * RAMP_MOST + 1,
+    DRAW_STEP_WIDTHS, // How wide the chessboard is. The alpha is 255 - percent.
 } Drawing;
 
 // Pixels of the image where nothing is shaded are left alone.

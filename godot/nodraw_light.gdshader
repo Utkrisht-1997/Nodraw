@@ -68,7 +68,22 @@ float to_steps(float brightness) {
 }
 
 // A shadow makes the picture one shade of its material darker, as in Nodraw. With 8 shades, that is two steps.
-vec3 find_shade(vec2 uv, float brightness, bool in_shadow) {
+// How far this pixel is into its shade, so 2.5 is the middle of shade 2. The color itself is in the middle, as in Nodraw.
+float find_place(float brightness, int darks, int lights) {
+	return brightness < 0.5 ? brightness * 2.0 * float(darks)
+		: brightness < 0.75 ? float(darks) + (brightness - 0.5) * 4.0
+		: float(darks) + 1.0 + (brightness - 0.75) * 4.0 * float(lights);
+}
+
+// Where two shades meet, every second pixel has the next one. The pattern begins again in every frame.
+int mix_shades(vec2 uv, float place, float width) {
+	ivec2 size = textureSize(height_map, 0);
+	ivec2 pixel = ivec2(floor(uv * vec2(size))) % (size / frames);
+	float edge = floor(place + 0.5);
+	return int(abs(place - edge) < width / 2.0 ? edge - float((pixel.x + pixel.y) % 2) : floor(place));
+}
+
+vec3 find_shade(vec2 uv, float brightness, bool in_shadow, bool is_flat) {
 	int count = textureSize(shade_map, 0).y / textureSize(height_map, 0).y;
 	int shade_count = count;
 	int step = -1;
@@ -77,16 +92,24 @@ vec3 find_shade(vec2 uv, float brightness, bool in_shadow) {
 	if (count > 8) {
 		float alpha = texture(shade_map, vec2(uv.x, (float(count - 1) + uv.y) / float(count))).a;
 		int counts = 255 - int(round(alpha * 255.0));
+		// More than 81 means that they are checkered, and the row above says how wide.
+		bool mixed = counts > 81;
+		counts -= mixed ? 82 : 0;
 		int darks = counts / 9;
 		int lights = counts % 9;
 		shade_count = 8;
 		darker = 2;
-		// 81 means eight even ones. Otherwise, the color itself is in the middle, as in Nodraw.
+		// 81 means eight even ones.
 		if (counts != 81) {
 			shade_count = darks + 1 + lights;
 			darker = max(int(round(float(darks + lights) / 3.0)), 1);
-			step = brightness < 0.5 ? int(floor(brightness * 2.0 * float(darks)))
-				: brightness < 0.75 ? darks : darks + 1 + int(floor((brightness - 0.75) * 4.0 * float(lights)));
+			float place = find_place(brightness, darks, lights);
+			step = int(floor(place));
+			// A flat side has the same brightness everywhere, so all of it would become a chessboard.
+			if (mixed && !is_flat) {
+				alpha = texture(shade_map, vec2(uv.x, (float(count - 2) + uv.y) / float(count))).a;
+				step = max(mix_shades(uv, place, round((1.0 - alpha) * 255.0) / 100.0), 0);
+			}
 		}
 	}
 	step = step < 0 ? int(floor(brightness * float(shade_count))) : step;
@@ -111,7 +134,7 @@ void light() {
 	}
 	float brightness = max(0.0, dot(NORMAL, direction));
 	bool in_shadow = shadows && is_in_shadow(UV, direction);
-	vec3 lit = own_shades ? tint.rgb * find_shade(UV, brightness, in_shadow) : COLOR.rgb * to_steps(brightness);
+	vec3 lit = own_shades ? tint.rgb * find_shade(UV, brightness, in_shadow, length(NORMAL.xy) < 0.01) : COLOR.rgb * to_steps(brightness);
 	// Without a specular map, this is 1, or almost. What glints has less than half of that.
 	if (glints && SPECULAR_SHININESS.a < 0.9 && !in_shadow) {
 		float glint = find_glint(NORMAL, direction, SPECULAR_SHININESS.a);

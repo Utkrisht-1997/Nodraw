@@ -26,7 +26,8 @@ bool sheet_draw(const Graph *graph, int result, Drawing drawing, Image *image, S
 
 // Makes one picture with every shade of the sheet, so that a game can choose the one for its light. The darkest is at
 // the top, and there are as many as sheet_shades says. If an object has its own number of shades, there are more than
-// eight, and the last one is DRAW_STEP_COUNTS. The rest is as in sheet_draw.
+// eight, and the last one is DRAW_STEP_COUNTS. If something is
+// checkered, the one before it is DRAW_STEP_WIDTHS. The rest is as in sheet_draw.
 bool sheet_draw_shades(const Graph *graph, int result, Image *image);
 
 // Writes a scene for Godot 4 that shows the picture in the light of the game, or plays the animation. It uses the

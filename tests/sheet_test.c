@@ -72,6 +72,12 @@ static void check_varied(void)
         usual += counts == 255 - 2 * 9 - 1;
     }
     check(own > 400 && usual > 50 && wrong == 0, "every pixel knows its own number, and has its color in a row");
+    image_free(&all);
+    graph.nodes[1].settings[COLORIZE_COLORS + RAMP_EDGES] = 1;
+    const bool again = sheet_draw_shades(&graph, graph_output(&graph), &all);
+    const int middle = 16 * 32 + 16;
+    check(again && all.height == 12 * 32 && all.pixels[11 * 32 * 32 + middle].a == 255 - 82 - 5 * 9 - 4
+            && all.pixels[10 * 32 * 32 + middle].a == 255 - 50, "a checkered one has a row with the widths too");
     image_free(&image);
     image_free(&all);
 }

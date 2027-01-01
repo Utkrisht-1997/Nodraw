@@ -119,7 +119,7 @@ static bool save_once(const char *folder, const char *name, const char *ending, 
 }
 
 // The shaders of older versions, as shader_mark sees them. When the shader changes, the last one belongs here too.
-static const Uint32 old_shaders[] = {0xD5A49AE9, 0x65DEEDAF, 0xB17E0E96, 0xA03754CE};
+static const Uint32 old_shaders[] = {0xD5A49AE9, 0x65DEEDAF, 0xB17E0E96, 0xA03754CE, 0xF3AD5837};
 
 // Another number for every text. Git may have changed the ends of the lines.
 static Uint32 shader_mark(const char *text)
