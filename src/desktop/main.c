@@ -1361,7 +1361,7 @@ static void show_window(App *app, WindowKind window)
     case WINDOW_NODES:
         layout_set_pictures(app->small_pictures);
         if (app->small_pictures) {
-            previews_update(&app->previews, app->renderer, &app->graph);
+            previews_update(&app->previews, app->renderer, &app->graph, app->editor.inside);
         }
         app->editor.pictures = app->previews.pictures;
         if (show_nodes(&app->editor, &app->graph)) {
@@ -1401,11 +1401,14 @@ static void draw(App *app)
         if (i == WINDOW_ANIMATION && animation_timing(&app->graph).frames == 1) {
             continue;
         }
-        if (windows_begin((WindowKind)i)) {
+        const bool seen = windows_begin((WindowKind)i);
+        if (seen) {
             show_window(app, (WindowKind)i);
             windows_end();
         }
         if (i == WINDOW_NODES) {
+            // Nobody waits for them while this window is closed or behind another one.
+            app->previews.more = app->previews.more && seen && app->small_pictures;
             show_new_painting(app);
             update_marks(app);
         }
@@ -1477,7 +1480,7 @@ int main(int argc, char **argv)
     app.running = opened;
     while (app.running) {
         draw(&app);
-        frames = (app.needs_frames || app.grows) && frames < 3 ? 3 : frames - 1;
+        frames = (app.needs_frames || app.grows || app.previews.more) && frames < 3 ? 3 : frames - 1;
         if (frames == 1) {
             // Not in every frame, because it has to write the whole text.
             show_title(&app);

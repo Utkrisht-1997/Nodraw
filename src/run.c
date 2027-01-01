@@ -281,16 +281,23 @@ bool graph_run_as(const Graph *graph, int index, Drawing drawing, Image *image)
         && run_result(graph, index, (Look){NO_NODE, false, drawing}, image, NULL);
 }
 
+static void find_used(const Graph *graph, bool *used)
+{
+    for (int i = 0; i < graph->count * NODE_MAX_INPUTS; i++) {
+        const int input = graph->nodes[i / NODE_MAX_INPUTS].inputs[i % NODE_MAX_INPUTS];
+        if (input != NO_NODE) {
+            used[input] = true;
+        }
+    }
+}
+
 // Tells whether this node has a result that can be shown and that no other node uses.
-static bool is_loose(const Graph *graph, int index)
+static bool is_loose(const Graph *graph, int index, const bool *used)
 {
     int node, input;
     const NodeKind kind = graph->nodes[index].kind;
-    bool loose = kind != NODE_GROUP && kind != NODE_AXIS && !graph_find_empty(graph, index, &node, &input);
-    for (int i = 0; i < graph->count * NODE_MAX_INPUTS; i++) {
-        loose = loose && graph->nodes[i / NODE_MAX_INPUTS].inputs[i % NODE_MAX_INPUTS] != index;
-    }
-    return loose;
+    // The last one takes the longest.
+    return !used[index] && kind != NODE_GROUP && kind != NODE_AXIS && !graph_find_empty(graph, index, &node, &input);
 }
 
 // Covers what was there before. A tileset is larger than the others, so it is cut off.
@@ -341,12 +348,14 @@ static void find_layers(const Graph *graph, int result, const int *order, bool *
 int graph_layers(const Graph *graph, Layer *layers, int max)
 {
     int order[GRAPH_MAX_NODES], count = 0, empty, input;
+    bool used[GRAPH_MAX_NODES] = {false};
     if (!graph_order(graph, order)) {
         return 0;
     }
+    find_used(graph, used);
     for (int i = 0; i < graph->count; i++) {
         bool needed[GRAPH_MAX_NODES] = {false}, found[GRAPH_MAX_NODES] = {false};
-        if (is_loose(graph, i) && find_needed(graph, i, order, needed, &empty, &input)) {
+        if (is_loose(graph, i, used) && find_needed(graph, i, order, needed, &empty, &input)) {
             find_layers(graph, i, order, found);
         }
         for (int j = 0; j < graph->count && count < max; j++) {
@@ -417,9 +426,10 @@ bool graph_run_layer(const Graph *graph, Layer layer, Image *image)
 bool graph_run_all(const Graph *graph, Image *image)
 {
     const Canvas canvas = find_canvas(graph);
-    bool made = image_create(image, canvas.width, canvas.height);
+    bool made = image_create(image, canvas.width, canvas.height), used[GRAPH_MAX_NODES] = {false};
+    find_used(graph, used);
     for (int i = 0; made && i < graph->count; i++) {
-        if (is_loose(graph, i)) {
+        if (is_loose(graph, i, used)) {
             Image one;
             made = run_result(graph, i, (Look){NO_NODE, false, DRAW_FINISHED}, &one, NULL);
             if (made) {
@@ -512,10 +522,12 @@ int graph_find_marks(const Graph *graph, int index, int result, Line *marks, int
     Search search = {index, marks, 0, max};
     const NodeKind kind = graph->nodes[index].kind;
     int node, input;
+    bool used[GRAPH_MAX_NODES] = {false};
+    find_used(graph, used);
     for (int i = 0; i < graph->count; i++) {
         const bool shown = i == result && !graph_find_empty(graph, i, &node, &input);
         Image unused = {0};
-        if (shown || (result == NO_NODE && is_loose(graph, i))) {
+        if (shown || (result == NO_NODE && is_loose(graph, i, used))) {
             run_result(graph, i, (Look){NO_NODE, false, DRAW_FINISHED}, &unused, &search);
         }
         image_free(&unused);
