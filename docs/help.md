@@ -76,6 +76,8 @@ File > Import as a node puts a whole drawing into this one. So you can draw a tr
 
 When you have changed the file of the tree, right-click on its node and choose Update from tree.txt. Everything inside is replaced, and the lines stay. If there are more nodes from that file, Nodraw asks whether it should update all of them. It doesn't happen on its own, so an old picture never changes without you. Replace with a drawing takes another file.
 
+A drawing has room for 1000 nodes, and those inside of imported ones count too.
+
 If you need the same tree several times, connect its node to several Move nodes. Double-click on it to change something inside. Take apart makes single nodes of it again.
 
 ## Animation

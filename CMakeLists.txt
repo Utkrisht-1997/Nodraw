@@ -10,9 +10,9 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
-# A graph takes almost 300 kB, and Windows only gives a program 1 MB for its stack. 8 MB is usual on Linux.
+# A graph takes about 3 MB, and Windows only gives a program 1 MB for its stack. 8 MB is usual on Linux.
 if(MSVC)
-  add_link_options(/STACK:8388608)
+  add_link_options(/STACK:33554432)
 endif()
 
 # Warnings and memory checks, shared by all our code.
@@ -36,8 +36,8 @@ if(MSVC)
   string(REPLACE "/RTC1" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
   target_compile_options(options INTERFACE /W4 /WX $<$<CONFIG:Debug>:/fsanitize=address>)
   target_link_options(options INTERFACE $<$<CONFIG:Debug>:/INCREMENTAL:NO>)
-  # As much as on Linux. The usual 1 MB is too little for two graphs in one function.
-  target_link_options(options INTERFACE /STACK:8388608)
+  # More than on Linux, because the memory checks need more here. The usual 1 MB is too little for a graph.
+  target_link_options(options INTERFACE /STACK:33554432)
   # Visual Studio warns about standard C functions such as fopen.
   target_compile_definitions(options INTERFACE _CRT_SECURE_NO_WARNINGS)
 

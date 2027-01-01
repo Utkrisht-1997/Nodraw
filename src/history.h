@@ -5,6 +5,8 @@
 #include "graph.h"
 
 #define HISTORY_MAX 200
+// So many nodes fit into all steps together, which is about 300 MB. Of large drawings, there are fewer steps then.
+#define HISTORY_MAX_NODES 100000
 
 // How everything was after one change. Nodes holds those of the graph and then the originals.
 typedef struct {
@@ -26,7 +28,7 @@ typedef struct {
 void history_clear(History *history);
 
 // Adds a step if something has changed. Then nothing can be done again anymore. When it is full, the
-// oldest step is lost. Does nothing if there is not enough memory.
+// oldest steps are lost. Does nothing if there is not enough memory.
 void history_add(History *history, const Graph *graph, const Graph *originals, int inside);
 
 // Direction is -1 to undo and 1 to do it again.

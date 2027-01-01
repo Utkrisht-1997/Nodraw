@@ -8,7 +8,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#define GRAPH_MAX_NODES 256
+#define GRAPH_MAX_NODES 1000
 #define NODE_MAX_INPUTS 32
 #define NODE_MAX_SETTINGS 29
 #define NODE_MAX_POINTS 24
