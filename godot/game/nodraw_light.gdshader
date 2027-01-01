@@ -70,8 +70,27 @@ float to_steps(float brightness) {
 // A shadow makes the picture one shade of its material darker, as in Nodraw. With 8 shades, that is two steps.
 vec3 find_shade(vec2 uv, float brightness, bool in_shadow) {
 	int count = textureSize(shade_map, 0).y / textureSize(height_map, 0).y;
-	int step = clamp(int(floor(brightness * float(count))), 0, count - 1);
-	step = max(step - (in_shadow ? count / 4 : 0), 0);
+	int shade_count = count;
+	int step = -1;
+	int darker = count / 4;
+	// With more than 8 rows, every pixel has its own number of shades, and the last row says how many.
+	if (count > 8) {
+		float alpha = texture(shade_map, vec2(uv.x, (float(count - 1) + uv.y) / float(count))).a;
+		int counts = 255 - int(round(alpha * 255.0));
+		int darks = counts / 9;
+		int lights = counts % 9;
+		shade_count = 8;
+		darker = 2;
+		// 81 means eight even ones. Otherwise, the color itself is in the middle, as in Nodraw.
+		if (counts != 81) {
+			shade_count = darks + 1 + lights;
+			darker = max(int(round(float(darks + lights) / 3.0)), 1);
+			step = brightness < 0.5 ? int(floor(brightness * 2.0 * float(darks)))
+				: brightness < 0.75 ? darks : darks + 1 + int(floor((brightness - 0.75) * 4.0 * float(lights)));
+		}
+	}
+	step = step < 0 ? int(floor(brightness * float(shade_count))) : step;
+	step = max(clamp(step, 0, shade_count - 1) - (in_shadow ? darker : 0), 0);
 	return texture(shade_map, vec2(uv.x, (float(step) + uv.y) / float(count))).rgb;
 }
 
