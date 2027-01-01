@@ -4,6 +4,7 @@
 
 #include "image.h"
 #include "noise.h"
+#include "ramp.h"
 #include "shade.h"
 
 typedef enum {
@@ -45,6 +46,7 @@ typedef struct {
     Material material;
     // Used instead of the material's colours, unless they are transparent.
     Color own[PALETTE_SHADES];
+    Ramp ramp;   // If it is used, these take the place of those in own.
     int painted; // Which colors the painting of the shape has: 0 is none, 1 is exact, and 2 is with light.
     bool custom; // The colors were chosen by the user, so the material doesn't say how much it glints. Shine does.
     double shine; // From 0 to 1.
@@ -100,6 +102,7 @@ typedef struct {
     int step;
     int patch; // -1 or 1 where noise makes it darker or brighter. Step has that already.
     Color own[PALETTE_SHADES]; // The same as in Part.
+    Ramp ramp;                 // If it is used, step is a number in its colors.
     bool custom;               // The same as in Part, and so is shine.
     double shine;
     bool line;                 // Part of an outline.

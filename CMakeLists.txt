@@ -20,7 +20,7 @@ add_library(options INTERFACE)
 
 add_library(engine STATIC
   src/animation.c src/bend.c src/colors.c src/curve.c src/painting.c src/draw.c src/font.c src/graph.c src/image.c src/letters.c src/nodes.c src/noise.c src/panel.c src/part.c src/png.c
-  src/point.c src/read.c src/run.c src/seed.c src/sheet.c src/shade.c src/shape.c src/surface.c src/tileset.c src/token.c
+  src/point.c src/ramp.c src/read.c src/run.c src/seed.c src/sheet.c src/shade.c src/shape.c src/surface.c src/tileset.c src/token.c
   src/variation.c src/write.c
   src/history.c)
 target_include_directories(engine PUBLIC src)
@@ -307,6 +307,10 @@ add_test(NAME write COMMAND write_test)
 add_executable(history_test tests/history_test.c)
 target_link_libraries(history_test PRIVATE engine)
 add_test(NAME history COMMAND history_test)
+
+add_executable(ramp_test tests/ramp_test.c)
+target_link_libraries(ramp_test PRIVATE engine)
+add_test(NAME ramp COMMAND ramp_test)
 
 add_executable(seed_test tests/seed_test.c)
 target_link_libraries(seed_test PRIVATE engine)

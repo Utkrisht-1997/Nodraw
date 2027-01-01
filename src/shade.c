@@ -47,7 +47,7 @@ Light shade_facing(Surface surface, const Shape *shape, Point point)
     return facing;
 }
 
-int shade_step(Light facing, Light light, int steps)
+double shade_brightness(Light facing, Light light)
 {
     const double facing_length = sqrt(facing.x * facing.x + facing.y * facing.y + facing.z * facing.z);
     const double light_length = sqrt(light.x * light.x + light.y * light.y + light.z * light.z);
@@ -55,8 +55,11 @@ int shade_step(Light facing, Light light, int steps)
         return 0;
     }
     const double match = facing.x * light.x + facing.y * light.y + facing.z * light.z;
-    const double brightness = match / (facing_length * light_length);
+    return match / (facing_length * light_length);
+}
 
-    const int step = (int)floor(brightness * steps);
+int shade_step(Light facing, Light light, int steps)
+{
+    const int step = (int)floor(shade_brightness(facing, light) * steps);
     return step < 0 ? 0 : step >= steps ? steps - 1 : step;
 }
