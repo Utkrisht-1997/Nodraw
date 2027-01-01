@@ -303,9 +303,11 @@ bool materials_show(Graph *graph, int index)
     static Graph shelf;
     if (shelf.count == 0) {
         graph_add(&shelf, NODE_MATERIAL);
-        shelf.nodes[0].settings[0] = MATERIAL_CUSTOM;
-        shelf.nodes[0].settings[1] = ROUND;
-        shelf.nodes[0].settings[2] = 8;
+        double *settings = shelf.nodes[0].settings;
+        settings[0] = MATERIAL_CUSTOM;
+        settings[1] = ROUND;
+        settings[2] = 8;
+        settings[MATERIAL_COLORS + RAMP_DARKS] = settings[MATERIAL_COLORS + RAMP_LIGHTS] = 0;
     }
     // The same colors to choose from.
     shelf.color_count = graph->color_count;

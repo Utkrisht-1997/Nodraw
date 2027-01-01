@@ -103,9 +103,15 @@ static bool show_color(const Graph *graph, const SettingInfo *info, Color color,
     ImGui_PushStyleColor(ImGuiCol_Text, ImGui_GetColorU32(*value < 0 ? ImGuiCol_TextDisabled : ImGuiCol_Text));
     char text[16];
     SDL_snprintf(text, sizeof(text), *value < 0 ? "automatic" : "#%02X%02X%02X", color.r, color.g, color.b);
+    // In the middle, unless the color would cover it there.
+    const float pad = ImGui_GetStyle()->FramePadding.x;
+    const float room = ImGui_CalcItemWidth() - 2 * pad - ImGui_CalcTextSize(text).x;
+    const float align = room > 0 ? SDL_clamp((height - pad) / room, 0.5f, 1) : 1;
+    ImGui_PushStyleVarImVec2(ImGuiStyleVar_ButtonTextAlign, (ImVec2){align, 0.5f});
     if (ImGui_ButtonEx(text, (ImVec2){ImGui_CalcItemWidth(), height})) {
         ImGui_OpenPopup("Pick a color", 0);
     }
+    ImGui_PopStyleVar();
     ImGui_PopStyleColorEx(2);
     const float inset = height * 0.15f, end = height * 0.85f;
     const ImVec2 from = {corner.x + inset, corner.y + inset}, to = {corner.x + end, corner.y + end};

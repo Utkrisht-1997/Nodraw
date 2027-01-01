@@ -91,9 +91,9 @@ For arms and legs, use Bend for the elbow or the knee, and Rotate for the should
 
 Open the window with View > Palette. It has three tabs.
 
-Palettes shows some with the four shades of one thing, such as Leaf, Gold or Skin. Select a Colorize node, and click on one to use it there. The same list is in the Inspector.
+Palettes shows some with the shades of one thing, such as Leaf, Gold or Skin. Select a Colorize node, and click on one to use it there. The same list is in the Inspector.
 
-To make your own, open New palette. Choose the Color. Nodraw makes the other three shades from it, unless you choose them too. Write a name, and click on Keep. It is then there in all of your drawings. The same name again replaces the old one. Right-click on one of yours to remove it. Drawings that use it keep their colors.
+To make your own, open New palette. Choose the Color, and add as many light and dark shades as you like. Nodraw makes them from the Color, unless you choose them too. Write a name, and click on Keep. It is then there in all of your drawings. The same name again replaces the old one. Right-click on one of yours to remove it. Drawings that use it keep their colors.
 
 Materials shows some with their colors and their surface. Select a Material node, and click on one to use it there. Without the tick at With its surface, only the colors and the shine change. To make your own, open New material, choose everything as in the Inspector, write a name, and click on Keep.
 
@@ -534,7 +534,7 @@ Gives something your own color, with the right shades for light and shadow.
 
 | Setting | What it does |
 |---|---|
-| Palette | The four shades from dark to bright. There are many ready ones, such as Leaf or Water, and those that you made in View > Palette. Custom takes your color. Plain takes it without any light and shadow. Classic and Fire give every material another color |
+| Palette | The shades from dark to bright. There are many ready ones, such as Leaf or Water, and those that you made in View > Palette. Custom takes your color. Plain takes it without any light and shadow. Classic and Fire give every material another color |
 | Color | The color. Click on it to choose another one, or to pick it from the picture |
 | Light 1 to Light 8 | The shades on the side of the light. Click on + Light shade to add one, and on x to remove one. Automatic means that Nodraw makes it from Color. Click on it to choose it yourself |
 | Dark 1 to Dark 8 | The same for the side away from the light, with + Dark shade |
