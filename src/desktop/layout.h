@@ -19,7 +19,7 @@
 int dot_count(const Node *node);
 int setting_count(const Node *node);
 
-// Only Material can have some in between that do nothing.
+// Only Material and Curve can have some in between that do nothing.
 bool setting_is_used(const Node *node, int setting);
 double box_height(const Node *node);
 

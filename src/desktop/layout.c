@@ -36,10 +36,6 @@ int setting_count(const Node *node)
     if (kind == NODE_GRADIENT && node->settings[0] == 1) {
         return 6;
     }
-    // A filled one has no width of its own.
-    if (kind == NODE_CURVE && node->settings[0] == 2) {
-        return 3;
-    }
     // The axis says where to mirror, instead of the direction.
     if (kind == NODE_MIRROR && node->inputs[1] != NO_NODE) {
         return 0;
@@ -63,6 +59,10 @@ int setting_count(const Node *node)
 
 bool setting_is_used(const Node *node, int setting)
 {
+    // A filled one has no width of its own.
+    if (node->kind == NODE_CURVE && node->settings[0] == 2 && (setting == 3 || setting == 4)) {
+        return false;
+    }
     if (node->kind != NODE_MATERIAL) {
         return setting < setting_count(node);
     }

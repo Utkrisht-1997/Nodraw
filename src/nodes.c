@@ -39,9 +39,11 @@ static bool give_part(Part part, Value *output)
 }
 
 // Until it goes through a Material node, every basic shape is made of steel.
-static Part steel_part(Shape shape, double width, double height, double thickness)
+static Part steel_part(Shape shape, double width, double height, const double *settings)
 {
-    Part part = {shape, {SURFACE_ROUND, fmin(width, height) / 2}, MATERIAL_STEEL};
+    const double thickness = settings[0];
+    const SurfaceKind surface = settings[1] == SHAPE_FLAT ? SURFACE_FLAT : SURFACE_ROUND;
+    Part part = {shape, {surface, fmin(width, height) / 2}, MATERIAL_STEEL};
     // If nothing is left to be empty, it is a full shape.
     if (thickness > 0 && thickness < find_depth(&part)) {
         part.shape.thickness = thickness;
@@ -55,7 +57,7 @@ static bool run_rectangle(const double *settings, const Value *const *inputs, Va
     (void)inputs;
     const double half = settings[0] / 2, height = settings[1];
     const Shape shape = {{{-half, 0}, {half, 0}, {half, height}, {-half, height}}, 4};
-    return give_part(steel_part(shape, settings[0], height, settings[2]), output);
+    return give_part(steel_part(shape, settings[0], height, settings + 2), output);
 }
 
 static bool run_ellipse(const double *settings, const Value *const *inputs, Value *output)
@@ -67,7 +69,7 @@ static bool run_ellipse(const double *settings, const Value *const *inputs, Valu
         const Point corner = point_rotate((Point){0, 0}, (Point){0, 0.5}, 360.0 * i / CIRCLE_POINTS);
         shape_add(&shape, (Point){corner.x * settings[0], corner.y * settings[1]});
     }
-    return give_part(steel_part(shape, settings[0], settings[1], settings[2]), output);
+    return give_part(steel_part(shape, settings[0], settings[1], settings + 2), output);
 }
 
 static bool run_polygon(const double *settings, const Value *const *inputs, Value *output)
@@ -94,7 +96,7 @@ static bool run_polygon(const double *settings, const Value *const *inputs, Valu
         const double middle = 0.5 / bottom * height, stay = 1 - settings[3];
         shape_add(&shape, (Point){(a.x + b.x) / 2 * stay, middle + ((a.y + b.y) / 2 - middle) * stay});
     }
-    return give_part(steel_part(shape, width, height, settings[4]), output);
+    return give_part(steel_part(shape, width, height, settings + 4), output);
 }
 
 // Every object keeps its own groups, so that it looks the same next to others. Next is the first free number.

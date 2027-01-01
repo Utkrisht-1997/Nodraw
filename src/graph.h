@@ -178,6 +178,12 @@ const NodeInfo *node_info(NodeKind kind);
 // with a number if there is already such a name.
 int graph_add(Graph *graph, NodeKind kind);
 
+// The choices of Surface in a shape. Round comes first, because a file from before this setting means that.
+enum { SHAPE_ROUND, SHAPE_FLAT };
+
+// The number of that setting, or -1 if this kind doesn't have it.
+int graph_shape_surface(NodeKind kind);
+
 // Returns false, changing nothing, if another node of the same group has this name or a graph file couldn't have
 // it. It needs a letter first and then letters, digits, spaces or _. Capitals don't matter.
 bool graph_rename(Graph *graph, int index, const char *name);

@@ -1252,6 +1252,11 @@ static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
         for (; kind <= (int)groups[i].last; kind++) {
             if (open && ImGui_MenuItemEx(node_info((NodeKind)kind)->name, NULL, false, possible)) {
                 added = graph_add(graph, (NodeKind)kind);
+                const int surface = graph_shape_surface((NodeKind)kind);
+                // Light and shadow only come when the user asks for them.
+                if (surface >= 0) {
+                    graph->nodes[added].settings[surface] = SHAPE_FLAT;
+                }
             }
         }
         if (open) {

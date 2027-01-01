@@ -110,7 +110,8 @@ static Shape make_line(const Node *node)
 Part curve_part(const Node *node)
 {
     const bool filled = node->settings[0] == 2;
-    Part part = {.surface = {SURFACE_ROUND, fmax(node->settings[3], node->settings[4]) / 2},
+    const SurfaceKind surface = node->settings[5] == SHAPE_FLAT ? SURFACE_FLAT : SURFACE_ROUND;
+    Part part = {.surface = {surface, fmax(node->settings[3], node->settings[4]) / 2},
         .material = MATERIAL_STEEL, .exact = true};
     if (filled) {
         part.shape.count = find_places(node, true, part.shape.points, SHAPE_MAX_POINTS);

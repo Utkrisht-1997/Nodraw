@@ -29,20 +29,25 @@ static const char *const directions[] = {"Left and right", "Up and down", NULL};
 // After the first choice, these have the same order as Material and SurfaceKind.
 static const char *const materials[] = {"Keep material", "Steel", "Gold", "Leather",
     "Wood", "Stone", "Glass", "Cloth", "Leaf", "Custom", NULL};
+static const char *const shape_surfaces[] = {"Round", "Flat", NULL};
 static const char *const surfaces[] = {"Keep surface", "Flat", "Ridge", "Round", "Bevel", "Custom", NULL};
 
 static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_RECTANGLE] = {"Rectangle", VALUE_PART, 0, {0},
-        {{"Width", 16, 1, 1024}, {"Height", 10, 1, 1024}, {"Thickness", 0, 0, 32, NULL, false, false, "full"}}},
+        {{"Width", 16, 1, 1024}, {"Height", 10, 1, 1024}, {"Thickness", 0, 0, 32, NULL, false, false, "full"},
+            {"Surface", SHAPE_ROUND, 0, 1, shape_surfaces}}},
     [NODE_ELLIPSE] = {"Ellipse", VALUE_PART, 0, {0},
-        {{"Width", 16, 1, 1024}, {"Height", 16, 1, 1024}, {"Thickness", 0, 0, 32, NULL, false, false, "full"}}},
+        {{"Width", 16, 1, 1024}, {"Height", 16, 1, 1024}, {"Thickness", 0, 0, 32, NULL, false, false, "full"},
+            {"Surface", SHAPE_ROUND, 0, 1, shape_surfaces}}},
     [NODE_POLYGON] = {"Polygon", VALUE_PART, 0, {0},
         {{"Width", 16, 1, 1024}, {"Height", 16, 1, 1024}, {"Corners", 6, 3, 12}, {"Star", 0, 0, 0.9},
-            {"Thickness", 0, 0, 32, NULL, false, false, "full"}}},
+            {"Thickness", 0, 0, 32, NULL, false, false, "full"},
+            {"Surface", SHAPE_ROUND, 0, 1, shape_surfaces}}},
     [NODE_CURVE] = {"Curve", VALUE_PART, 0, {0},
         {{"Kind", 0, 0, 2, curves}, {"Smooth", 100, 0, 100, NULL, false, true},
             {"Thickness", 0, 0, 32, NULL, false, false, "full"}, {"Width", 4, 1, 256},
-            {"End width", 4, 0, 256, NULL, false, false, "pointed"}}},
+            {"End width", 4, 0, 256, NULL, false, false, "pointed"},
+            {"Surface", SHAPE_ROUND, 0, 1, shape_surfaces}}},
     // All its inputs are parts, because VALUE_PART is 0.
     [NODE_TEXT] = {"Text", VALUE_PART, 0, {0},
         {{"Text", .text = true}, {"Size", 1, 1, 16}, {"Spacing", 1, 0, 16}}},
@@ -189,6 +194,17 @@ void graph_put(Graph *graph, int index, int group, const char *name)
     // The name may be the node's own.
     memmove(graph->nodes[index].name, name, strlen(name) + 1);
     make_unique(graph, index);
+}
+
+int graph_shape_surface(NodeKind kind)
+{
+    const SettingInfo *settings = node_info(kind)->settings;
+    for (int i = 0; i < NODE_MAX_SETTINGS; i++) {
+        if (settings[i].choices == shape_surfaces) {
+            return i;
+        }
+    }
+    return -1;
 }
 
 int graph_add(Graph *graph, NodeKind kind)

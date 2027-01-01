@@ -9,7 +9,7 @@ Nodraw makes a picture out of nodes. Each node does one small thing: it makes a 
 1. Choose File > New.
 2. Right-click on the empty area of the nodes, and choose Shapes > Ellipse. A new node appears.
 3. Drag from the green dot at its right to the dot of Output. The picture shows your shape.
-4. Click on the node. The Inspector at the right shows its settings. Drag Width and Height.
+4. Click on the node. The Inspector at the right shows its settings. Drag Width and Height. For light and shadow, choose Round at Surface.
 5. Add Look > Colorize or Look > Material, and connect it between the two others. For your own color, choose Custom at Palette.
 6. Add another shape, and put both together with Place > Combine.
 7. Finish with Look > Outline, just before Output.
@@ -139,6 +139,7 @@ A box. Use it for walls, planks, blades, trunks and everything else with straigh
 |---|---|
 | Width, Height | The size in pixels |
 | Thickness | At full, it is filled. With a number, it is a frame that is as thick as this |
+| Surface | Flat has one even color. Round has light and shadow, as if it was a ball or a tube. A Material after it can change that |
 
 ```
 box = Rectangle width 22 height 14
@@ -152,6 +153,7 @@ A circle or an oval. Use it for heads, stones, leaves, coins and wheels.
 |---|---|
 | Width, Height | The size in pixels. If both are the same, it is a circle |
 | Thickness | At full, it is filled. With a number, it is a ring that is as thick as this |
+| Surface | Flat has one even color. Round has light and shadow, as if it was a ball or a tube. A Material after it can change that |
 
 ```
 ring = Ellipse width 24 height 24 thickness 4
@@ -167,6 +169,7 @@ A shape with 3 to 12 corners, or a star. Use it for gems, roofs, spikes and star
 | Corners | How many corners it has. For a star, how many tips |
 | Star | At 0, it has straight sides. The higher, the deeper it goes in between the tips |
 | Thickness | At full, it is filled. With a number, it is only a frame |
+| Surface | Flat has one even color. Round has light and shadow, as if it was a ball or a tube. A Material after it can change that |
 
 ```
 star = Polygon width 28 height 28 corners 5 star 0.5
@@ -185,6 +188,7 @@ When you select it, its points appear in the picture. Drag them. Right-click on 
 | Thickness | At full, it is filled. With a number, only the border stays |
 | Width | How wide the line is where it begins. Only for the lines |
 | End width | How wide it is at the other end. Pointed makes a tip. Only for the lines |
+| Surface | Flat has one even color. Round has light and shadow, as if it was a ball or a tube. A Material after it can change that |
 
 ```
 tail = Curve width 8 end_width 0
