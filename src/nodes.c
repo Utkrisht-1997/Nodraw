@@ -800,6 +800,9 @@ static Color to_color(double value)
 // has the first one.
 static void set_color(const double *settings, bool plain, Object *object)
 {
+    // The usual number takes the same way as the palettes, which can have eight levels.
+    const bool usual = plain || (settings[RAMP_DARKS] == 2 && settings[RAMP_LIGHTS] == 1);
+    const Ramp ramp = usual ? (Ramp){0} : ramp_make(settings);
     Color shades[PALETTE_SHADES];
     color_shades(to_color(settings[0]), shades);
     // Setting 0 is shade 2, the colour itself.
@@ -811,6 +814,7 @@ static void set_color(const double *settings, bool plain, Object *object)
     }
     for (int i = 0; i < object->count; i++) {
         memcpy(object->layers[i].own, shades, sizeof(shades));
+        object->layers[i].ramp = ramp;
         object->layers[i].gradient.steps = object->layers[i].painted = 0;
         object->layers[i].custom = true;
         object->layers[i].shine = plain ? 0 : settings[PALETTE_SHADES] / 100;
@@ -833,6 +837,7 @@ static bool run_material(const double *settings, const Value *const *inputs, Val
         if (material >= 0) {
             object->layers[i].material = (Material)material;
             memset(object->layers[i].own, 0, sizeof(object->layers[i].own));
+            object->layers[i].ramp.used = false;
             object->layers[i].custom = false;
             object->layers[i].painted = 0;
         }
@@ -1129,6 +1134,7 @@ static bool run_colorize(const double *settings, const Value *const *inputs, Val
         part->palette = to_palette(settings[0]);
         // The last node counts, so a color from an earlier one must go.
         memset(part->own, 0, sizeof(part->own));
+        part->ramp.used = false;
         part->gradient.steps = part->painted = 0;
         part->custom = false;
     }

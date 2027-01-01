@@ -480,7 +480,8 @@ Gives something a material and a form. It decides how the light looks on it.
 | Setting | What it does |
 |---|---|
 | Material | Steel, Gold, Leather, Wood, Stone, Glass, Cloth or Leaf. There are more ready ones, and those that you made in View > Palette. Custom takes your own colors. Keep material only changes the surface |
-| Color, Darkest, Dark, Brightest | Only for the material Custom: its color, and its three other shades. Nodraw makes those that you don't choose |
+| Color, Dark 1 to Dark 8, Light 1 to Light 8 | Only for the material Custom: its color and its shades. Add them as in Colorize |
+| Dark shades, Light shades | How many of them there are. The buttons change that |
 | Shine | Only for the material Custom: how strongly it glints in the light of a game |
 | Surface | Flat is a sheet. Ridge has an edge in the middle, like a blade. Round is like a ball. Bevel is flat with slanted edges. Custom is your own. Keep surface only changes the material |
 | Size | How far the round or slanted part goes in from the edge, in pixels |
@@ -535,7 +536,9 @@ Gives something your own color, with the right shades for light and shadow.
 |---|---|
 | Palette | The four shades from dark to bright. There are many ready ones, such as Leaf or Water, and those that you made in View > Palette. Custom takes your color. Plain takes it without any light and shadow. Classic and Fire give every material another color |
 | Color | The color. Click on it to choose another one, or to pick it from the picture |
-| Darkest, Dark, Brightest | The shades. Automatic means that Nodraw makes them from Color. Click on one to choose it yourself |
+| Light 1 to Light 8 | The shades on the side of the light. Click on + Light shade to add one, and on x to remove one. Automatic means that Nodraw makes it from Color. Click on it to choose it yourself |
+| Dark 1 to Dark 8 | The same for the side away from the light, with + Dark shade |
+| Dark shades, Light shades | How many of them there are. The buttons change that |
 | Shine | Only for the lamps in a game: how strongly it glints, like metal or water |
 
 If there are several of them one after the other, the last one counts.

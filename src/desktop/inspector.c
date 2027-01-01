@@ -1,27 +1,79 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "inspector.h"
 
+#include "ramp.h"
 #include "settings.h"
 
 #include <SDL3/SDL.h>
 #include <dcimgui.h>
 
+// A row with a shade, and a button that removes it. The color itself stays.
+static bool show_shade(Graph *graph, int index, int shade)
+{
+    const int setting = graph_first_shade(graph->nodes[index].kind) + ramp_setting(shade);
+    ImGui_TableNextRow();
+    ImGui_TableNextColumn();
+    bool changed = show_setting(graph, index, setting, false);
+    ImGui_TableNextColumn();
+    ImGui_PushIDInt(shade);
+    if (shade != 0 && ImGui_ButtonEx("x", (ImVec2){-1, 0})) {
+        graph_remove_shade(&graph->nodes[index], shade);
+        changed = true;
+    }
+    if (shade != 0) {
+        ImGui_SetItemTooltip("Removes this shade");
+    }
+    ImGui_PopID();
+    return changed;
+}
+
+static bool show_add_shade(Node *node, bool light)
+{
+    const double count = node->settings[graph_first_shade(node->kind) + (light ? RAMP_LIGHTS : RAMP_DARKS)];
+    ImGui_BeginDisabled(count >= RAMP_MOST);
+    const bool clicked = ImGui_ButtonEx(light ? "+ Light shade" : "+ Dark shade", (ImVec2){-1, 0});
+    ImGui_EndDisabled();
+    if (clicked) {
+        graph_add_shade(node, light);
+    }
+    return clicked;
+}
+
+// From the brightest to the darkest one, as on a ball with the light above it.
+static bool show_shades(Graph *graph, int index)
+{
+    Node *node = &graph->nodes[index];
+    const int first = graph_first_shade(node->kind);
+    bool changed = show_add_shade(node, true);
+    if (ImGui_BeginTable("shades", 2, 0)) {
+        ImGui_TableSetupColumnEx("shade", ImGuiTableColumnFlags_WidthStretch, 0, 0);
+        ImGui_TableSetupColumnEx("remove", ImGuiTableColumnFlags_WidthFixed, ImGui_GetFrameHeight(), 0);
+        for (int i = (int)node->settings[first + RAMP_LIGHTS]; i >= -(int)node->settings[first + RAMP_DARKS]; i--) {
+            changed = show_shade(graph, index, i) || changed;
+        }
+        ImGui_EndTable();
+    }
+    changed = show_add_shade(node, false) || changed;
+    return show_setting(graph, index, first + RAMP_SHINE, false) || changed;
+}
+
 bool show_settings(Graph *graph, int index)
 {
     bool changed = false;
+    const int first = graph_first_shade(graph->nodes[index].kind);
+    const bool shades = has_own_shades(&graph->nodes[index]);
     const bool material = graph->nodes[index].kind == NODE_MATERIAL;
     for (int i = 0; i < NODE_MAX_SETTINGS; i++) {
-        // The colors of a material come before its surface.
-        const int colors = NODE_MAX_SETTINGS - MATERIAL_COLORS;
-        const int setting = !material || i == 0 ? i : i <= colors ? MATERIAL_COLORS + i - 1 : i - colors;
-        if (setting_is_showable(&graph->nodes[index], setting)) {
-            changed = show_setting(graph, index, setting, false) || changed;
+        if (setting_is_showable(&graph->nodes[index], i) && !(shades && i >= first)) {
+            changed = show_setting(graph, index, i, false) || changed;
         }
+        // The colors of a material come before its surface.
+        changed = (i == 0 && shades && show_shades(graph, index)) || changed;
     }
     // It comes after the settings of an animation, which are not always there.
-    const int shades = 6;
-    if (graph->nodes[index].kind == NODE_OUTPUT && setting_count(&graph->nodes[index]) <= shades) {
-        changed = show_setting(graph, index, shades, false) || changed;
+    const int levels = 6;
+    if (graph->nodes[index].kind == NODE_OUTPUT && setting_count(&graph->nodes[index]) <= levels) {
+        changed = show_setting(graph, index, levels, false) || changed;
     }
     // The curve takes the place of all the heights.
     if (material && setting_is_used(&graph->nodes[index], FIRST_HEIGHT)) {

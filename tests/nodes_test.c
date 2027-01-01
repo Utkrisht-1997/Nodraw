@@ -117,7 +117,7 @@ static void check_own_color(void)
     const Value object = {.object = {&part, 1}};
     Value colored = {0}, golden = {0};
     // Pink, with a green of its own as the brightest shade.
-    const Node pink = {NODE_COLORIZE, .settings = {2, 0xF08CB4, -1, -1, 0x00FF10}};
+    const Node pink = {NODE_COLORIZE, .settings = {2, 0xF08CB4, -1, -1, 0x00FF10, 0, 2, 1}};
     bool ran = node_run(&pink, (const Value *[NODE_MAX_INPUTS]){&object}, &colored);
     Color expected[PALETTE_SHADES];
     color_shades((Color){240, 140, 180, 255}, expected);
@@ -131,7 +131,7 @@ static void check_own_color(void)
     value_free(NODE_MATERIAL, &golden);
 
     const Node own = {NODE_MATERIAL,
-        .settings = {MATERIAL_CUSTOM, 3, 6, [MATERIAL_COLORS] = 0xF08CB4, -1, -1, 0x00FF10, 50}};
+        .settings = {MATERIAL_CUSTOM, 3, 6, [MATERIAL_COLORS] = 0xF08CB4, -1, -1, 0x00FF10, 50, 2, 1}};
     ran = ran && node_run(&own, (const Value *[NODE_MAX_INPUTS]){&object}, &golden);
     const Part *made = &golden.object.layers[0];
     check(ran && memcmp(made->own, expected, sizeof(expected)) == 0 && made->shine == 0.5
@@ -244,6 +244,33 @@ static void check_nested(void)
     }
     check(levels == 5, "more than 1024 layers are refused");
     value_free(NODE_COMBINE, &object);
+}
+
+static void check_add_shades(void)
+{
+    static Graph graph;
+    Node *node = &graph.nodes[graph_add(&graph, NODE_COLORIZE)];
+    double *colors = node->settings + COLORIZE_COLORS;
+    graph_add_shade(node, false);
+    check(colors[RAMP_DARKS] == 3 && colors[RAMP_LIGHTS] == 1 && colors[RAMP_DARK_3] == -1, "a shade can be added");
+    colors[RAMP_DARK_1] = 0x300000;
+    colors[RAMP_DARK_3] = 0x100000;
+    node->keys[0] = (Key){COLORIZE_COLORS + RAMP_DARK_2, 1, KEY_EVEN, 5, 0};
+    node->keys[1] = (Key){COLORIZE_COLORS + RAMP_DARK_3, 2, KEY_EVEN, 7, 0};
+    node->key_count = 2;
+    graph_remove_shade(node, -2);
+    check(colors[RAMP_DARKS] == 2 && colors[RAMP_DARK_1] == 0x300000 && colors[RAMP_DARK_2] == 0x100000
+            && colors[RAMP_DARK_3] == -1, "without the second one, the third takes its place");
+    check(node->key_count == 1 && node->keys[0].setting == COLORIZE_COLORS + RAMP_DARK_2 && node->keys[0].value == 7,
+        "its animation moves with it");
+    graph_add_shade(node, false);
+    check(colors[RAMP_DARK_3] >= 0 && colors[RAMP_DARK_3] < 0x100000, "next to a chosen shade, a new one is darker");
+    for (int i = 0; i < 20; i++) {
+        graph_add_shade(node, true);
+    }
+    check(colors[RAMP_LIGHTS] == RAMP_MOST, "there are never more than eight");
+    graph_remove_shade(node, RAMP_MOST);
+    check(colors[RAMP_LIGHTS] == RAMP_MOST - 1 && colors[RAMP_DARKS] == 3, "and the last one can go too");
 }
 
 // A file from before this setting means round, but the same shape can be flat.
@@ -583,6 +610,7 @@ int main(void)
         check_taper(NODE_RECTANGLE, end);
     }
     check_many_layers();
+    check_add_shades();
     check_shape_surface();
     check_materials();
     check_custom_surface();

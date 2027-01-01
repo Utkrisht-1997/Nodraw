@@ -77,7 +77,8 @@ static const Shades *find_own(int *count)
 
 static bool is_used(const Shades *shades, const Node *node)
 {
-    bool same = node->settings[0] == CUSTOM;
+    bool same = node->settings[0] == CUSTOM && node->settings[1 + RAMP_DARKS] == 2
+        && node->settings[1 + RAMP_LIGHTS] == 1;
     for (int i = 0; i < VALUES; i++) {
         same = same && (int)node->settings[1 + i] == shades->values[i];
     }
@@ -87,6 +88,8 @@ static bool is_used(const Shades *shades, const Node *node)
 static void use(const Shades *shades, Node *node)
 {
     node->settings[0] = CUSTOM;
+    node->settings[1 + RAMP_DARKS] = 2;
+    node->settings[1 + RAMP_LIGHTS] = 1;
     for (int i = 0; i < VALUES; i++) {
         node->settings[1 + i] = shades->values[i];
     }
@@ -152,6 +155,10 @@ bool shades_choose(Node *node)
     static const char *const helps[] = {"Every material has its usual colors", "Every material has fiery colors",
         "Your own color", "Your own color, without any light and shadow"};
     for (int i = 0; i < (int)SDL_arraysize(helps); i++) {
+        // Custom can have a single color too, so this is only for older drawings.
+        if (i > CUSTOM && node->settings[0] != i) {
+            continue;
+        }
         choice = ImGui_SelectableEx(choices[i], choices[i] == title, 0, (ImVec2){0, 0}) ? i : choice;
         ImGui_SetItemTooltip("%s", helps[i]);
     }

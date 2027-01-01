@@ -19,7 +19,10 @@
 int dot_count(const Node *node);
 int setting_count(const Node *node);
 
-// Only Material and Curve can have some in between that do nothing.
+// Whether the user can add shades to its color.
+bool has_own_shades(const Node *node);
+
+// Some kinds have settings in between that do nothing.
 bool setting_is_used(const Node *node, int setting);
 double box_height(const Node *node);
 

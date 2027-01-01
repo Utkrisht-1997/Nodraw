@@ -3,13 +3,14 @@
 #define NODRAW_GRAPH_H
 
 #include "point.h"
+#include "ramp.h"
 
 #include <stdbool.h>
 #include <stddef.h>
 
 #define GRAPH_MAX_NODES 256
 #define NODE_MAX_INPUTS 32
-#define NODE_MAX_SETTINGS 12
+#define NODE_MAX_SETTINGS 27
 #define NODE_MAX_POINTS 24
 #define NODE_MAX_KEYS 48
 #define NODE_TEXT_SIZE 64
@@ -135,8 +136,8 @@ typedef struct {
     float from, to; // For a color, all that are between these two.
 } Range;
 
-// The choice of Material with its own colors, and the settings where these begin. They are the same as in Colorize.
-enum { MATERIAL_CUSTOM = 9, MATERIAL_COLORS = 7 };
+// The choices with their own colors, and the settings where these begin. Their order is that of ramp.h.
+enum { MATERIAL_CUSTOM = 9, MATERIAL_COLORS = 7, COLORIZE_CUSTOM = 2, COLORIZE_COLORS = 1 };
 
 // Each input holds the index of the node connected to it, or NO_NODE.
 typedef struct {
@@ -177,6 +178,14 @@ const NodeInfo *node_info(NodeKind kind);
 // Returns the new node's index, or NO_NODE if the graph is full. It is named after its kind,
 // with a number if there is already such a name.
 int graph_add(Graph *graph, NodeKind kind);
+
+// Where the colors of this kind begin, or -1 if it has none with shades.
+int graph_first_shade(NodeKind kind);
+
+// Adds a shade after the last dark or light one, if there is room, or removes one. -1 is the first dark one, and 1 is
+// the first light one. Only for the kinds above.
+void graph_add_shade(Node *node, bool light);
+void graph_remove_shade(Node *node, int shade);
 
 // The choices of Surface in a shape. Round comes first, because a file from before this setting means that.
 enum { SHAPE_ROUND, SHAPE_FLAT };

@@ -94,6 +94,13 @@ static bool read_settings(const char *text, double *settings)
     for (int i = 0; i < NODE_MAX_SETTINGS; i++) {
         char *end;
         settings[i] = SDL_strtod(text, &end);
+        // A file from before the shades could be added has fewer numbers.
+        if (end == text && i == MATERIAL_COLORS + RAMP_DARKS) {
+            for (; i < NODE_MAX_SETTINGS; i++) {
+                settings[i] = infos[i].start;
+            }
+            return true;
+        }
         const bool whole = infos[i].percent || settings[i] == SDL_floor(settings[i]);
         if (end == text || !whole || !(settings[i] >= infos[i].min && settings[i] <= infos[i].max)) {
             return false;
@@ -127,7 +134,8 @@ static void update_looks(void)
             look->settings[j] = j == 0 ? SDL_min(i + 1, MATERIAL_CUSTOM)
                 : j == 1               ? ready[i].surface
                 : j == 2               ? ready[i].size
-                : j < MATERIAL_COLORS || i < CHOICE_COUNT ? node_info(NODE_MATERIAL)->settings[j].start
+                : j < MATERIAL_COLORS || i < CHOICE_COUNT || j >= MATERIAL_COLORS + RAMP_DARKS
+                ? node_info(NODE_MATERIAL)->settings[j].start
                                                           : ready[i].colors[j - MATERIAL_COLORS];
         }
         count += !own || (text != NULL && read_settings(text, look->settings)) ? 1 : 0;

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "graph.h"
 
+#include "part.h"
+
 #include <stdio.h>
 #include <string.h>
 
@@ -31,6 +33,15 @@ static const char *const materials[] = {"Keep material", "Steel", "Gold", "Leath
     "Wood", "Stone", "Glass", "Cloth", "Leaf", "Custom", NULL};
 static const char *const shape_surfaces[] = {"Round", "Flat", NULL};
 static const char *const surfaces[] = {"Keep surface", "Flat", "Ridge", "Round", "Bevel", "Custom", NULL};
+
+#define SHADE_INFO(name) {name, -1, -1, 0xFFFFFF, NULL, true}
+// A color with its shades, in the order of ramp.h. A file without the two numbers has two dark ones and a light one.
+#define RAMP_INFOS {"Color", 0x9646BE, 0, 0xFFFFFF, NULL, true}, \
+    SHADE_INFO("Dark 2"), SHADE_INFO("Dark 1"), SHADE_INFO("Light 1"), {"Shine", 0, 0, 100, NULL, false, true}, \
+    {"Dark shades", 2, 0, RAMP_MOST}, {"Light shades", 1, 0, RAMP_MOST}, \
+    SHADE_INFO("Dark 3"), SHADE_INFO("Dark 4"), SHADE_INFO("Dark 5"), SHADE_INFO("Dark 6"), SHADE_INFO("Dark 7"), \
+    SHADE_INFO("Dark 8"), SHADE_INFO("Light 2"), SHADE_INFO("Light 3"), SHADE_INFO("Light 4"), \
+    SHADE_INFO("Light 5"), SHADE_INFO("Light 6"), SHADE_INFO("Light 7"), SHADE_INFO("Light 8")
 
 static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_RECTANGLE] = {"Rectangle", VALUE_PART, 0, {0},
@@ -88,9 +99,7 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
         {{"Material", 2, 0, MATERIAL_CUSTOM, materials}, {"Surface", 0, 0, 5, surfaces}, {"Size", 4, 1, 32},
             {"Edge", 0, 0, 100, NULL, false, true}, {"Near edge", 75, 0, 100, NULL, false, true},
             {"Near middle", 94, 0, 100, NULL, false, true}, {"Middle", 100, 0, 100, NULL, false, true},
-            [MATERIAL_COLORS] = {"Color", 0x9646BE, 0, 0xFFFFFF, NULL, true},
-            {"Darkest", -1, -1, 0xFFFFFF, NULL, true}, {"Dark", -1, -1, 0xFFFFFF, NULL, true},
-            {"Brightest", -1, -1, 0xFFFFFF, NULL, true}, {"Shine", 0, 0, 100, NULL, false, true}}},
+            [MATERIAL_COLORS] = RAMP_INFOS}},
     [NODE_EDGES] = {"Edges", VALUE_OBJECT, 1, {VALUE_OBJECT},
         {{"Top", 0, 0, 1, top_edges}, {"Right", 0, 0, 1, right_edges}, {"Bottom", 1, 0, 1, bottom_edges},
             {"Left", 0, 0, 1, left_edges}}},
@@ -99,9 +108,7 @@ static const NodeInfo infos[NODE_KIND_COUNT] = {
             {"Height", 4, 1, 64}, {"Seed", 1, 0, 9999},
             {"Color", 0xE84C5A, 0, 0xFFFFFF, NULL, true}}},
     [NODE_COLORIZE] = {"Colorize", VALUE_OBJECT, 1, {VALUE_OBJECT},
-        {{"Palette", 1, 0, 3, palettes}, {"Color", 0x9646BE, 0, 0xFFFFFF, NULL, true},
-            {"Darkest", -1, -1, 0xFFFFFF, NULL, true}, {"Dark", -1, -1, 0xFFFFFF, NULL, true},
-            {"Brightest", -1, -1, 0xFFFFFF, NULL, true}, {"Shine", 0, 0, 100, NULL, false, true}}},
+        {{"Palette", 1, 0, 3, palettes}, RAMP_INFOS}},
     [NODE_GRADIENT] = {"Gradient", VALUE_OBJECT, 1, {VALUE_OBJECT},
         {{"Kind", 0, 0, 1, gradients}, {"Start", 0x3B5DC9, 0, 0xFFFFFF, NULL, true},
             {"Middle", -1, -1, 0xFFFFFF, NULL, true}, {"End", 0xF4B41B, 0, 0xFFFFFF, NULL, true}, {"Steps", 6, 2, 16},
@@ -194,6 +201,58 @@ void graph_put(Graph *graph, int index, int group, const char *name)
     // The name may be the node's own.
     memmove(graph->nodes[index].name, name, strlen(name) + 1);
     make_unique(graph, index);
+}
+
+int graph_first_shade(NodeKind kind)
+{
+    return kind == NODE_COLORIZE ? COLORIZE_COLORS : kind == NODE_MATERIAL ? MATERIAL_COLORS : -1;
+}
+
+static int to_number(Color color)
+{
+    return color.r * 65536 + color.g * 256 + color.b;
+}
+
+void graph_add_shade(Node *node, bool light)
+{
+    double *colors = node->settings + graph_first_shade(node->kind);
+    double *count = &colors[light ? RAMP_LIGHTS : RAMP_DARKS];
+    if (*count >= RAMP_MOST) {
+        return;
+    }
+    const Ramp ramp = ramp_make(colors);
+    const int way = light ? 1 : -1;
+    bool chosen = false;
+    for (int i = 1; i <= *count; i++) {
+        chosen = chosen || colors[ramp_setting(way * i)] >= 0;
+    }
+    // Nodraw spreads those that it makes. But next to a chosen one, the new one must still be darker or brighter.
+    Color next[PALETTE_SHADES];
+    color_shades(ramp.colors[light ? ramp.darks + ramp.lights : 0], next);
+    *count += 1;
+    colors[ramp_setting(way * (int)*count)] = chosen ? to_number(next[light ? 3 : 1]) : -1;
+}
+
+void graph_remove_shade(Node *node, int shade)
+{
+    const int first = graph_first_shade(node->kind), way = shade > 0 ? 1 : -1;
+    double *count = &node->settings[first + (shade > 0 ? RAMP_LIGHTS : RAMP_DARKS)];
+    // Those further out move closer, with everything that belongs to them.
+    for (int i = shade; i * way <= *count; i += way) {
+        const int here = first + ramp_setting(i), next = i * way < *count ? first + ramp_setting(i + way) : -1;
+        node->settings[here] = next >= 0 ? node->settings[next] : -1;
+        node->ranges[here] = next >= 0 ? node->ranges[next] : (Range){0};
+        for (int j = node->key_count - 1; i == shade && j >= 0; j--) {
+            if (node->keys[j].setting == here) {
+                node->key_count--;
+                memmove(&node->keys[j], &node->keys[j + 1], (size_t)(node->key_count - j) * sizeof(Key));
+            }
+        }
+        for (int j = 0; next >= 0 && j < node->key_count; j++) {
+            node->keys[j].setting = (short)(node->keys[j].setting == next ? here : node->keys[j].setting);
+        }
+    }
+    *count -= 1;
 }
 
 int graph_shape_surface(NodeKind kind)
