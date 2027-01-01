@@ -451,7 +451,8 @@ bool shaded_outline(ShadedImage *shaded, Color color)
 // From -1 to 1 becomes 0 to 255.
 static uint8_t to_direction(double value)
 {
-    return (uint8_t)lround(127.5 + 127.5 * value);
+    // A little more than half, or systems would round what faces straight ahead to different numbers.
+    return (uint8_t)lround(127.500001 + 127.5 * value);
 }
 
 static Color to_normal(Light facing)

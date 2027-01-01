@@ -176,6 +176,16 @@ target_link_libraries(png_test PRIVATE engine)
 target_compile_definitions(png_test PRIVATE OUTPUT_DIR="${CMAKE_BINARY_DIR}")
 add_test(NAME png COMMAND png_test)
 
+# Every example must look exactly like its picture in tests/pictures.
+add_executable(pictures_test tests/pictures_test.c)
+target_link_libraries(pictures_test PRIVATE engine)
+target_compile_definitions(pictures_test PRIVATE SOURCE_DIR="${CMAKE_SOURCE_DIR}" OUTPUT_DIR="${CMAKE_BINARY_DIR}")
+file(GLOB examples CONFIGURE_DEPENDS examples/*.txt)
+foreach(path ${examples})
+  get_filename_component(example ${path} NAME_WE)
+  add_test(NAME looks_like_${example} COMMAND pictures_test ${example})
+endforeach()
+
 add_executable(point_test tests/point_test.c)
 target_link_libraries(point_test PRIVATE engine)
 add_test(NAME point COMMAND point_test)
