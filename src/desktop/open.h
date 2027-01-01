@@ -18,6 +18,7 @@ typedef enum {
     ANSWER_SAVE_COLORS,
     ANSWER_PAINTING,
     ANSWER_DRAWING,
+    ANSWER_UPDATE,
     ANSWER_COUNT,
 } Answer;
 

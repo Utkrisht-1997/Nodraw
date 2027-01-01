@@ -408,6 +408,20 @@ static void check_file(void)
         "a shape has no file");
 }
 
+// Another box takes the place of one between two nodes, and then the old one is removed.
+static void check_place(void)
+{
+    static Graph graph;
+    ReadError error;
+    check(graph_read(&graph, "a = Group\n  r = Rectangle\n  hide r\nend\nb = Group\n  e = Ellipse\nend\n"
+                             "m = Move a\nc = Combine b a\no = Output c\n", 0, &error), "two boxes can be read");
+    graph_take_place(&graph, 0, 2);
+    check(graph.nodes[4].inputs[0] == 3 && graph.nodes[5].inputs[0] == 3 && graph.nodes[5].inputs[1] == 3,
+        "all lines come from the other box");
+    check(graph.nodes[3].hidden && graph.nodes[1].group == 0 && graph_result(&graph, 0) == 1,
+        "it has the eye, and the old box still has its contents");
+}
+
 int main(void)
 {
     check_example("axe");
@@ -439,5 +453,6 @@ int main(void)
     check_random();
     check_originals();
     check_file();
+    check_place();
     return failures == 0 ? 0 : 1;
 }

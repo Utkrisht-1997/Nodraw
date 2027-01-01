@@ -74,6 +74,8 @@ Your node is also in the menu of the right click, under My nodes, so you can use
 
 File > Import as a node puts a whole drawing into this one. So you can draw a tree, a house and a mountain on their own, and put them together later. Connect the new node to a Move, and that one to a Combine. You can also drag the file into the window, or right-click and choose My nodes > From another drawing.
 
+When you have changed the file of the tree, right-click on its node and choose Update from tree.txt. Everything inside is replaced, and the lines stay. If there are more nodes from that file, Nodraw asks whether it should update all of them. It doesn't happen on its own, so an old picture never changes without you. Replace with a drawing takes another file.
+
 If you need the same tree several times, connect its node to several Move nodes. Double-click on it to change something inside. Take apart makes single nodes of it again.
 
 ## Animation

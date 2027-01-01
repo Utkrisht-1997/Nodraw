@@ -846,6 +846,7 @@ void editor_arrange(Editor *editor, Graph *graph, const Graph *saved)
     editor->framing = false;
     select_only(editor, NO_NODE);
     editor->renamed = NO_NODE;
+    editor->updated = NO_NODE;
     editor->source = NO_NODE;
     editor->target = NO_NODE;
     editor->message = "";
@@ -1029,6 +1030,22 @@ static bool show_vary_menu(Editor *editor, Graph *graph, int index)
     return changed;
 }
 
+// Lets the user replace what is inside of a box with a drawing.
+static void show_update_menu(Editor *editor, const Graph *graph, int box)
+{
+    // Otherwise its original would also need the new nodes.
+    const bool possible = editor->inside == NO_NODE || !editor->modifies;
+    const char *file = graph->nodes[box].text;
+    char label[NODE_TEXT_SIZE + 16];
+    SDL_snprintf(label, sizeof(label), "Update from %s", file);
+    const bool same = file[0] != '\0' && ImGui_MenuItemEx(label, NULL, false, possible);
+    const bool another = ImGui_MenuItemEx("Replace with a drawing...", NULL, false, possible);
+    if (same || another) {
+        editor->updated = box;
+        editor->updates_other = another;
+    }
+}
+
 // Renames, groups or deletes the selected nodes with a key or the menu of a right click.
 // Returns true if the graph changed.
 static bool change_node(Editor *editor, Graph *graph, Point mouse)
@@ -1076,6 +1093,9 @@ static bool change_node(Editor *editor, Graph *graph, Point mouse)
         }
         if (editor->selected != NO_NODE) {
             changed = show_vary_menu(editor, graph, editor->selected) || changed;
+        }
+        if (is_group) {
+            show_update_menu(editor, graph, editor->selected);
         }
         apart = is_group && ImGui_MenuItem("Take apart");
         chosen = ImGui_MenuItemEx("Delete", "Del", false, true) || pressed;
@@ -1217,12 +1237,13 @@ void editor_find_room(Editor *editor, const Graph *graph)
     editor->menu = room;
 }
 
-bool editor_add_drawing(Editor *editor, Graph *graph, Graph *other, const char *name, const char *file)
+// Copies that drawing as one box with this name. It is also in "My nodes" then. Returns the box, or NO_NODE.
+static int add_drawing(Editor *editor, Graph *graph, Graph *other, const char *name, const char *file)
 {
     static Point places[GRAPH_MAX_NODES];
     const int first = graph->count, box = group_drawing(editor, other);
     if (box == NO_NODE) {
-        return false;
+        return NO_NODE;
     }
     find_places(other, places);
     // Otherwise it keeps the name of a box.
@@ -1233,7 +1254,7 @@ bool editor_add_drawing(Editor *editor, Graph *graph, Graph *other, const char *
     const int added = graph_copy(graph, other, box, true);
     if (added == NO_NODE) {
         editor->message = "There is no room for so many nodes.";
-        return false;
+        return NO_NODE;
     }
     bool marked[GRAPH_MAX_NODES] = {false};
     marked[box] = true;
@@ -1247,7 +1268,129 @@ bool editor_add_drawing(Editor *editor, Graph *graph, Graph *other, const char *
     if (copy_node(editor, graph, added, true) == NO_NODE) {
         editor->message = "The menu has no room for this drawing, so you can't add it from there again.";
     }
-    return place_new(editor, graph, first, added, other->nodes[box].name);
+    return added;
+}
+
+bool editor_add_drawing(Editor *editor, Graph *graph, Graph *other, const char *name, const char *file)
+{
+    const int first = graph->count, added = add_drawing(editor, graph, other, name, file);
+    char own[NODE_NAME_SIZE];
+    SDL_strlcpy(own, added != NO_NODE ? graph->nodes[added].name : "", sizeof(own));
+    return added != NO_NODE && place_new(editor, graph, first, added, own);
+}
+
+int editor_count_drawings(const Graph *graph, int box)
+{
+    if (graph->nodes[box].text[0] == '\0') {
+        return 1;
+    }
+    int count = 0;
+    for (int i = 0; i < graph->count; i++) {
+        count += graph->nodes[i].kind == NODE_GROUP && SDL_strcmp(graph->nodes[i].text, graph->nodes[box].text) == 0;
+    }
+    return count;
+}
+
+// Removes a box with everything inside. Returns where the other node is after that.
+static int remove_box(Editor *editor, Graph *graph, int box, int other)
+{
+    bool marked[GRAPH_MAX_NODES] = {false};
+    marked[box] = true;
+    for (int i = 0; i < graph->count; i++) {
+        marked[i] = graph_is_marked(graph, i, marked);
+    }
+    while (editor->inside != NO_NODE && marked[editor->inside]) {
+        editor->inside = graph->nodes[editor->inside].group;
+    }
+    // From the last one, because every later node gets a new number.
+    for (int i = graph->count - 1; i >= 0; i--) {
+        if (marked[i]) {
+            graph_remove(graph, i);
+            editor->inside -= editor->inside > i;
+            other -= other > i;
+            SDL_memmove(&editor->places[i], &editor->places[i + 1], (size_t)(graph->count - i) * sizeof(Point));
+        }
+    }
+    return other;
+}
+
+// Removes this box from "My nodes", if nothing in the drawing was made from it anymore.
+static void forget_original(Graph *graph, int original)
+{
+    bool marked[GRAPH_MAX_NODES] = {false};
+    Graph *all = &originals.graph;
+    marked[original] = true;
+    if (all->nodes[original].group != NO_NODE) {
+        return;
+    }
+    for (int i = 0; i < all->count; i++) {
+        marked[i] = graph_is_marked(all, i, marked);
+    }
+    for (int i = 0; i < graph->count + all->count; i++) {
+        const int used = i < graph->count ? graph->nodes[i].original : all->nodes[i - graph->count].original;
+        if (used != NO_NODE && marked[used] && (i < graph->count || !marked[i - graph->count])) {
+            return;
+        }
+    }
+    for (int i = all->count - 1; i >= 0; i--) {
+        if (marked[i]) {
+            graph_remove_original(graph, all, i);
+            SDL_memmove(&originals.places[i], &originals.places[i + 1], (size_t)(all->count - i) * sizeof(Point));
+        }
+    }
+}
+
+bool editor_update_drawing(Editor *editor, Graph *graph, Graph *other, int box, const char *file, bool all)
+{
+    // No file has this name, so it finds the boxes that still have to be replaced.
+    static const char *const waiting = "\n";
+    char old[NODE_TEXT_SIZE], name[NODE_NAME_SIZE];
+    SDL_strlcpy(old, graph->nodes[box].text, sizeof(old));
+    for (int i = 0; i < graph->count; i++) {
+        Node *node = &graph->nodes[i];
+        if (i == box || (all && node->kind == NODE_GROUP && SDL_strcmp(node->text, old) == 0)) {
+            SDL_strlcpy(node->text, waiting, sizeof(node->text));
+        }
+    }
+    int updated = NO_NODE;
+    bool room = true;
+    for (int i = 0; i < graph->count; i++) {
+        if (SDL_strcmp(graph->nodes[i].text, waiting) != 0) {
+            continue;
+        }
+        SDL_strlcpy(name, graph->nodes[i].name, sizeof(name));
+        const int original = graph->nodes[i].original;
+        // The first one brings the drawing into "My nodes", and the others are copies from there.
+        const int again = updated != NO_NODE ? graph->nodes[updated].original : NO_NODE;
+        int added = !room ? NO_NODE : again != NO_NODE ? copy_node(editor, graph, again, false)
+            : add_drawing(editor, graph, other, name, file);
+        room = room && added != NO_NODE;
+        if (!room) {
+            SDL_strlcpy(graph->nodes[i].text, old, sizeof(old));
+            continue;
+        }
+        graph_take_place(graph, i, added);
+        editor->places[added] = editor->places[i];
+        added = remove_box(editor, graph, i, added);
+        graph_put(graph, added, graph->nodes[added].group, name);
+        if (original != NO_NODE && original < originals.graph.count) {
+            forget_original(graph, original);
+        }
+        const int kept = graph->nodes[added].original;
+        if (kept != NO_NODE) {
+            graph_put(&originals.graph, kept, NO_NODE, name);
+        }
+        updated = added;
+        i = -1;
+    }
+    if (updated != NO_NODE) {
+        editor->front = NO_NODE;
+        select_only(editor, updated);
+    }
+    if (!room) {
+        editor->message = "There is no room for so many nodes.";
+    }
+    return updated != NO_NODE;
 }
 
 // A right click on the background opens a menu with all nodes. Returns true if the user
