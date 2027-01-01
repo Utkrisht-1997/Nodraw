@@ -106,16 +106,17 @@ int sheet_shades(const Graph *graph)
 }
 
 // Returns the most shades that a pixel has, or 0 if all of them have the usual ones.
-static int find_most(const Image *counts)
+static int find_most(const Image *counts, bool *mixed)
 {
     const int base = RAMP_MOST + 1, usual = 2 * base + 1, even = base * base;
     int most = 0;
-    bool varied = false;
+    bool varied = *mixed = false;
     for (int i = 0; i < counts->width * counts->height; i++) {
-        const int count = 255 - counts->pixels[i].a;
+        const int code = 255 - counts->pixels[i].a, count = code > even ? code - even - 1 : code;
         const int all = count == even ? FINE_SHADES : count / base + 1 + count % base;
         if (counts->pixels[i].a > 0) {
-            varied = varied || (count != usual && count != even);
+            varied = varied || (code != usual && code != even);
+            *mixed = *mixed || code > even;
             most = all > most ? all : most;
         }
     }
@@ -124,14 +125,18 @@ static int find_most(const Image *counts)
 
 bool sheet_draw_shades(const Graph *graph, int result, Image *image)
 {
-    Image counts;
+    Image counts, widths = {0};
     Sheet sheet;
+    bool mixed = false;
     *image = (Image){0};
     bool made = sheet_draw(graph, result, DRAW_STEP_COUNTS, &counts, &sheet);
-    const int most = made ? find_most(&counts) : 0;
+    const int most = made ? find_most(&counts, &mixed) : 0;
     // The shader knows by the number of rows that the last one has the counts. So there are always more than eight.
     const int rows = most > FINE_SHADES ? most : most > 0 ? FINE_SHADES : sheet_shades(graph);
-    made = made && image_create(image, counts.width, counts.height * (most > 0 ? rows + 1 : rows));
+    // Before it, there is one with the widths, if something is checkered.
+    const int more = most > 0 ? 1 + mixed : 0;
+    made = made && (!mixed || sheet_draw(graph, result, DRAW_STEP_WIDTHS, &widths, &sheet))
+        && image_create(image, counts.width, counts.height * (rows + more));
     for (int i = 0; made && i < rows; i++) {
         Image one;
         made = sheet_draw(graph, result, (Drawing)((most > 0 ? DRAW_STEPS : DRAW_SHADES) + i), &one, &sheet);
@@ -141,9 +146,13 @@ bool sheet_draw_shades(const Graph *graph, int result, Image *image)
         image_free(&one);
     }
     if (made && most > 0) {
-        put_frame(image, &counts, 0, rows * counts.height, 1);
+        put_frame(image, &counts, 0, (rows + more - 1) * counts.height, 1);
+    }
+    if (made && mixed) {
+        put_frame(image, &widths, 0, rows * counts.height, 1);
     }
     image_free(&counts);
+    image_free(&widths);
     if (!made) {
         image_free(image);
     }

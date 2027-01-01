@@ -532,7 +532,7 @@ static Color to_counts(const ShadedImage *shaded, const ShadedPixel *pixel)
     const int counts = pixel->ramp.used ? base * pixel->ramp.darks + pixel->ramp.lights
         : shaded->fine                  ? even
                                         : base * 2 + 1;
-    return (Color){255, 255, 255, (uint8_t)(255 - counts)};
+    return (Color){255, 255, 255, (uint8_t)(255 - counts - (pixel->ramp.mixed > 0 ? even + 1 : 0))};
 }
 
 // All four shades of the palette are among the fine ones, and the color itself is in the lit half.
@@ -570,6 +570,8 @@ void shaded_draw(const ShadedImage *shaded, const Palette *palette, Drawing draw
                     : drawing == DRAW_HEIGHTS     ? to_height(pixel->height, shaded->width)
                     : drawing == DRAW_GLINTS      ? to_glint(pixel, color)
                     : drawing == DRAW_STEP_COUNTS ? to_counts(shaded, pixel)
+                    : drawing == DRAW_STEP_WIDTHS
+                    ? (Color){255, 255, 255, (uint8_t)(255 - lround(100 * pixel->ramp.mixed))}
                                                   : color);
         }
     }
