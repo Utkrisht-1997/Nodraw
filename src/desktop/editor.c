@@ -1217,7 +1217,7 @@ void editor_find_room(Editor *editor, const Graph *graph)
     editor->menu = room;
 }
 
-bool editor_add_drawing(Editor *editor, Graph *graph, Graph *other, const char *name)
+bool editor_add_drawing(Editor *editor, Graph *graph, Graph *other, const char *name, const char *file)
 {
     static Point places[GRAPH_MAX_NODES];
     const int first = graph->count, box = group_drawing(editor, other);
@@ -1227,6 +1227,9 @@ bool editor_add_drawing(Editor *editor, Graph *graph, Graph *other, const char *
     find_places(other, places);
     // Otherwise it keeps the name of a box.
     graph_rename(other, box, name);
+    Node *from = &other->nodes[box];
+    // A name that is cut off would be that of another file.
+    SDL_strlcpy(from->text, SDL_strlen(file) < sizeof(from->text) ? file : "", sizeof(from->text));
     const int added = graph_copy(graph, other, box, true);
     if (added == NO_NODE) {
         editor->message = "There is no room for so many nodes.";

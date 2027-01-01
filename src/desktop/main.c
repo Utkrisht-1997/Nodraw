@@ -680,7 +680,8 @@ static void use_drawing_file(App *app, const char *path)
         name[i] = letter == '.' ? '\0' : letter == '_' || letter == '-' ? ' ' : letter;
     }
     name[0] = (char)SDL_toupper((unsigned char)name[0]);
-    if (editor_add_drawing(&app->editor, &app->graph, &other, name)) {
+    if (editor_add_drawing(&app->editor, &app->graph, &other, name, open_file_name(path))) {
+        recent_add_imported(path);
         // It can be outside of what the window shows, unless the user has chosen the place.
         app->editor.fitted = app->shows_import;
         show_change(app);

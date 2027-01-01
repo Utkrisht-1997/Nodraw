@@ -78,8 +78,8 @@ void editor_restore(Editor *editor, const Graph *graph, const Graph *saved, int 
 bool show_nodes(Editor *editor, Graph *graph);
 
 // Adds a whole drawing as one box with this name, where the menu was, and puts it into "My nodes". Changes the other
-// graph. Returns false if that isn't possible. The user then sees why.
-bool editor_add_drawing(Editor *editor, Graph *graph, Graph *other, const char *name);
+// graph. Returns false if that isn't possible. The user then sees why. File is the name to remember where it came from.
+bool editor_add_drawing(Editor *editor, Graph *graph, Graph *other, const char *name, const char *file);
 
 // Puts that menu below all boxes that are visible now, for a drawing that doesn't come from the menu.
 void editor_find_room(Editor *editor, const Graph *graph);

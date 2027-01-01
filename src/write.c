@@ -273,6 +273,18 @@ static void add_keys(Writer *writer, const Node *node)
     }
 }
 
+// Adds a line such as "write title "Game over"".
+static void add_text(Writer *writer, const Node *node)
+{
+    start_line(writer, node->group, "write");
+    add_word(&writer->text, node->name);
+    add(&writer->text, " \"");
+    for (const char *letter = node->text; *letter != '\0'; letter++) {
+        add(&writer->text, *letter == '"' || *letter == '\\' ? "\\%c" : "%c", *letter);
+    }
+    add(&writer->text, "\"\n");
+}
+
 static void add_node(Writer *writer, int index)
 {
     Text *text = &writer->text;
@@ -329,13 +341,7 @@ static void add_node(Writer *writer, int index)
         add(text, "\n");
     }
     if (node->kind == NODE_TEXT) {
-        start_line(writer, node->group, "write");
-        add_word(text, node->name);
-        add(text, " \"");
-        for (const char *letter = node->text; *letter != '\0'; letter++) {
-            add(text, *letter == '"' || *letter == '\\' ? "\\%c" : "%c", *letter);
-        }
-        add(text, "\"\n");
+        add_text(writer, node);
     }
     for (int i = 0; i < NODE_MAX_SETTINGS; i++) {
         if (node->ranges[i].on) {
@@ -391,6 +397,9 @@ static void add_contents(Writer *writer, int group)
         start_line(writer, group, "end");
         add(&writer->text, "\n");
         writer->written[box] = true;
+        if (graph->nodes[box].text[0] != '\0') {
+            add_text(writer, &graph->nodes[box]);
+        }
         add_box(writer, box);
     }
 }
