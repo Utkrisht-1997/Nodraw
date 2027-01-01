@@ -39,8 +39,7 @@ static bool show_add_shade(Node *node, bool light)
     return clicked;
 }
 
-// From the brightest to the darkest one, as on a ball with the light above it.
-static bool show_shades(Graph *graph, int index)
+bool show_shades(Graph *graph, int index)
 {
     Node *node = &graph->nodes[index];
     const int first = graph_first_shade(node->kind);
