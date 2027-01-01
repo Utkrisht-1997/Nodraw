@@ -65,17 +65,28 @@ static void keep_known(Previews *previews, const Graph *graph, bool *missing)
     previews_clear(&before);
 }
 
-void previews_update(Previews *previews, SDL_Renderer *renderer, const Graph *graph)
+// Marks the nodes whose pictures are in the boxes of this group.
+static void find_seen(const Graph *graph, int inside, bool *seen)
 {
-    const bool drags = SDL_GetMouseState(NULL, NULL) != 0;
-    if (!previews->old || (drags && previews->needed > 10)) {
-        return;
+    for (int i = 0; i < graph->count; i++) {
+        const int result = graph->nodes[i].group == inside ? graph_result(graph, i) : NO_NODE;
+        if (result != NO_NODE) {
+            seen[result] = true;
+        }
     }
-    const Uint64 start = SDL_GetTicks();
+}
+
+// Makes the first few missing ones, and then they aren't missing anymore. Returns false if memory runs out.
+static bool make_some(Previews *previews, SDL_Renderer *renderer, const Graph *graph, bool *missing)
+{
+    enum { MOST = 8 };
     Image images[GRAPH_MAX_NODES];
-    bool missing[GRAPH_MAX_NODES];
-    keep_known(previews, graph, missing);
-    const bool ran = graph_run_every(graph, missing, images);
+    bool wanted[GRAPH_MAX_NODES] = {false};
+    for (int i = 0, count = 0; i < graph->count && count < MOST; i++) {
+        wanted[i] = missing[i];
+        count += missing[i];
+    }
+    const bool ran = graph_run_every(graph, wanted, images);
     for (int i = 0; i < graph->count; i++) {
         Image square;
         if (ran && images[i].pixels != NULL && cut_out(&images[i], &square)) {
@@ -83,10 +94,43 @@ void previews_update(Previews *previews, SDL_Renderer *renderer, const Graph *gr
             image_free(&square);
         }
         image_free(&images[i]);
+        missing[i] = missing[i] && !wanted[i];
+    }
+    return ran;
+}
+
+void previews_update(Previews *previews, SDL_Renderer *renderer, const Graph *graph, int inside)
+{
+    const bool drags = SDL_GetMouseState(NULL, NULL) != 0;
+    previews->old = previews->old || previews->inside != inside;
+    if (!previews->old || (drags && previews->needed > 10)) {
+        previews->more = false;
+        return;
+    }
+    const Uint64 start = SDL_GetTicks();
+    bool missing[GRAPH_MAX_NODES], seen[GRAPH_MAX_NODES] = {false};
+    keep_known(previews, graph, missing);
+    find_seen(graph, inside, seen);
+    bool ran = true, more = true;
+    for (int i = 0; i < graph->count; i++) {
+        // Without this, it would count as made when somebody looks at it later.
+        previews->signs[i] = missing[i] && !seen[i] ? 0 : previews->signs[i];
+        missing[i] = missing[i] && seen[i];
+    }
+    while (ran && more && SDL_GetTicks() - start < 50) {
+        ran = make_some(previews, renderer, graph, missing);
+        more = false;
+        for (int i = 0; i < graph->count; i++) {
+            more = more || missing[i];
+        }
+    }
+    for (int i = 0; i < graph->count; i++) {
+        previews->signs[i] = missing[i] ? 0 : previews->signs[i];
     }
     if (!ran) {
         previews_clear(previews);
     }
-    previews->old = false;
-    previews->needed = SDL_GetTicks() - start;
+    previews->needed = SDL_GetTicks() - start + (previews->more ? previews->needed : 0);
+    previews->more = previews->old = ran && more;
+    previews->inside = inside;
 }

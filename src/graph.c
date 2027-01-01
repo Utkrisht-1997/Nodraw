@@ -501,14 +501,18 @@ bool graph_group_dot(const Graph *graph, int group, int dot, int *node, int *inp
     for (int i = 0; i < graph->count * NODE_MAX_INPUTS; i++) {
         *node = i / NODE_MAX_INPUTS;
         *input = i % NODE_MAX_INPUTS;
+        // Asked first and only once for each node, because most of them are somewhere else.
+        if (*input == 0 && !graph_is_marked(graph, *node, marked)) {
+            i += NODE_MAX_INPUTS - 1;
+            continue;
+        }
         const Node *owner = &graph->nodes[*node];
         const int source = owner->inputs[*input];
         const NodeInfo *info = node_info(owner->kind);
         // Combine always has free inputs, and most nodes need no axis, so those say nothing.
         const bool spare = owner->kind == NODE_COMBINE || info->inputs[*input] == VALUE_AXIS;
         const bool free = spare ? owner->open[*input] : *input < info->input_count;
-        if ((source != NO_NODE || free) && graph_is_marked(graph, *node, marked)
-            && !graph_is_marked(graph, source, marked) && dot-- == 0) {
+        if ((source != NO_NODE || free) && !graph_is_marked(graph, source, marked) && dot-- == 0) {
             return true;
         }
     }
