@@ -19,7 +19,8 @@ typedef struct {
 // In the order of the menus.
 static const Entry entries[COMMAND_COUNT] = {
     [COMMAND_NEW] = {"File", "New", "Ctrl+N", SDLK_N, false, false},
-    [COMMAND_OPEN] = {"File", "Open...", "Ctrl+O", SDLK_O, false, true},
+    [COMMAND_OPEN] = {"File", "Open...", "Ctrl+O", SDLK_O, false, false},
+    [COMMAND_IMPORT] = {"File", "Import as a node...", "Ctrl+I", SDLK_I, false, true},
     [COMMAND_SAVE] = {"File", "Save", "Ctrl+S", SDLK_S, false, false},
     [COMMAND_SAVE_AS] = {"File", "Save as...", "Ctrl+Shift+S", SDLK_S, true, true},
     [COMMAND_EXPORT] = {"File", "Export...", "Ctrl+E", SDLK_E, false, false},

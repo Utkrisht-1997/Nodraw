@@ -81,6 +81,9 @@ bool show_nodes(Editor *editor, Graph *graph);
 // graph. Returns false if that isn't possible. The user then sees why.
 bool editor_add_drawing(Editor *editor, Graph *graph, Graph *other, const char *name);
 
+// Puts that menu below all boxes that are visible now, for a drawing that doesn't come from the menu.
+void editor_find_room(Editor *editor, const Graph *graph);
+
 // Then the Inspector is empty, and the tools for painting go away.
 void editor_select_nothing(Editor *editor);
 

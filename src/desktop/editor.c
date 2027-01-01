@@ -1202,6 +1202,21 @@ static int group_drawing(Editor *editor, Graph *graph)
         : graph_group(graph, chosen, editor->reason, sizeof(editor->reason));
 }
 
+void editor_find_room(Editor *editor, const Graph *graph)
+{
+    bool any = false;
+    Point room = {0, 0};
+    for (int i = 0; i < graph->count; i++) {
+        if (graph->nodes[i].group == editor->inside) {
+            const Point place = editor->places[i];
+            const double below = place.y + find_height(graph, i) + 24;
+            room = any ? (Point){SDL_min(room.x, place.x), SDL_max(room.y, below)} : (Point){place.x, below};
+            any = true;
+        }
+    }
+    editor->menu = room;
+}
+
 bool editor_add_drawing(Editor *editor, Graph *graph, Graph *other, const char *name)
 {
     static Point places[GRAPH_MAX_NODES];

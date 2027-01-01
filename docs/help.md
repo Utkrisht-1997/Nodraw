@@ -37,6 +37,7 @@ The easiest way to learn is to choose something under File > New from an example
 | Delete | Delete the selected nodes |
 | F1 | Help for the selected node |
 | Ctrl+N, Ctrl+O, Ctrl+S | New, open, save. The last files are under File > Open recent |
+| Ctrl+I | Put another drawing into this one, as a node |
 | Ctrl+Shift+S | Save as another file |
 | Ctrl+E | Export |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
@@ -71,7 +72,9 @@ Inside, right-click on a node and choose Show outside. Tick a setting, and it al
 
 Your node is also in the menu of the right click, under My nodes, so you can use it again. Every copy can have its own settings. What you change inside stays in this one, unless you tick Modify the original.
 
-My nodes > From another drawing puts a whole file into this one, as a node. Take apart makes single nodes of it again.
+File > Import as a node puts a whole drawing into this one. So you can draw a tree, a house and a mountain on their own, and put them together later. Connect the new node to a Move, and that one to a Combine. You can also drag the file into the window, or right-click and choose My nodes > From another drawing.
+
+If you need the same tree several times, connect its node to several Move nodes. Double-click on it to change something inside. Take apart makes single nodes of it again.
 
 ## Animation
 
