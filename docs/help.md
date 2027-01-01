@@ -125,7 +125,7 @@ File > Export saves everything you tick into a folder.
 
 For an animation, all frames are next to each other in one file. For a tileset, a panel or a font, there is a ready file for Godot too.
 
-The picture in Godot has the same colors as here. The lamps of your game only choose which shade each pixel has. To see it exactly as here, set the Color of the CanvasModulate to black, and give a DirectionalLight2D an Energy of 1, a Rotation of -45 and a Height of 0.41.
+The picture in Godot has the same colors as here, however many shades an object has. The lamps of your game only choose which shade each pixel has. To see it exactly as here, set the Color of the CanvasModulate to black, and give a DirectionalLight2D an Energy of 1, a Rotation of -45 and a Height of 0.41.
 
 If the lamps of your game do the light, the shading from Nodraw isn't in the picture for the colors, so nothing is lit twice. File > Export layers saves each layer as its own file.
 

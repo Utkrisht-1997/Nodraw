@@ -50,8 +50,35 @@ static void check_shades(const char *kind, int shades)
     image_free(&all);
 }
 
+static void check_varied(void)
+{
+    Image all = {0};
+    Sheet sheet;
+    Image image = {0};
+    read("b = Ellipse width 24 height 24\nm = Colorize b palette Custom color 255 dark_shades 5 light_shades 4\n"
+        "s = Rectangle width 30 height 6\nk = Combine s m\nl = Outline k\no = Output l width 32 height 32\n");
+    const bool made = sheet_draw(&graph, graph_output(&graph), DRAW_FINISHED, &image, &sheet)
+        && sheet_draw_shades(&graph, graph_output(&graph), &all);
+    check(made && all.height == 11 * 32, "a ball with ten shades has ten rows, and one that says how many there are");
+    int own = 0, usual = 0, wrong = 0;
+    for (int i = 0; made && i < 32 * 32; i++) {
+        const int counts = all.pixels[10 * 32 * 32 + i].a;
+        bool found = image.pixels[i].a == 0;
+        for (int j = 0; j < 10; j++) {
+            found = found || memcmp(&all.pixels[j * 32 * 32 + i], &image.pixels[i], sizeof(Color)) == 0;
+        }
+        wrong += !found || (counts == 0) != (image.pixels[i].a == 0);
+        own += counts == 255 - 5 * 9 - 4;
+        usual += counts == 255 - 2 * 9 - 1;
+    }
+    check(own > 400 && usual > 50 && wrong == 0, "every pixel knows its own number, and has its color in a row");
+    image_free(&image);
+    image_free(&all);
+}
+
 int main(void)
 {
+    check_varied();
     check_shades("Four_levels", 4);
     check_shades("Eight_levels", 8);
     // A square that moves two pixels to the right in every frame.

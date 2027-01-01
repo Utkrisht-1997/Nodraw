@@ -516,9 +516,19 @@ static Color find_ramp_color(const ShadedImage *shaded, const ShadedPixel *pixel
     const int patch = pixel->patch * ramp_jump(ramp);
     const int step = drawing == DRAW_COLORS ? ramp->darks + patch
         : drawing == DRAW_GLINTS            ? steps - 1
+        : drawing >= DRAW_STEPS             ? limit_step((int)drawing - DRAW_STEPS, steps) + patch
         : drawing >= DRAW_SHADES            ? ramp_step(ramp, ((int)drawing - DRAW_SHADES + 0.5) / levels) + patch
                                             : pixel->step;
     return ramp->colors[limit_step(step, steps)];
+}
+
+static Color to_counts(const ShadedImage *shaded, const ShadedPixel *pixel)
+{
+    const int base = RAMP_MOST + 1, even = base * base;
+    const int counts = pixel->ramp.used ? base * pixel->ramp.darks + pixel->ramp.lights
+        : shaded->fine                  ? even
+                                        : base * 2 + 1;
+    return (Color){255, 255, 255, (uint8_t)(255 - counts)};
 }
 
 // All four shades of the palette are among the fine ones, and the color itself is in the lit half.
@@ -539,10 +549,11 @@ void shaded_draw(const ShadedImage *shaded, const Palette *palette, Drawing draw
         // Shade 2 is the color itself.
         const bool fine = shaded->fine && (drawing == DRAW_FINISHED || drawing >= DRAW_SHADES);
         const int steps = shaded->fine ? FINE_SHADES : PALETTE_SHADES;
+        const int level = (int)drawing - (drawing >= DRAW_STEPS ? DRAW_STEPS : DRAW_SHADES);
         const int step = drawing == DRAW_COLORS ? 2 + pixel->patch
             : drawing == DRAW_GLINTS            ? PALETTE_SHADES - 1
             : drawing >= DRAW_SHADES
-            ? limit_step((int)drawing - DRAW_SHADES + pixel->patch * palette_step(shaded, pixel), steps)
+            ? limit_step(limit_step(level, steps) + pixel->patch * palette_step(shaded, pixel), steps)
                                                 : pixel->step;
         const Color *shades = pixel->own[0].a > 0 ? pixel->own : palette->colors[pixel->material];
         // For the drawings without colors, a fine step can be too large.
@@ -551,10 +562,11 @@ void shaded_draw(const ShadedImage *shaded, const Palette *palette, Drawing draw
                                              : shades[limit_step(step, PALETTE_SHADES)];
         if (pixel->filled) {
             image_set(image, i % shaded->width, i / shaded->width,
-                drawing == DRAW_NORMALS       ? to_normal(pixel->facing)
-                    : drawing == DRAW_HEIGHTS ? to_height(pixel->height, shaded->width)
-                    : drawing == DRAW_GLINTS  ? to_glint(pixel, color)
-                                              : color);
+                drawing == DRAW_NORMALS           ? to_normal(pixel->facing)
+                    : drawing == DRAW_HEIGHTS     ? to_height(pixel->height, shaded->width)
+                    : drawing == DRAW_GLINTS      ? to_glint(pixel, color)
+                    : drawing == DRAW_STEP_COUNTS ? to_counts(shaded, pixel)
+                                                  : color);
         }
     }
 }

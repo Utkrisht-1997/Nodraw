@@ -160,6 +160,10 @@ typedef enum {
     DRAW_GLINTS,  // The color of a glint. The less transparent it is, the smaller is the glint.
     DRAW_SHADES,  // As if the light had the same brightness everywhere: DRAW_SHADES + 1 is one step brighter.
     DRAWING_COUNT,
+    // For objects with their own number of shades: DRAW_STEPS + 1 has the second darkest shade of every pixel.
+    DRAW_STEPS = DRAW_SHADES + FINE_SHADES,
+    // How many there are. The alpha is 255 - 9 * dark shades - light shades, and 174 for eight even ones.
+    DRAW_STEP_COUNTS = DRAW_STEPS + 2 * RAMP_MOST + 1,
 } Drawing;
 
 // Pixels of the image where nothing is shaded are left alone.

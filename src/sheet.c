@@ -105,21 +105,45 @@ int sheet_shades(const Graph *graph)
     return PALETTE_SHADES;
 }
 
+// Returns the most shades that a pixel has, or 0 if all of them have the usual ones.
+static int find_most(const Image *counts)
+{
+    const int base = RAMP_MOST + 1, usual = 2 * base + 1, even = base * base;
+    int most = 0;
+    bool varied = false;
+    for (int i = 0; i < counts->width * counts->height; i++) {
+        const int count = 255 - counts->pixels[i].a;
+        const int all = count == even ? FINE_SHADES : count / base + 1 + count % base;
+        if (counts->pixels[i].a > 0) {
+            varied = varied || (count != usual && count != even);
+            most = all > most ? all : most;
+        }
+    }
+    return varied ? most : 0;
+}
+
 bool sheet_draw_shades(const Graph *graph, int result, Image *image)
 {
-    const int shades = sheet_shades(graph);
-    bool made = true;
+    Image counts;
+    Sheet sheet;
     *image = (Image){0};
-    for (int i = 0; made && i < shades; i++) {
+    bool made = sheet_draw(graph, result, DRAW_STEP_COUNTS, &counts, &sheet);
+    const int most = made ? find_most(&counts) : 0;
+    // The shader knows by the number of rows that the last one has the counts. So there are always more than eight.
+    const int rows = most > FINE_SHADES ? most : most > 0 ? FINE_SHADES : sheet_shades(graph);
+    made = made && image_create(image, counts.width, counts.height * (most > 0 ? rows + 1 : rows));
+    for (int i = 0; made && i < rows; i++) {
         Image one;
-        Sheet sheet;
-        made = sheet_draw(graph, result, (Drawing)(DRAW_SHADES + i), &one, &sheet)
-            && (i > 0 || image_create(image, one.width, one.height * shades));
+        made = sheet_draw(graph, result, (Drawing)((most > 0 ? DRAW_STEPS : DRAW_SHADES) + i), &one, &sheet);
         if (made) {
             put_frame(image, &one, 0, i * one.height, 1);
         }
         image_free(&one);
     }
+    if (made && most > 0) {
+        put_frame(image, &counts, 0, rows * counts.height, 1);
+    }
+    image_free(&counts);
     if (!made) {
         image_free(image);
     }
