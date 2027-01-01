@@ -178,6 +178,18 @@ void shaded_free(ShadedImage *shaded)
     *shaded = (ShadedImage){0};
 }
 
+void shaded_use(ShadedImage *shaded, int x, int y)
+{
+    Area *used = &shaded->used;
+    if (used->right == 0) {
+        *used = (Area){x, x + 1, y, y + 1};
+    }
+    used->left = x < used->left ? x : used->left;
+    used->right = x >= used->right ? x + 1 : used->right;
+    used->top = y < used->top ? y : used->top;
+    used->bottom = y >= used->bottom ? y + 1 : used->bottom;
+}
+
 // Returns -1 outside, unless the picture is repeated there.
 static int wrap(int place, int size, bool repeated)
 {
@@ -209,18 +221,13 @@ static double find_gap(const ShadedPixel *behind, int crown, double raised)
     return behind->crown == crown && crown > 0 ? 1 : 1 + raised;
 }
 
-// The pixels that a shape can reach, up to but without right and bottom. If the picture is repeated, they can be
-// outside of it.
-typedef struct {
-    int left, right, top, bottom;
-} Range;
-
-static Range find_range(const ShadedImage *shaded, const Shape *shape)
+// The pixels that a shape can reach. If the picture is repeated, they can be outside of it.
+static Area find_range(const ShadedImage *shaded, const Shape *shape)
 {
     // A limit, because a large shape could go around a small tile many times.
     const int more_x = shaded->across ? 8 * shaded->width : 0, more_y = shaded->down ? 8 * shaded->height : 0;
     const int right = shaded->width + more_x, bottom = shaded->height + more_y;
-    Range range = {right, -more_x, bottom, -more_y};
+    Area range = {right, -more_x, bottom, -more_y};
     for (int i = 0; i < shape->count; i++) {
         // Limited before it becomes an int, because a shape can be very far away.
         const double x = fmax(-more_x, fmin(right, shape->points[i].x));
@@ -234,7 +241,7 @@ static Range find_range(const ShadedImage *shaded, const Shape *shape)
 }
 
 // How far to lift the part, so that it lies on what it covers without going through it.
-static double find_below(const ShadedImage *shaded, const Part *part, Range range)
+static double find_below(const ShadedImage *shaded, const Part *part, Area range)
 {
     double below = part->raised;
     const int width = range.right - range.left, height = range.bottom - range.top;
@@ -301,14 +308,16 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
     if (part->hidden) {
         return;
     }
-    const Range range = find_range(shaded, &part->shape);
+    const Area range = find_range(shaded, &part->shape);
     const double below = find_below(shaded, part, range);
     for (int y = range.top; y < range.bottom; y++) {
         for (int x = range.left; x < range.right; x++) {
             const Point middle = {x + 0.5, y + 0.5};
             if (shape_contains(&part->shape, middle)) {
                 const Light facing = shade_facing(part->surface, &part->shape, middle);
-                ShadedPixel *pixel = &shaded->pixels[find_pixel(shaded, x, y)];
+                const int index = find_pixel(shaded, x, y);
+                ShadedPixel *pixel = &shaded->pixels[index];
+                shaded_use(shaded, index % shaded->width, index / shaded->width);
                 const int patch = find_patch(part, middle);
                 *pixel = (ShadedPixel){true, part->material, 0, patch,
                     .shadow = part->shadow, .crown = part->crown, .raised = part->raised,
@@ -369,23 +378,30 @@ static void throw_shadow(ShadedImage *shaded, const ShadedPixel *from, int x, in
 
 void shaded_cover(ShadedImage *shaded, const ShadedImage *front)
 {
-    const int count = shaded->width * shaded->height;
+    const Area area = front->used;
     double below = 0;
-    for (int i = 0; i < count; i++) {
-        // The line is part of the front, but it would lift a ball as if that were a box.
-        if (front->pixels[i].filled && !front->pixels[i].line && shaded->pixels[i].filled) {
-            const ShadedPixel *pixel = &front->pixels[i];
-            const double gap = find_gap(&shaded->pixels[i], pixel->crown, pixel->raised);
-            below = fmax(below, shaded->pixels[i].height + gap - pixel->height);
-        }
-        if (front->pixels[i].filled && (front->pixels[i].shadow_x != 0 || front->pixels[i].shadow_y != 0)) {
-            throw_shadow(shaded, &front->pixels[i], i % shaded->width, i / shaded->width);
+    for (int y = area.top; y < area.bottom; y++) {
+        for (int x = area.left; x < area.right; x++) {
+            const ShadedPixel *pixel = &front->pixels[y * front->width + x];
+            const ShadedPixel *behind = &shaded->pixels[y * shaded->width + x];
+            // The line is part of the front, but it would lift a ball as if that were a box.
+            if (pixel->filled && !pixel->line && behind->filled) {
+                const double gap = find_gap(behind, pixel->crown, pixel->raised);
+                below = fmax(below, behind->height + gap - pixel->height);
+            }
+            if (pixel->filled && (pixel->shadow_x != 0 || pixel->shadow_y != 0)) {
+                throw_shadow(shaded, pixel, x, y);
+            }
         }
     }
-    for (int i = 0; i < count; i++) {
-        if (front->pixels[i].filled) {
-            shaded->pixels[i] = front->pixels[i];
-            shaded->pixels[i].height += below;
+    for (int y = area.top; y < area.bottom; y++) {
+        for (int x = area.left; x < area.right; x++) {
+            const int i = y * shaded->width + x;
+            if (front->pixels[i].filled) {
+                shaded->pixels[i] = front->pixels[i];
+                shaded->pixels[i].height += below;
+                shaded_use(shaded, x, y);
+            }
         }
     }
 }
@@ -419,7 +435,11 @@ static bool copy_shaded(ShadedImage *copy, const ShadedImage *shaded)
     if (!shaded_create_like(copy, shaded)) {
         return false;
     }
-    memcpy(copy->pixels, shaded->pixels, (size_t)shaded->width * shaded->height * sizeof(ShadedPixel));
+    const Area area = copy->used = shaded->used;
+    for (int y = area.top; y < area.bottom; y++) {
+        const int first = y * shaded->width + area.left;
+        memcpy(&copy->pixels[first], &shaded->pixels[first], (size_t)(area.right - area.left) * sizeof(ShadedPixel));
+    }
     return true;
 }
 
@@ -430,14 +450,29 @@ bool shaded_clean(ShadedImage *shaded)
     if (!copy_shaded(&before, shaded)) {
         return false;
     }
-    for (int i = 0; i < shaded->width * shaded->height; i++) {
-        const int x = i % shaded->width, y = i / shaded->width;
-        if (!before.pixels[i].letter && count_sides(&before, x, y) == 0 && count_corners(&before, x, y) <= 1) {
-            shaded->pixels[i] = (ShadedPixel){0};
+    for (int y = before.used.top; y < before.used.bottom; y++) {
+        for (int x = before.used.left; x < before.used.right; x++) {
+            const int i = y * shaded->width + x;
+            if (before.pixels[i].filled && !before.pixels[i].letter && count_sides(&before, x, y) == 0
+                && count_corners(&before, x, y) <= 1) {
+                shaded->pixels[i] = (ShadedPixel){0};
+            }
         }
     }
     shaded_free(&before);
     return true;
+}
+
+// One pixel more on each side. Where the picture is repeated, that can be on its other side.
+static Area find_around(const ShadedImage *shaded)
+{
+    const Area used = shaded->used;
+    const bool all_x = shaded->across && (used.left == 0 || used.right == shaded->width);
+    const bool all_y = shaded->down && (used.top == 0 || used.bottom == shaded->height);
+    return (Area){all_x || used.left == 0 ? 0 : used.left - 1,
+        all_x || used.right == shaded->width ? shaded->width : used.right + 1,
+        all_y || used.top == 0 ? 0 : used.top - 1,
+        all_y || used.bottom == shaded->height ? shaded->height : used.bottom + 1};
 }
 
 bool shaded_outline(ShadedImage *shaded, Color color)
@@ -448,13 +483,17 @@ bool shaded_outline(ShadedImage *shaded, Color color)
         return false;
     }
     const ShadedPixel line = {.filled = true, .own = {color, color, color, color}, .line = true};
-    for (int i = 0; i < shaded->width * shaded->height; i++) {
-        const int x = i % shaded->width, y = i / shaded->width;
-        const bool beside = is_art(&before, x - 1, y) || is_art(&before, x + 1, y)
-            || is_art(&before, x, y - 1) || is_art(&before, x, y + 1);
-        const bool outside = count_sides(&before, x, y) + count_corners(&before, x, y) < 8;
-        if (before.pixels[i].line ? outside : beside && !before.pixels[i].filled) {
-            shaded->pixels[i] = line;
+    const Area area = find_around(&before);
+    for (int y = area.top; y < area.bottom; y++) {
+        for (int x = area.left; x < area.right; x++) {
+            const ShadedPixel *pixel = &before.pixels[y * shaded->width + x];
+            const bool beside = is_art(&before, x - 1, y) || is_art(&before, x + 1, y)
+                || is_art(&before, x, y - 1) || is_art(&before, x, y + 1);
+            const bool outside = count_sides(&before, x, y) + count_corners(&before, x, y) < 8;
+            if (pixel->line ? outside : beside && !pixel->filled) {
+                shaded->pixels[y * shaded->width + x] = line;
+                shaded_use(shaded, x, y);
+            }
         }
     }
     shaded_free(&before);

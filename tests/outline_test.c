@@ -17,6 +17,12 @@ static ShadedPixel *pixel_at(const ShadedImage *shaded, int x, int y)
     return &shaded->pixels[y * shaded->width + x];
 }
 
+static void fill(ShadedImage *shaded, int x, int y)
+{
+    pixel_at(shaded, x, y)->filled = true;
+    shaded_use(shaded, x, y);
+}
+
 static bool is_dark(const ShadedImage *shaded, int x, int y)
 {
     return pixel_at(shaded, x, y)->line && pixel_at(shaded, x, y)->own[0].b == DARK.b;
@@ -29,9 +35,9 @@ static void check_dots(void)
         failures++;
         return;
     }
-    pixel_at(&image, 2, 2)->filled = true;
-    pixel_at(&image, 3, 2)->filled = true;
-    pixel_at(&image, 7, 0)->filled = true;
+    fill(&image, 2, 2);
+    fill(&image, 3, 2);
+    fill(&image, 7, 0);
     check(shaded_outline(&image, DARK), "an outline can be added");
 
     for (int y = 0; y < image.height; y++) {
@@ -67,7 +73,9 @@ static void check_loose(void)
     }
     for (int y = 0; y < 7; y++) {
         for (int x = 0; x < 10; x++) {
-            pixel_at(&image, x, y)->filled = art[y][x] == '#';
+            if (art[y][x] == '#') {
+                fill(&image, x, y);
+            }
         }
     }
     check(shaded_clean(&image), "loose pixels can be removed");
