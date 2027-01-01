@@ -482,6 +482,7 @@ Gives something a material and a form. It decides how the light looks on it.
 | Material | Steel, Gold, Leather, Wood, Stone, Glass, Cloth or Leaf. There are more ready ones, and those that you made in View > Palette. Custom takes your own colors. Keep material only changes the surface |
 | Color, Dark 1 to Dark 8, Light 1 to Light 8 | Only for the material Custom: its color and its shades. Add them as in Colorize |
 | Dark shades, Light shades | How many of them there are. The buttons change that |
+| Edges, Width | Only for Custom: how two shades meet, as in Colorize |
 | Shine | Only for the material Custom: how strongly it glints in the light of a game |
 | Surface | Flat is a sheet. Ridge has an edge in the middle, like a blade. Round is like a ball. Bevel is flat with slanted edges. Custom is your own. Keep surface only changes the material |
 | Size | How far the round or slanted part goes in from the edge, in pixels |
@@ -540,6 +541,8 @@ Gives something your own color, with the right shades for light and shadow.
 | Dark 1 to Dark 8 | The same for the side away from the light, with + Dark shade |
 | Dark shades, Light shades | How many of them there are. The buttons change that |
 | Shine | Only for the lamps in a game: how strongly it glints, like metal or water |
+| Edges | Clear edges has a line between two shades. Checkered mixes them like a chessboard, which looks like a shade in between. It is best for things that don't move, because the pattern stays in its place |
+| Width | Only for Checkered: how much of a shade is mixed |
 
 If there are several of them one after the other, the last one counts.
 

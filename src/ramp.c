@@ -25,7 +25,8 @@ static Color mix(Color a, Color b, double part)
 
 Ramp ramp_make(const double *settings)
 {
-    Ramp ramp = {true, (int)settings[RAMP_DARKS], (int)settings[RAMP_LIGHTS], {{0}}};
+    Ramp ramp = {.used = true, .darks = (int)settings[RAMP_DARKS], .lights = (int)settings[RAMP_LIGHTS]};
+    ramp.mixed = settings[RAMP_EDGES] == 1 ? settings[RAMP_WIDTH] / 100 : 0;
     Color made[PALETTE_SHADES];
     color_shades(to_color(settings[RAMP_COLOR]), made);
     for (int i = -ramp.darks; i <= ramp.lights; i++) {
@@ -41,15 +42,31 @@ Ramp ramp_make(const double *settings)
     return ramp;
 }
 
-int ramp_step(const Ramp *ramp, double brightness)
+// The step with what comes after the point, so that 2.5 is the middle of shade 2.
+static double find_place(const Ramp *ramp, double brightness)
 {
     // With two dark shades and a light one, each has a quarter, as in the palettes of the materials.
     const double color = 0.5, light = 0.75;
-    if (brightness < color) {
-        return (int)floor(fmax(brightness, 0) / color * ramp->darks);
-    }
-    const int more = brightness < light ? 0 : 1 + (int)floor((brightness - light) / (1 - light) * ramp->lights);
-    return ramp->darks + (more < ramp->lights ? more : ramp->lights);
+    return brightness < color ? fmax(brightness, 0) / color * ramp->darks
+        : brightness < light  ? ramp->darks + (brightness - color) / (light - color)
+                              : ramp->darks + 1 + (brightness - light) / (1 - light) * ramp->lights;
+}
+
+static int limit(const Ramp *ramp, double step)
+{
+    return (int)fmin(fmax(step, 0), ramp->darks + ramp->lights);
+}
+
+int ramp_step(const Ramp *ramp, double brightness)
+{
+    return limit(ramp, floor(find_place(ramp, brightness)));
+}
+
+int ramp_mixed_step(const Ramp *ramp, double brightness, int x, int y)
+{
+    const double place = find_place(ramp, brightness), edge = floor(place + 0.5);
+    const bool near = fabs(place - edge) < ramp->mixed / 2;
+    return limit(ramp, near ? edge - (x + y) % 2 : floor(place));
 }
 
 int ramp_jump(const Ramp *ramp)

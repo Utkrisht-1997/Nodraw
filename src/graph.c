@@ -41,7 +41,8 @@ static const char *const surfaces[] = {"Keep surface", "Flat", "Ridge", "Round",
     {"Dark shades", 2, 0, RAMP_MOST}, {"Light shades", 1, 0, RAMP_MOST}, \
     SHADE_INFO("Dark 3"), SHADE_INFO("Dark 4"), SHADE_INFO("Dark 5"), SHADE_INFO("Dark 6"), SHADE_INFO("Dark 7"), \
     SHADE_INFO("Dark 8"), SHADE_INFO("Light 2"), SHADE_INFO("Light 3"), SHADE_INFO("Light 4"), \
-    SHADE_INFO("Light 5"), SHADE_INFO("Light 6"), SHADE_INFO("Light 7"), SHADE_INFO("Light 8")
+    SHADE_INFO("Light 5"), SHADE_INFO("Light 6"), SHADE_INFO("Light 7"), SHADE_INFO("Light 8"), \
+    {"Edges", 0, 0, 1, gradient_edges}, {"Width", 50, 10, 100, NULL, false, true}
 
 static const NodeInfo infos[NODE_KIND_COUNT] = {
     [NODE_RECTANGLE] = {"Rectangle", VALUE_PART, 0, {0},

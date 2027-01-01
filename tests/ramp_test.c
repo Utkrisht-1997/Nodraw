@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "part.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -62,6 +63,17 @@ int main(void)
     check(middle, "the front always has the color itself, and both ends are used");
     check(gray, "every shade is brighter than the one before");
 
+    Ramp mixed = make(2, 1);
+    mixed.mixed = 0.5;
+    bool pattern = true;
+    for (int i = 0; i < 400; i++) {
+        const double brightness = (i + 0.5) / 400, edge = floor(brightness * 4 + 0.5);
+        const int a = ramp_mixed_step(&mixed, brightness, 4, 7), b = ramp_mixed_step(&mixed, brightness, 5, 7);
+        const bool near = fabs(brightness * 4 - edge) < 0.25 && edge > 0 && edge < 4;
+        pattern = pattern && (near ? a == edge - 1 && b == edge : a == b && a == ramp_step(&usual, brightness));
+    }
+    check(pattern, "half of every shade is a chessboard with the next one");
+
     ShadedImage shaded;
     Image image;
     Part part = {{{{0, 0}, {4, 0}, {4, 4}, {0, 4}}, 4}, {SURFACE_FLAT, 0}, MATERIAL_GOLD};
@@ -75,6 +87,11 @@ int main(void)
         part_shade(&shaded, &part, (Light){0, 0, -1});
         shaded_color(&shaded, &PALETTE_CLASSIC, &image);
         check(same(image_get(&image, 1, 1), part.ramp.colors[0]), "but it does with dark shades");
+        part.ramp = mixed;
+        part.ramp.mixed = 1;
+        part_shade(&shaded, &part, (Light){0, -1, 1});
+        shaded_color(&shaded, &PALETTE_CLASSIC, &image);
+        check(same(image_get(&image, 1, 1), image_get(&image, 2, 1)), "a flat side never becomes one");
         image_free(&image);
     }
     shaded_free(&shaded);

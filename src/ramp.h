@@ -13,6 +13,7 @@
 typedef struct {
     bool used;
     int darks, lights;
+    double mixed; // How much of a shade is a chessboard with the next one, from 0 to 1.
     Color colors[2 * RAMP_MOST + 1];
 } Ramp;
 
@@ -28,7 +29,9 @@ enum {
     RAMP_LIGHTS,
     RAMP_DARK_3,
     RAMP_LIGHT_2 = RAMP_DARK_3 + RAMP_MOST - 2,
-    RAMP_SETTINGS = RAMP_LIGHT_2 + RAMP_MOST - 1,
+    RAMP_EDGES = RAMP_LIGHT_2 + RAMP_MOST - 1, // Until here, they belong to a palette. 1 is checkered.
+    RAMP_WIDTH,
+    RAMP_SETTINGS,
 };
 
 // Shade 0 is the color itself, -1 is the first dark one, and 1 is the first light one.
@@ -39,6 +42,9 @@ Ramp ramp_make(const double *settings);
 
 // Which color this brightness from 0 to 1 has. What faces the viewer always has the color itself.
 int ramp_step(const Ramp *ramp, double brightness);
+
+// The same for a pixel of the picture, which can be part of the chessboard between two shades.
+int ramp_mixed_step(const Ramp *ramp, double brightness, int x, int y);
 
 // How many colors darker a shadow is, so that it can be seen with many shades too.
 int ramp_jump(const Ramp *ramp);
