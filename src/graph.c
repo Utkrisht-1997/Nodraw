@@ -1000,6 +1000,26 @@ void graph_show_setting(Graph *graph, Graph *originals, int node, int setting, b
     }
 }
 
+void graph_take_place(Graph *graph, int box, int other)
+{
+    const int from = graph_result(graph, box), to = graph_result(graph, other);
+    for (int i = 0; i < graph->count; i++) {
+        Node *node = &graph->nodes[i];
+        // What is inside of the box goes away with it.
+        const bool outside = i != box && graph_box(graph, i, box) == NO_NODE;
+        for (int j = 0; outside && from != NO_NODE && j < NODE_MAX_INPUTS; j++) {
+            node->inputs[j] = node->inputs[j] == from ? to : node->inputs[j];
+        }
+        if (outside && from != NO_NODE && node->result == from) {
+            node->result = to;
+        }
+    }
+    if (from != NO_NODE && to != NO_NODE) {
+        graph->nodes[to].hidden = graph->nodes[from].hidden;
+    }
+    graph->nodes[other].group = graph->nodes[box].group;
+}
+
 void graph_remove_original(Graph *graph, Graph *originals, int index)
 {
     const int next = originals->nodes[index].original;

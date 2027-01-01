@@ -106,6 +106,7 @@ typedef struct {
     char *saved_text; // What the open file would be without any changes.
     // After saving, Nodraw opens the next file, makes a new picture if that is empty, or closes if it is NULL.
     bool leaving;
+    int updated; // The box that gets another drawing.
     char *next;
     History history;
     int direction; // -1 to undo in the next frame, 1 to redo, or 0.
@@ -689,6 +690,77 @@ static void use_drawing_file(App *app, const char *path)
     }
 }
 
+// Replaces what is inside of a box with this drawing. All means every box from the same file.
+static void update_drawing(App *app, const char *path, bool all)
+{
+    // Too big for the stack on Windows.
+    static Graph other, originals;
+    const int box = app->updated;
+    bool ours;
+    // While the user was looking for a file, the box could have changed.
+    if (box >= app->graph.count || app->graph.nodes[box].kind != NODE_GROUP) {
+        return;
+    }
+    if (!open_graph(path, &other, &originals, &ours)) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "This file can't be opened", SDL_GetError(), app->window);
+        return;
+    }
+    if (editor_update_drawing(&app->editor, &app->graph, &other, box, open_file_name(path), all)) {
+        recent_add_imported(path);
+        show_change(app);
+        remember(app);
+    }
+}
+
+// The caller must free it with SDL_free. Returns NULL if the file is nowhere that Nodraw knows.
+static char *find_drawing(const App *app, const char *name)
+{
+    const char *known = recent_find_imported(name);
+    char *path = NULL;
+    if (known != NULL) {
+        return SDL_strdup(known);
+    }
+    // On another computer, it is often next to the drawing that uses it.
+    if (app->path != NULL) {
+        const int folder = (int)(open_file_name(app->path) - app->path);
+        SDL_asprintf(&path, "%.*s%s", folder, app->path, name);
+    }
+    if (path != NULL && !SDL_GetPathInfo(path, NULL)) {
+        SDL_free(path);
+        path = NULL;
+    }
+    return path;
+}
+
+static void ask_for_update(App *app)
+{
+    enum { CANCEL, ONE, ALL };
+    const int box = app->editor.updated, count = editor_count_drawings(&app->graph, box);
+    const Node *node = &app->graph.nodes[box];
+    char *path = app->editor.updates_other ? NULL : find_drawing(app, node->text);
+    app->updated = box;
+    app->editor.updated = NO_NODE;
+    if (path == NULL) {
+        open_ask(app->window, ANSWER_UPDATE);
+        return;
+    }
+    const SDL_MessageBoxButtonData buttons[] = {
+        {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, ONE, count > 1 ? "Only this one" : "Update"},
+        {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, CANCEL, "Cancel"},
+        {0, ALL, "All from this file"},
+    };
+    char question[1024];
+    SDL_snprintf(question, sizeof(question), "Replace what is inside of %s with this file?\n\n%s\n\n"
+        "What you have changed inside is lost. Undo brings it back.", node->name, path);
+    const SDL_MessageBoxData question_box = {SDL_MESSAGEBOX_INFORMATION, app->window, "Update from its file?", question,
+        count > 1 ? 3 : 2, buttons, NULL};
+    int answer = CANCEL;
+    if (SDL_ShowMessageBox(&question_box, &answer) && answer != CANCEL) {
+        update_drawing(app, path, answer == ALL);
+    }
+    SDL_free(path);
+}
+
 // What was dropped can take the place of this drawing, or become a part of it.
 static void use_dropped_drawing(App *app, const char *path)
 {
@@ -777,6 +849,7 @@ static void handle_answer(App *app, Answer answer, const char *path)
     case ANSWER_SAVE_COLORS: use_palette_file(app, answer, path); break;
     case ANSWER_PAINTING: use_painting_file(app, path); break;
     case ANSWER_DRAWING: use_drawing_file(app, path); break;
+    case ANSWER_UPDATE: update_drawing(app, path, false); break;
     case ANSWER_COUNT: break;
     }
 }
@@ -1336,6 +1409,9 @@ static void draw(App *app)
             show_new_painting(app);
             update_marks(app);
         }
+    }
+    if (app->editor.updated != NO_NODE) {
+        ask_for_update(app);
     }
     if (app->editor.wants_drawing) {
         app->editor.wants_drawing = app->shows_import = false;

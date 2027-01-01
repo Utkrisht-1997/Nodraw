@@ -55,6 +55,10 @@ typedef struct {
     Point menu;
     // Becomes true when the user wants another drawing as a node there. The answer is editor_add_drawing.
     bool wants_drawing;
+    // The box that the user wants to replace with its file, or with another one. Otherwise NO_NODE. The answer is
+    // editor_update_drawing.
+    int updated;
+    bool updates_other;
     // Why the last connection was refused, or empty.
     char reason[160];
     // Anything else the user should know, or empty.
@@ -80,6 +84,13 @@ bool show_nodes(Editor *editor, Graph *graph);
 // Adds a whole drawing as one box with this name, where the menu was, and puts it into "My nodes". Changes the other
 // graph. Returns false if that isn't possible. The user then sees why. File is the name to remember where it came from.
 bool editor_add_drawing(Editor *editor, Graph *graph, Graph *other, const char *name, const char *file);
+
+// Replaces what is inside of this box with that drawing, and if all is true, also inside of all others from the same
+// file. Their lines, places and names stay. The rest is as in editor_add_drawing.
+bool editor_update_drawing(Editor *editor, Graph *graph, Graph *other, int box, const char *file, bool all);
+
+// How many boxes came from the same file.
+int editor_count_drawings(const Graph *graph, int box);
 
 // Puts that menu below all boxes that are visible now, for a drawing that doesn't come from the menu.
 void editor_find_room(Editor *editor, const Graph *graph);

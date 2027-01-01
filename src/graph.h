@@ -301,6 +301,10 @@ void graph_mark_copies(const Graph *graph, const Graph *originals, int box, int 
 // Shows a setting of a node on the box around it, or hides it there. All copies of the box do the same.
 void graph_show_setting(Graph *graph, Graph *originals, int node, int setting, bool shown);
 
+// Connects everything that used this box with another one in the same graph instead. That one also gets its group, its
+// eye and then, when the old box is removed, can get its name.
+void graph_take_place(Graph *graph, int box, int other);
+
 // Removes a node from the originals like graph_remove. Everything still knows its original after that.
 void graph_remove_original(Graph *graph, Graph *originals, int index);
 
