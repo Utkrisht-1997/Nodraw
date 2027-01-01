@@ -15,4 +15,7 @@ Light shade_facing(Surface surface, const Shape *shape, Point point);
 // For a surface that faces this way, returns a brightness step from 0 (darkest) to steps - 1 (brightest).
 int shade_step(Light facing, Light light, int steps);
 
+// The same without steps. It can be less than 0.
+double shade_brightness(Light facing, Light light);
+
 #endif

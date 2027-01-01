@@ -284,10 +284,16 @@ static int limit_step(int step, int steps)
     return step < 0 ? 0 : step >= steps ? steps - 1 : step;
 }
 
-// One shade of the palette darker or brighter is this many steps.
-static int palette_step(const ShadedImage *shaded)
+// How many steps this pixel can have.
+static int count_steps(const ShadedImage *shaded, const ShadedPixel *pixel)
 {
-    return shaded->fine ? FINE_SHADES / PALETTE_SHADES : 1;
+    return pixel->ramp.used ? pixel->ramp.darks + 1 + pixel->ramp.lights : shaded->fine ? FINE_SHADES : PALETTE_SHADES;
+}
+
+// One shade of the palette darker or brighter is this many steps.
+static int palette_step(const ShadedImage *shaded, const ShadedPixel *pixel)
+{
+    return pixel->ramp.used ? ramp_jump(&pixel->ramp) : shaded->fine ? FINE_SHADES / PALETTE_SHADES : 1;
 }
 
 void part_shade(ShadedImage *shaded, const Part *part, Light light)
@@ -297,17 +303,14 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
     }
     const Range range = find_range(shaded, &part->shape);
     const double below = find_below(shaded, part, range);
-    const int steps = shaded->fine ? FINE_SHADES : PALETTE_SHADES;
     for (int y = range.top; y < range.bottom; y++) {
         for (int x = range.left; x < range.right; x++) {
             const Point middle = {x + 0.5, y + 0.5};
             if (shape_contains(&part->shape, middle)) {
                 const Light facing = shade_facing(part->surface, &part->shape, middle);
-                const int step = shade_step(facing, light, steps);
                 ShadedPixel *pixel = &shaded->pixels[find_pixel(shaded, x, y)];
                 const int patch = find_patch(part, middle);
-                const int patched = limit_step(step + patch * palette_step(shaded), steps);
-                *pixel = (ShadedPixel){true, part->material, patched, patch,
+                *pixel = (ShadedPixel){true, part->material, 0, patch,
                     .shadow = part->shadow, .crown = part->crown, .raised = part->raised,
                     .custom = part->custom, .shine = part->shine, .letter = part->letter};
                 pixel->shadow_x = (light.x < 0) - (light.x > 0);
@@ -331,7 +334,13 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
                 if (spot) {
                     pixel->custom = true;
                     pixel->shine = 0;
+                } else if (part->gradient.steps == 0 && part->painted == 0) {
+                    pixel->ramp = part->ramp;
                 }
+                const int steps = count_steps(shaded, pixel);
+                const int step = pixel->ramp.used ? ramp_step(&pixel->ramp, shade_brightness(facing, light))
+                                                  : shade_step(facing, light, steps);
+                pixel->step = limit_step(step + patch * palette_step(shaded, pixel), steps);
             }
         }
     }
@@ -349,7 +358,7 @@ static void throw_shadow(ShadedImage *shaded, const ShadedPixel *from, int x, in
         // Two shadows on the same place are not darker than one.
         if (pixel->filled && !pixel->shadowed) {
             pixel->shadowed = true;
-            pixel->step = (int)fmax(pixel->step - palette_step(shaded), 0);
+            pixel->step = (int)fmax(pixel->step - palette_step(shaded, pixel), 0);
         }
     }
 }
@@ -500,6 +509,18 @@ static Color to_glint(const ShadedPixel *pixel, Color brightest)
         to_channel(255 * focus)};
 }
 
+static Color find_ramp_color(const ShadedImage *shaded, const ShadedPixel *pixel, Drawing drawing)
+{
+    const Ramp *ramp = &pixel->ramp;
+    const int levels = shaded->fine ? FINE_SHADES : PALETTE_SHADES, steps = count_steps(shaded, pixel);
+    const int patch = pixel->patch * ramp_jump(ramp);
+    const int step = drawing == DRAW_COLORS ? ramp->darks + patch
+        : drawing == DRAW_GLINTS            ? steps - 1
+        : drawing >= DRAW_SHADES            ? ramp_step(ramp, ((int)drawing - DRAW_SHADES + 0.5) / levels) + patch
+                                            : pixel->step;
+    return ramp->colors[limit_step(step, steps)];
+}
+
 // All four shades of the palette are among the fine ones, and the color itself is in the lit half.
 static Color find_fine_shade(const Color shades[PALETTE_SHADES], int step)
 {
@@ -521,11 +542,13 @@ void shaded_draw(const ShadedImage *shaded, const Palette *palette, Drawing draw
         const int step = drawing == DRAW_COLORS ? 2 + pixel->patch
             : drawing == DRAW_GLINTS            ? PALETTE_SHADES - 1
             : drawing >= DRAW_SHADES
-            ? limit_step((int)drawing - DRAW_SHADES + pixel->patch * palette_step(shaded), steps)
+            ? limit_step((int)drawing - DRAW_SHADES + pixel->patch * palette_step(shaded, pixel), steps)
                                                 : pixel->step;
         const Color *shades = pixel->own[0].a > 0 ? pixel->own : palette->colors[pixel->material];
         // For the drawings without colors, a fine step can be too large.
-        const Color color = fine ? find_fine_shade(shades, step) : shades[limit_step(step, PALETTE_SHADES)];
+        const Color color = pixel->ramp.used ? find_ramp_color(shaded, pixel, drawing)
+            : fine                           ? find_fine_shade(shades, step)
+                                             : shades[limit_step(step, PALETTE_SHADES)];
         if (pixel->filled) {
             image_set(image, i % shaded->width, i / shaded->width,
                 drawing == DRAW_NORMALS       ? to_normal(pixel->facing)
