@@ -939,8 +939,11 @@ static bool cut_out(Part *layers, int count, ShadedImage *shaded)
     ShadedImage hole;
     const bool made = shaded_create_like(&hole, shaded) && shade_layers(layers, count, NULL, &hole)
         && shaded_clean(&hole);
-    for (int i = 0; made && i < shaded->width * shaded->height; i++) {
-        shaded->pixels[i] = hole.pixels[i].filled ? (ShadedPixel){0} : shaded->pixels[i];
+    for (int y = hole.used.top; made && y < hole.used.bottom; y++) {
+        for (int x = hole.used.left; x < hole.used.right; x++) {
+            const int i = y * shaded->width + x;
+            shaded->pixels[i] = hole.pixels[i].filled ? (ShadedPixel){0} : shaded->pixels[i];
+        }
     }
     shaded_free(&hole);
     return made;

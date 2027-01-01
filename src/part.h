@@ -123,11 +123,17 @@ typedef struct {
     bool fine; // Has FINE_SHADES instead of PALETTE_SHADES. The others are in between.
 } Canvas;
 
+// The pixels between these, without right and bottom.
+typedef struct {
+    int left, right, top, bottom;
+} Area;
+
 // A picture that is shaded but has no colours yet. Pixels are stored in rows.
 typedef struct {
     int width, height;
     bool across, down, fine; // The same as in Canvas.
     ShadedPixel *pixels;
+    Area used; // Outside of this, all pixels are empty. So a small object in a large picture takes little time.
 } ShadedImage;
 
 // Starts empty. Returns false if the size is not allowed or memory runs out.
@@ -136,6 +142,9 @@ bool shaded_create(ShadedImage *shaded, int width, int height);
 // The same, with the size of another one, and repeated like that.
 bool shaded_create_like(ShadedImage *shaded, const ShadedImage *other);
 void shaded_free(ShadedImage *shaded);
+
+// Has to be called for every pixel that gets filled, unless the functions below fill it.
+void shaded_use(ShadedImage *shaded, int x, int y);
 
 // Covers what was there before.
 void part_shade(ShadedImage *shaded, const Part *part, Light light);
