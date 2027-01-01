@@ -246,6 +246,25 @@ static void check_nested(void)
     value_free(NODE_COMBINE, &object);
 }
 
+// A file from before this setting means round, but the same shape can be flat.
+static void check_shape_surface(void)
+{
+    const NodeKind kinds[] = {NODE_RECTANGLE, NODE_ELLIPSE, NODE_POLYGON, NODE_CURVE};
+    for (int i = 0; i < 4; i++) {
+        static Graph graph;
+        graph.count = 0;
+        Node *node = &graph.nodes[graph_add(&graph, kinds[i])];
+        Value round = {0}, flat = {0};
+        bool made = node_run(node, (const Value *[NODE_MAX_INPUTS]){NULL}, &round);
+        node->settings[graph_shape_surface(kinds[i])] = SHAPE_FLAT;
+        made = node_run(node, (const Value *[NODE_MAX_INPUTS]){NULL}, &flat) && made;
+        check(made && round.object.layers[0].surface.kind == SURFACE_ROUND
+                && flat.object.layers[0].surface.kind == SURFACE_FLAT, "a shape is round or flat");
+        value_free(kinds[i], &round);
+        value_free(kinds[i], &flat);
+    }
+}
+
 // Tries every choice on two different layers. Choice 0 must keep what they had.
 static void check_materials(void)
 {
@@ -564,6 +583,7 @@ int main(void)
         check_taper(NODE_RECTANGLE, end);
     }
     check_many_layers();
+    check_shape_surface();
     check_materials();
     check_custom_surface();
     check_nested();

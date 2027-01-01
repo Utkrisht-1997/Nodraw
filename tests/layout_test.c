@@ -51,12 +51,16 @@ static void check_settings(void)
     for (int surface = 0; surface < 6; surface++) {
         right = right && graph_set(&graph, material, 1, surface) && setting_count(look) == counts[surface];
     }
-    check(right && setting_count(&graph.nodes[graph_add(&graph, NODE_POLYGON)]) == 5,
+    check(right && setting_count(&graph.nodes[graph_add(&graph, NODE_POLYGON)]) == 6,
         "Material only has a size and heights for the surfaces that need them");
 
     check(graph_set(&graph, material, 0, MATERIAL_CUSTOM) && graph_set(&graph, material, 1, 1)
             && setting_count(look) == NODE_MAX_SETTINGS && !setting_is_used(look, 2) && !setting_is_used(look, 3)
             && setting_is_showable(look, MATERIAL_COLORS), "a custom material has colors, but a flat one no size");
+
+    const int curve = graph_add(&graph, NODE_CURVE);
+    check(graph_set(&graph, curve, 0, 2) && !setting_is_used(&graph.nodes[curve], 3)
+            && setting_is_used(&graph.nodes[curve], 5), "a filled curve has a surface, but no width");
 
     const int axis = graph_add(&graph, NODE_AXIS), rotate = graph_add(&graph, NODE_ROTATE);
     const int mirror = graph_add(&graph, NODE_MIRROR);
