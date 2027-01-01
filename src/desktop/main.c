@@ -93,6 +93,7 @@ typedef struct {
     Shown shown_before;
     bool alone;
     bool grows;        // The window of the picture is about to change its size.
+    bool shows_import; // The drawing that becomes a node was not chosen in the menu between the nodes.
     Previews previews;
     bool small_pictures; // Whether the nodes show them.
     Variations variations;
@@ -626,6 +627,11 @@ static void run_command(App *app, Command command)
     switch (command) {
     case COMMAND_NEW: ask_and_leave(app, ""); break;
     case COMMAND_OPEN: open_ask(app->window, ANSWER_OPEN); break;
+    case COMMAND_IMPORT:
+        editor_find_room(&app->editor, &app->graph);
+        app->shows_import = true;
+        open_ask(app->window, ANSWER_DRAWING);
+        break;
     case COMMAND_SAVE:
         if (app->path != NULL) {
             save_file(app, app->path);
@@ -675,8 +681,38 @@ static void use_drawing_file(App *app, const char *path)
     }
     name[0] = (char)SDL_toupper((unsigned char)name[0]);
     if (editor_add_drawing(&app->editor, &app->graph, &other, name)) {
+        // It can be outside of what the window shows, unless the user has chosen the place.
+        app->editor.fitted = app->shows_import;
         show_change(app);
         remember(app);
+    }
+}
+
+// What was dropped can take the place of this drawing, or become a part of it.
+static void use_dropped_drawing(App *app, const char *path)
+{
+    enum { CANCEL, OPEN, IMPORT };
+    const SDL_MessageBoxButtonData buttons[] = {
+        {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, IMPORT, "Import as a node"},
+        {0, OPEN, "Open it"},
+        {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, CANCEL, "Cancel"},
+    };
+    char question[256];
+    SDL_snprintf(question, sizeof(question), "Use %s as a node in this drawing, or open it instead?",
+        open_file_name(path));
+    const SDL_MessageBoxData box = {SDL_MESSAGEBOX_INFORMATION, app->window, "Import or open?", question,
+        SDL_arraysize(buttons), buttons, NULL};
+    int answer = OPEN;
+    // An empty drawing has nothing that it could become a part of.
+    if (app->graph.count > 1 && !SDL_ShowMessageBox(&box, &answer)) {
+        answer = OPEN;
+    }
+    if (answer == OPEN) {
+        ask_and_leave(app, path);
+    } else if (answer == IMPORT) {
+        editor_find_room(&app->editor, &app->graph);
+        app->shows_import = true;
+        use_drawing_file(app, path);
     }
 }
 
@@ -752,7 +788,7 @@ static void handle_event(App *app, const SDL_Event *event)
     } else if (event->type == SDL_EVENT_DROP_FILE && is_png(event->drop.data)) {
         use_painting_file(app, event->drop.data);
     } else if (event->type == SDL_EVENT_DROP_FILE) {
-        ask_and_leave(app, event->drop.data);
+        use_dropped_drawing(app, event->drop.data);
     } else if (event->type == SDL_EVENT_KEY_DOWN) {
         run_command(app, menu_find_key(&event->key));
     } else if (event->type == SDL_EVENT_USER && event->user.data1 != NULL) {
@@ -1301,7 +1337,7 @@ static void draw(App *app)
         }
     }
     if (app->editor.wants_drawing) {
-        app->editor.wants_drawing = false;
+        app->editor.wants_drawing = app->shows_import = false;
         open_ask(app->window, ANSWER_DRAWING);
     }
     show_export(app);
