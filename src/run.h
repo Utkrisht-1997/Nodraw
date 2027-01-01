@@ -26,9 +26,10 @@ bool graph_run_all(const Graph *graph, Image *image);
 bool graph_run_node(const Graph *graph, int index, Image *image);
 
 // The same for all nodes at once, which is much faster than one after the other. Images needs room for all of them.
-// Those of groups, and those that would be empty, have no pixels. Returns false if memory runs out.
+// Those of groups, and those that would be empty, have no pixels. If wanted isn't NULL, neither have those where it is
+// false, which then take no time. Returns false if memory runs out.
 // The caller must free all of them with image_free, even after a failure.
-bool graph_run_every(const Graph *graph, Image *images);
+bool graph_run_every(const Graph *graph, const bool *wanted, Image *images);
 
 // A Layer node, or a shape that goes through none, and a result that it is part of.
 typedef struct {

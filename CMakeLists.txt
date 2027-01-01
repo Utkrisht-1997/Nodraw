@@ -20,7 +20,7 @@ add_library(options INTERFACE)
 
 add_library(engine STATIC
   src/animation.c src/bend.c src/colors.c src/curve.c src/painting.c src/draw.c src/font.c src/graph.c src/image.c src/letters.c src/nodes.c src/noise.c src/panel.c src/part.c src/png.c
-  src/point.c src/ramp.c src/read.c src/run.c src/seed.c src/sheet.c src/shade.c src/shape.c src/surface.c src/tileset.c src/token.c
+  src/point.c src/ramp.c src/read.c src/run.c src/seed.c src/sheet.c src/shade.c src/shape.c src/sign.c src/surface.c src/tileset.c src/token.c
   src/variation.c src/write.c
   src/history.c)
 target_include_directories(engine PUBLIC src)
