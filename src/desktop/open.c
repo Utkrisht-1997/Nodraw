@@ -8,7 +8,7 @@
 
 #include <stdlib.h>
 
-// Far more than 256 nodes need. It stops us from loading a film by mistake.
+// Far more than all nodes need. It stops us from loading a film by mistake.
 // A large painting with many colors needs several MB.
 #define MAX_FILE_SIZE 20000000
 

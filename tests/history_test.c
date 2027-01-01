@@ -31,6 +31,25 @@ static void check_palette(void)
     history_clear(&history);
 }
 
+// Large drawings get fewer steps, so that they don't fill the memory. The last one is always there.
+static void check_large(void)
+{
+    static History history;
+    static Graph graph, originals;
+    int inside = NO_NODE;
+    while (graph_add(&graph, NODE_ELLIPSE) != NO_NODE) {
+    }
+    for (int i = 0; i < 120; i++) {
+        graph_set(&graph, 0, 0, i % 2 + 5);
+        history_add(&history, &graph, &originals, NO_NODE);
+    }
+    check(history.count == HISTORY_MAX_NODES / GRAPH_MAX_NODES && history.now == history.count - 1,
+        "a full graph has as many steps as fit");
+    check(history_go(&history, -1, &graph, &originals, &inside) && graph.nodes[0].settings[0] == 5,
+        "the last step can still be undone");
+    history_clear(&history);
+}
+
 int main(void)
 {
     static History history;
@@ -75,5 +94,6 @@ int main(void)
     history_clear(&history);
     check(!history_can_go(&history, 1), "after clearing, it is empty");
     check_palette();
+    check_large();
     return failures == 0 ? 0 : 1;
 }

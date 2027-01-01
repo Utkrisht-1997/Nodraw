@@ -19,7 +19,7 @@ static void check(bool passed, const char *description)
 
 static void check_error(const char *text, int line, const char *message)
 {
-    Graph graph;
+    static Graph graph;
     ReadError error;
     const bool read = graph_read(&graph, text, 0, &error);
     printf("line %d: %s\n", error.line, error.message);
@@ -39,7 +39,7 @@ static const char *const sword =
 
 static void check_sword(void)
 {
-    Graph graph;
+    static Graph graph;
     ReadError error;
     check(graph_read(&graph, sword, 0, &error) && graph.count == 9, "a whole sword can be read");
     const Node *blade = &graph.nodes[1], *combine = &graph.nodes[4];
@@ -56,7 +56,7 @@ static void check_sword(void)
 static void check_ranges(void)
 {
     const char *text = "long = Rectangle width 20 to 30 height 4\nlast = Rectangle width 20 to 30";
-    Graph graph, other;
+    static Graph graph, other;
     ReadError error;
     bool fits = true, again = true;
     int changed = 0, different = 0;
@@ -91,7 +91,7 @@ static void check_canvas(void)
 static void check_combine(void)
 {
     char text[256] = "a = Ellipse\nb = Rectangle\nc = Combine";
-    Graph graph;
+    static Graph graph;
     ReadError error;
     bool read = graph_read(&graph, text, 0, &error) && graph.nodes[2].inputs[0] == NO_NODE;
     for (int i = 0; i < NODE_MAX_INPUTS; i++) {
@@ -116,7 +116,7 @@ static bool is_at(const Part *layer, double x, double y)
 // All sides at once, around a rectangle that is 10 wide, 6 high and not in the middle.
 static void check_attached(void)
 {
-    Graph graph;
+    static Graph graph;
     ReadError error;
     const char *text = "a = Rectangle width 10 height 6\nm = Move a right 3 down 1\nb = Rectangle width 4 height 2\n"
         "c = Combine m b above m b below m distance 2 b left_of m b right_of m b on m b right_of b distance -1";
@@ -159,7 +159,7 @@ static int count_gaps(int ball, int rod, const char *side, bool rod_first)
     snprintf(text, sizeof(text), "b = Ellipse width %d height %d\nr = Rectangle width %d height %d\n"
         "x = Rectangle width 1 height 1\nc = Combine b x r %s b\no = Output c", ball, ball,
         sideways ? 6 : rod, sideways ? rod : 6, side);
-    Graph graph;
+    static Graph graph;
     ReadError error;
     Image image;
     if (!graph_read(&graph, text, 0, &error)) {
@@ -211,7 +211,7 @@ static void check_steady(void)
             snprintf(text, sizeof(text), "g = Rectangle width 11 height 2\nh = Rectangle width 3 height %g\n"
                 "p = Ellipse width 5 height 5\nc = Combine g h below g p below h\nr = Rotate c degrees %d\n"
                 "o = Output r", length, turn * 15);
-            Graph graph;
+            static Graph graph;
             ReadError error;
             Image images[2] = {0};
             steady = steady && graph_read(&graph, text, 0, &error) && graph_run_layer(&graph, (Layer){0, 5}, &images[0])
@@ -241,7 +241,7 @@ static void check_attached_order(void)
     for (int size = 3; size < 9; size++) {
         char text[256];
         snprintf(text, sizeof(text), form, size + 5, size, size, size / 2);
-        Graph graph;
+        static Graph graph;
         ReadError error;
         Image before[4] = {0};
         const Layer layers[] = {{0, 6}, {2, 6}, {3, 6}, {4, 6}};
@@ -282,7 +282,7 @@ static bool draw(const char *end, Image *image)
 {
     char text[640];
     snprintf(text, sizeof(text), "a = Ellipse width 9 height 9\nl = Move a right -8\nr = Move a right 8\n%s", end);
-    Graph graph;
+    static Graph graph;
     ReadError error;
     return graph_read(&graph, text, 0, &error) && graph_run(&graph, graph.count - 1, image);
 }
@@ -790,7 +790,7 @@ static void check_points(void)
         char text[320];
         snprintf(text, sizeof(text), "a = Rectangle width 9 height 9\nr = Rotate a degrees 0 point_right -5 "
             "point_down 3\n%s", cases[i].end);
-        Graph graph;
+        static Graph graph;
         ReadError error;
         Line marks[4] = {{{0, 0}, {0, 0}}};
         right = graph_read(&graph, text, 0, &error) && right
@@ -830,7 +830,7 @@ static void check_lines(void)
         char text[320];
         snprintf(text, sizeof(text), "a = Rectangle width 9 height 9\nx = Axis point_right 3 point_down -2 "
             "degrees 90\nm = Mirror a x\n%s", cases[i].end);
-        Graph graph;
+        static Graph graph;
         ReadError error;
         Line marks[4] = {{{0, 0}, {0, 0}}};
         const Line *first = &cases[i].first;
@@ -886,7 +886,7 @@ static void check_center(void)
     for (int i = 0; i < 4; i++) {
         char text[320];
         snprintf(text, sizeof(text), form, cases[i].right, cases[i].down, cases[i].node);
-        Graph graph;
+        static Graph graph;
         ReadError error;
         ran = ran && graph_read(&graph, text, 0, &error) && graph_run(&graph, graph.count - 1, &images[i]);
     }
@@ -921,7 +921,7 @@ static int count_shadow(const char *shade, const char *end)
     char text[640];
     snprintf(text, sizeof(text), "big = Rectangle width 20 height 20\nflat = Material big material Gold surface Flat\n"
         "box = Rectangle width 4 height 4\nlit = Shade box %s shadows 3\n%s", shade, end);
-    Graph graph;
+    static Graph graph;
     ReadError error;
     Image image = {0};
     const bool ran = graph_read(&graph, text, 0, &error) && graph_run(&graph, graph.count - 1, &image);
@@ -962,7 +962,7 @@ static void check_one_layer(const char *node, const char *choice, const char *ot
         char text[640];
         snprintf(text, sizeof(text), "a = Ellipse width 9 height 9\nl = Move a right -8\nr = Move a right 8\n%s\n"
             "o = Output both", lines[i]);
-        Graph graph;
+        static Graph graph;
         ReadError error;
         ran = ran && graph_read(&graph, text, 0, &error) && graph_run(&graph, graph.count - 1, &images[i]);
     }
@@ -982,7 +982,7 @@ static void check_groups(void)
 {
     const char *text = "ball = Ellipse width 9\npair = Group\n  Ball = Ellipse width 5\n  end = Group\n"
         "    moved = Move ball\n  end\n  both = Combine ball end below ball\nend\nall = Combine pair ball on pair\n";
-    Graph graph;
+    static Graph graph;
     ReadError error;
     const bool read = graph_read(&graph, text, 0, &error);
     const Node *nodes = graph.nodes;
@@ -1025,7 +1025,7 @@ static void check_groups(void)
 // Ball 0 is at the first and third dot of Combine 1.
 static void check_free(void)
 {
-    Graph graph;
+    static Graph graph;
     ReadError error;
     const Node *combine = &graph.nodes[1];
     check(graph_read(&graph, "a = Ellipse\nb = Combine a ? a\nhide a\nhide b 3\nattach b 1 left_of 3 distance -2\n"
@@ -1115,7 +1115,7 @@ int main(void)
     check_sword();
     check_ranges();
 
-    Graph graph;
+    static Graph graph;
     ReadError error;
     const char *text = "# My sword\nblade = Rectangle\n\nedge = rectangle width 6 # Again\ncolors = COLORIZE edge";
     check(graph_read(&graph, text, 0, &error), "a text can be read");
@@ -1167,16 +1167,16 @@ int main(void)
     for (int i = 0; i < GRAPH_MAX_NODES; i++) {
         snprintf(many + i * 13, 14, "n%03d=Ellipse\n", i);
     }
-    check(graph_read(&graph, many, 0, &error) && graph.count == GRAPH_MAX_NODES, "256 nodes can be read");
+    check(graph_read(&graph, many, 0, &error) && graph.count == GRAPH_MAX_NODES, "1000 nodes can be read");
     snprintf(many + GRAPH_MAX_NODES * 13, 14, "last=Ellipse");
-    check_error(many, 257, "there can't be more than 256 nodes");
+    check_error(many, 1001, "there can't be more than 1000 nodes");
 
     char long_name[400] = "";
     memset(long_name, 'x', sizeof(long_name) - 1);
     check(!graph_read(&graph, long_name, 0, &error) && strlen(error.message) == sizeof(error.message) - 1,
         "a message that is too long is cut off");
     check_free();
-    Graph old;
+    static Graph old;
     check(graph_read(&old, "a = Ellipse\nb = Material a material Same_material surface Same_surface\n"
                             "c = Material b material Keep_material surface Keep_surface", 0, &error)
             && old.nodes[1].settings[0] == 0 && old.nodes[2].settings[0] == 0 && old.nodes[1].settings[1] == 0,

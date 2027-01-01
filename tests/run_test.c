@@ -68,7 +68,7 @@ static int count_loose(const Image *image)
 // Combines every choice of three shapes next to each other, and prints how many pixels each has.
 static void check_missing_shapes(void)
 {
-    Graph graph = {0};
+    static Graph graph;
     const int combine = graph_add(&graph, NODE_COMBINE), shade = graph_add(&graph, NODE_SHADE);
     const int classic_color = graph_add(&graph, NODE_COLORIZE), output = graph_add(&graph, NODE_OUTPUT);
     graph_set(&graph, classic_color, 0, 0);
@@ -119,7 +119,7 @@ static Image picture_of(Graph *graph, int source, int output)
 
 static void check_left_out_nodes(void)
 {
-    Graph graph = {0};
+    static Graph graph;
     const int star = graph_add(&graph, NODE_POLYGON), combine = graph_add(&graph, NODE_COMBINE);
     const int shade = graph_add(&graph, NODE_SHADE), color = graph_add(&graph, NODE_COLORIZE);
     const int short_color = graph_add(&graph, NODE_COLORIZE), output = graph_add(&graph, NODE_OUTPUT);
@@ -163,7 +163,7 @@ static void check_single_parts(void)
 
 static void check_empty_inputs(void)
 {
-    Graph graph = {0};
+    static Graph graph;
     const int shade = graph_add(&graph, NODE_SHADE), star = graph_add(&graph, NODE_POLYGON);
     const int color = graph_add(&graph, NODE_COLORIZE), outline = graph_add(&graph, NODE_OUTLINE);
     const int unused = graph_add(&graph, NODE_ROTATE);
@@ -180,7 +180,7 @@ static void check_empty_inputs(void)
 
 static void check_one_node(void)
 {
-    Graph graph = {0};
+    static Graph graph;
     Image one = {0};
     const int shape = graph_add(&graph, NODE_ELLIPSE), turned = graph_add(&graph, NODE_ROTATE);
     const int axis = graph_add(&graph, NODE_AXIS), output = graph_add(&graph, NODE_OUTPUT);
@@ -256,7 +256,7 @@ static void check_signs(void)
 
 static void check_all_layers(void)
 {
-    Graph graph = {0};
+    static Graph graph;
     Image all = {0}, alone = {0}, small = {0};
     check(graph_run_all(&graph, &all) && all.width == 32 && count_pixels(&all) == 0,
         "an empty graph is an empty picture");
@@ -311,7 +311,7 @@ static void check_all_layers(void)
 // Hides one node of the start sword after another.
 static void check_hidden_parts(void)
 {
-    Graph sword = {0};
+    static Graph sword;
     const int combine = graph_add(&sword, NODE_COMBINE), rotate = graph_add(&sword, NODE_ROTATE);
     const int shade = graph_add(&sword, NODE_SHADE), result = graph_add(&sword, NODE_OUTPUT);
     graph_connect(&sword, combine, rotate, 0);
@@ -369,7 +369,7 @@ static void check_hidden_parts(void)
 // Combined objects must look exactly like the same objects in the view of all layers.
 static void check_combine(void)
 {
-    Graph graph = {0};
+    static Graph graph;
     int swords[2];
     for (int i = 0; i < 2; i++) {
         const int combine = graph_add(&graph, NODE_COMBINE), rotate = graph_add(&graph, NODE_ROTATE);
@@ -451,7 +451,7 @@ static void check_pixels(Graph *graph, int source, int output, int expected, con
 
 static void check_cut(void)
 {
-    Graph graph = {0};
+    static Graph graph;
     const int block = add_square(&graph, 20), hole = add_square(&graph, 8), core = add_square(&graph, 4);
     const int move = graph_add(&graph, NODE_MOVE), scale = graph_add(&graph, NODE_SCALE);
     const int cut = graph_add(&graph, NODE_CUT), ring = graph_add(&graph, NODE_CUT);
@@ -501,7 +501,7 @@ static bool same_pixels(const Image *image, int x1, int y1, int x2, int y2)
 // Two holes in a square from 4 to 28: one from 8 to 14, and one from 18 to 24.
 static void check_cut_edges(void)
 {
-    Graph graph = {0};
+    static Graph graph;
     const int block = add_square(&graph, 24), hole = add_square(&graph, 6), bevel = graph_add(&graph, NODE_MATERIAL);
     const int left = graph_add(&graph, NODE_MOVE), right = graph_add(&graph, NODE_MOVE);
     const int first = graph_add(&graph, NODE_CUT), second = graph_add(&graph, NODE_CUT);
@@ -538,7 +538,7 @@ static void check_cut_edges(void)
 // A hidden cutter changes no pixels, so it may not move or bend anything either.
 static void check_cut_sizes(void)
 {
-    Graph graph = {0};
+    static Graph graph;
     const int block = add_square(&graph, 12), hole = add_square(&graph, 8), stick = add_square(&graph, 5);
     const int move = graph_add(&graph, NODE_MOVE), cut = graph_add(&graph, NODE_CUT);
     const int combine = graph_add(&graph, NODE_COMBINE), taper = graph_add(&graph, NODE_TAPER);
@@ -572,7 +572,7 @@ static void check_cut_sizes(void)
 // Square 0 goes through Move 1 and Material 2 into Combine 3, together with square 4.
 static void check_groups(void)
 {
-    Graph graph = {0};
+    static Graph graph;
     const int square = add_square(&graph, 9), move = graph_add(&graph, NODE_MOVE);
     const int gold = graph_add(&graph, NODE_MATERIAL), combine = graph_add(&graph, NODE_COMBINE);
     const int other = add_square(&graph, 5), output = graph_add(&graph, NODE_OUTPUT);
@@ -650,7 +650,7 @@ static void check_groups(void)
 // Square 0 goes through Material 1 into Move 3. Move 2 is a loose end next to it.
 static void check_result(void)
 {
-    Graph graph = {0};
+    static Graph graph;
     const int square = add_square(&graph, 9), gold = graph_add(&graph, NODE_MATERIAL);
     const int next = graph_add(&graph, NODE_MOVE), user = graph_add(&graph, NODE_MOVE);
     graph_connect(&graph, square, gold, 0);
@@ -1076,7 +1076,7 @@ static void check_delete_original(void)
 
 static void check_combine_eyes(void)
 {
-    Graph graph = {0};
+    static Graph graph;
     const int star = graph_add(&graph, NODE_POLYGON), ball = graph_add(&graph, NODE_ELLIPSE);
     const int move = graph_add(&graph, NODE_MOVE), combine = graph_add(&graph, NODE_COMBINE);
     graph_set(&graph, move, 0, 8);
@@ -1133,7 +1133,7 @@ static void check_layer_node(void)
 // One ball is used in two Layer nodes and once without.
 static void check_layers(void)
 {
-    Graph graph = {0};
+    static Graph graph;
     const int ball = graph_add(&graph, NODE_ELLIPSE), combine = graph_add(&graph, NODE_COMBINE);
     bool ran = graph_set(&graph, ball, 0, 6) && graph_set(&graph, ball, 1, 6)
         && graph_connect(&graph, ball, combine, 0);
@@ -1166,7 +1166,7 @@ static void check_layers(void)
 // A small ball in front of a large one. The kinds are the way of the small one to Combine.
 static Image draw_balls(const NodeKind kinds[2], bool line_around_all)
 {
-    Graph graph = {0};
+    static Graph graph;
     int last = graph_add(&graph, NODE_ELLIPSE);
     const int large = graph_add(&graph, NODE_ELLIPSE), combine = graph_add(&graph, NODE_COMBINE);
     graph_set(&graph, last, 0, 8);
@@ -1244,7 +1244,7 @@ int main(void)
     check_outline();
 
     // Added back to front, so running them by number would not work.
-    Graph graph = {0};
+    static Graph graph;
     const int outline = graph_add(&graph, NODE_OUTLINE);
     const int outlined_result = graph_add(&graph, NODE_OUTPUT);
     const int plain_result = graph_add(&graph, NODE_OUTPUT);

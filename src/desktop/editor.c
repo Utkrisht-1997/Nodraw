@@ -417,7 +417,8 @@ static void show_rename(Editor *editor, Graph *graph, ImVec2 corner, float u)
     }
     if (!graph_rename(graph, editor->renamed, editor->typed)) {
         // Alone in a graph, only a wrong name is refused.
-        Graph alone = {0};
+        static Graph alone;
+        alone.count = 0;
         const bool taken = graph_rename(&alone, graph_add(&alone, NODE_OUTPUT), editor->typed);
         editor->message = taken ? "Another node here already has this name."
                                 : "A name needs a letter first, and then letters, digits or spaces.";
@@ -1446,7 +1447,9 @@ static bool show_add_menu(Editor *editor, Graph *graph, Point mouse)
 // Returns true if the first object can be attached to the second one.
 static bool can_attach(const Graph *graph, int index, int input, int to)
 {
-    Graph copy = *graph;
+    // Too big for the stack.
+    static Graph copy;
+    copy = *graph;
     return to != input && graph_attach(&copy, index, input, (Attachment){SIDE_ABOVE, to, 0});
 }
 

@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-// Far more than 256 nodes need. It stops us from loading a film by mistake.
+// Far more than all nodes need. It stops us from loading a film by mistake.
 #define MAX_TEXT_SIZE 1000000
 
 // Returns NULL if the file can't be read. The caller must free the text.

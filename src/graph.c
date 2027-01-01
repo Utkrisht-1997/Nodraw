@@ -1081,7 +1081,9 @@ bool graph_can_connect(const Graph *graph, int from, int to, int input, char *re
         snprintf(reason, size, "%s can't use its own result.", target->name);
         return false;
     }
-    Graph copy = *graph;
+    // Too big for the stack.
+    static Graph copy;
+    copy = *graph;
     if (!graph_connect(&copy, from, to, input)) {
         snprintf(reason, size, "This would make a loop, because that %s already uses the result of this %s.",
             source->name, target->name);
