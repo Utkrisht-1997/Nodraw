@@ -95,7 +95,7 @@ static bool read_settings(const char *text, double *settings)
         char *end;
         settings[i] = SDL_strtod(text, &end);
         // A file from before the shades could be added has fewer numbers.
-        if (end == text && i == MATERIAL_COLORS + RAMP_DARKS) {
+        if (end == text && i >= MATERIAL_COLORS + RAMP_DARKS) {
             for (; i < NODE_MAX_SETTINGS; i++) {
                 settings[i] = infos[i].start;
             }

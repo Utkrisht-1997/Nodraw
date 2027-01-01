@@ -801,7 +801,8 @@ static Color to_color(double value)
 static void set_color(const double *settings, bool plain, Object *object)
 {
     // The usual number takes the same way as the palettes, which can have eight levels.
-    const bool usual = plain || (settings[RAMP_DARKS] == 2 && settings[RAMP_LIGHTS] == 1);
+    const bool usual = plain
+        || (settings[RAMP_DARKS] == 2 && settings[RAMP_LIGHTS] == 1 && settings[RAMP_EDGES] == 0);
     const Ramp ramp = usual ? (Ramp){0} : ramp_make(settings);
     Color shades[PALETTE_SHADES];
     color_shades(to_color(settings[0]), shades);

@@ -40,10 +40,10 @@ static void check_settings(void)
     const int colorize = graph_add(&graph, NODE_COLORIZE), material = graph_add(&graph, NODE_MATERIAL);
     const Node *colors = &graph.nodes[colorize], *look = &graph.nodes[material];
     bool right = setting_count(colors) == 1 && graph_set(&graph, colorize, 0, 0) && setting_count(colors) == 1;
-    check(right && graph_set(&graph, colorize, 0, 2) && setting_count(colors) == 6
+    check(right && graph_set(&graph, colorize, 0, 2) && setting_count(colors) == COLORIZE_COLORS + RAMP_EDGES + 1
             && graph_set(&graph, colorize, 0, 3)
             && setting_count(colors) == 2,
-        "Colorize has four colors and a shine with Custom, and one color with Plain");
+        "Colorize has shades, a shine and edges with Custom, and one color with Plain");
     const int noise = graph_add(&graph, NODE_NOISE);
     check(setting_count(&graph.nodes[noise]) == 5 && graph_set(&graph, noise, 0, 2)
             && setting_count(&graph.nodes[noise]) == 6, "Noise only has a color for spots");
@@ -55,7 +55,7 @@ static void check_settings(void)
         "Material only has a size and heights for the surfaces that need them");
 
     check(graph_set(&graph, material, 0, MATERIAL_CUSTOM) && graph_set(&graph, material, 1, 1)
-            && setting_count(look) == MATERIAL_COLORS + RAMP_SHINE + 1 && !setting_is_used(look, 2)
+            && setting_count(look) == MATERIAL_COLORS + RAMP_EDGES + 1 && !setting_is_used(look, 2)
             && !setting_is_used(look, 3)
             && setting_is_showable(look, MATERIAL_COLORS), "a custom material has colors, but a flat one no size");
 

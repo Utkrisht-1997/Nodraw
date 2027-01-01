@@ -68,7 +68,7 @@ static bool is_shade_used(const Node *node, int setting)
             return true;
         }
     }
-    return setting == RAMP_SHINE;
+    return setting == RAMP_SHINE || setting == RAMP_EDGES || (setting == RAMP_WIDTH && colors[RAMP_EDGES] == 1);
 }
 
 bool setting_is_used(const Node *node, int setting)

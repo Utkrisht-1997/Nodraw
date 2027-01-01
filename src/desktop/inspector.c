@@ -68,6 +68,11 @@ bool show_settings(Graph *graph, int index)
         }
         // The colors of a material come before its surface.
         changed = (i == 0 && shades && show_shades(graph, index)) || changed;
+        for (int j = RAMP_EDGES; i == 0 && shades && j <= RAMP_WIDTH; j++) {
+            if (setting_is_used(&graph->nodes[index], first + j)) {
+                changed = show_setting(graph, index, first + j, false) || changed;
+            }
+        }
     }
     // It comes after the settings of an animation, which are not always there.
     const int levels = 6;

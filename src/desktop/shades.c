@@ -14,7 +14,7 @@
 
 typedef struct {
     const char *name;
-    int values[RAMP_SETTINGS]; // In the order of ramp.h.
+    int values[RAMP_EDGES]; // In the order of ramp.h.
 } Shades;
 
 // Two dark shades and a light one. The places of the others are empty.
@@ -51,7 +51,7 @@ static const Shades ready[] = {
 static bool read_values(const char *text, int *values)
 {
     const SettingInfo *infos = node_info(NODE_COLORIZE)->settings + COLORIZE_COLORS;
-    for (int i = 0; i < RAMP_SETTINGS; i++) {
+    for (int i = 0; i < RAMP_EDGES; i++) {
         char *end;
         const long value = SDL_strtol(text, &end, 10);
         const bool missing = end == text && i >= OLD_VALUES;
@@ -91,7 +91,7 @@ static const Shades *find_own(int *count)
 static bool is_used(const Shades *shades, const Node *node)
 {
     bool same = node->settings[0] == COLORIZE_CUSTOM;
-    for (int i = 0; i < RAMP_SETTINGS; i++) {
+    for (int i = 0; i < RAMP_EDGES; i++) {
         same = same && (int)node->settings[COLORIZE_COLORS + i] == shades->values[i];
     }
     return same;
@@ -100,7 +100,7 @@ static bool is_used(const Shades *shades, const Node *node)
 static void use(const Shades *shades, Node *node)
 {
     node->settings[0] = COLORIZE_CUSTOM;
-    for (int i = 0; i < RAMP_SETTINGS; i++) {
+    for (int i = 0; i < RAMP_EDGES; i++) {
         node->settings[COLORIZE_COLORS + i] = shades->values[i];
     }
 }
@@ -113,8 +113,8 @@ static bool show_row(const Shades *shades, bool used)
     const bool clicked = ImGui_SelectableEx(shades->name, used, 0, (ImVec2){0, high});
     ImGui_PopStyleVar();
     const ImVec2 corner = ImGui_GetItemRectMin();
-    double values[RAMP_SETTINGS];
-    for (int i = 0; i < RAMP_SETTINGS; i++) {
+    double values[RAMP_SETTINGS] = {0};
+    for (int i = 0; i < RAMP_EDGES; i++) {
         values[i] = shades->values[i];
     }
     const Ramp ramp = ramp_make(values);
@@ -199,15 +199,15 @@ static void show_new(Graph *shelf, const Node *node)
     ImGui_BeginDisabled(node == NULL || node->settings[0] < COLORIZE_CUSTOM);
     if (ImGui_ButtonEx("Take from the selected node", (ImVec2){-1, 0})) {
         double *settings = shelf->nodes[0].settings;
-        SDL_memcpy(settings + COLORIZE_COLORS, node->settings + COLORIZE_COLORS, RAMP_SETTINGS * sizeof(double));
+        SDL_memcpy(settings + COLORIZE_COLORS, node->settings + COLORIZE_COLORS, RAMP_EDGES * sizeof(double));
         if (node->settings[0] > COLORIZE_CUSTOM) {
             settings[COLORIZE_COLORS + RAMP_DARKS] = settings[COLORIZE_COLORS + RAMP_LIGHTS] = 0;
         }
     }
     ImGui_EndDisabled();
     if (show_keep(name, sizeof(name))) {
-        char text[RAMP_SETTINGS * 12] = "";
-        for (int i = 0; i < RAMP_SETTINGS; i++) {
+        char text[RAMP_EDGES * 12] = "";
+        for (int i = 0; i < RAMP_EDGES; i++) {
             const size_t length = SDL_strlen(text);
             const int value = (int)shelf->nodes[0].settings[COLORIZE_COLORS + i];
             SDL_snprintf(text + length, sizeof(text) - length, "%d\n", value);

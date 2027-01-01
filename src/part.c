@@ -338,7 +338,11 @@ void part_shade(ShadedImage *shaded, const Part *part, Light light)
                     pixel->ramp = part->ramp;
                 }
                 const int steps = count_steps(shaded, pixel);
-                const int step = pixel->ramp.used ? ramp_step(&pixel->ramp, shade_brightness(facing, light))
+                // A flat side has the same brightness everywhere, so all of it would become a chessboard.
+                const bool mixed = pixel->ramp.mixed > 0 && hypot(facing.x, facing.y) > 0.01;
+                const double brightness = shade_brightness(facing, light);
+                const int step = mixed    ? ramp_mixed_step(&pixel->ramp, brightness, x, y)
+                    : pixel->ramp.used    ? ramp_step(&pixel->ramp, brightness)
                                                   : shade_step(facing, light, steps);
                 pixel->step = limit_step(step + patch * palette_step(shaded, pixel), steps);
             }
