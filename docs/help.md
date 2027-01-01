@@ -24,6 +24,7 @@ The easiest way to learn is to choose something under File > New from an example
 |---|---|
 | Right click on the empty area | Add a node |
 | Right click on a node | Its menu |
+| Rest on a node | See its name and its kind |
 | Drag from a dot | Connect two nodes. Let go in the empty area to take a line off |
 | Drag on the empty area | Select several nodes |
 | Double click on the name of a node, or F2 | Rename it |

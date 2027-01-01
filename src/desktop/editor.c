@@ -1407,6 +1407,23 @@ void editor_changed(Editor *editor, Graph *graph, int node, const Node *before)
     graph_changed(graph, &originals.graph, editor->inside, node, before, editor->modifies);
 }
 
+// Shows the name and the kind of a node when the mouse stays on it, because both are hard to read in a small box.
+static void show_node_tooltip(const Graph *graph, int node)
+{
+    static int last = NO_NODE;
+    static double since;
+    if (node != last) {
+        last = node;
+        since = ImGui_GetTime();
+    }
+    // Not at once, or it would flicker while the mouse moves over many nodes.
+    if (node != NO_NODE && ImGui_GetTime() - since > 0.3 && ImGui_BeginTooltip()) {
+        ImGui_TextUnformatted(graph->nodes[node].name);
+        ImGui_TextDisabled("%s", node_info(graph->nodes[node].kind)->name);
+        ImGui_EndTooltip();
+    }
+}
+
 bool show_nodes(Editor *editor, Graph *graph)
 {
     const ImVec2 corner = ImGui_GetCursorScreenPos(), size = ImGui_GetContentRegionAvail();
@@ -1461,6 +1478,10 @@ bool show_nodes(Editor *editor, Graph *graph)
     }
     ImGui_PopFont();
     show_way_out(editor, graph, normal);
+    // The eye and the rows of Combine have a tooltip of their own.
+    const bool resting = ImGui_IsWindowHovered(0) && !ImGui_IsAnyItemHovered() && !ImGui_IsAnyMouseDown()
+        && editor->source == NO_NODE && !ImGui_IsPopupOpen(NULL, ImGuiPopupFlags_AnyPopup);
+    show_node_tooltip(graph, resting ? find_node(editor, graph, under_mouse(editor, inside)) : NO_NODE);
     if (editor->framing) {
         const Point start = editor->frame_start, end = under_mouse(editor, inside);
         const ImVec2 low = on_screen(editor, (Point){SDL_min(start.x, end.x), SDL_min(start.y, end.y)}, u);
